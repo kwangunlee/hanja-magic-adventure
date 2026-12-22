@@ -188,7 +188,10 @@
   }
   let hintT = 0; function hint(msg) { const now = performance.now(); if (now < hintT) return; hintT = now + 9000; G().banner(msg, '', 2600); }
   function otterTick(en, dt, t, d, h) {
-    const w = en.w, u = en.obj.userData; w.t -= dt; if (w.look > 0) w.look -= dt;
+    const w = en.w, u = en.obj.userData, pose = w.st;
+    // 잠수는 경과 시간, 나머지는 남은 시간을 쓴다.
+    if (pose !== 'dive') w.t -= dt;
+    if (w.look > 0) w.look -= dt;
     const face = (x, z) => { const want = Math.atan2(x - en.x, z - en.z); en.obj.rotation.y += Math.atan2(Math.sin(want - en.obj.rotation.y), Math.cos(want - en.obj.rotation.y)) * Math.min(1, dt * 4); };
     u.fish.visible = w.st === 'eat'; u.paws.forEach(p => p.visible = w.st === 'eat' || w.st === 'rock' || w.st === 'roll');
     u.tail.rotation.y = Math.sin(t * (w.st === 'swim' ? 5 : 1.5)) * (w.st === 'swim' ? 0.35 : 0.12);
@@ -218,12 +221,13 @@
       if (w.st === 'rock') { w.t2 -= dt; if (w.t2 <= 0) { w.st = w.prev || 'eat'; } }
       if (w.t <= 0 && w.st !== 'rock') { w.st = 'dive'; w.t = 0; w.flee = false; w.s = sOf(en.x, en.z); w.rock = null; }
     } else if (w.st === 'dive') {
+      if (w.t === 0) { w.diveTime = w.flee ? 4.5 : rnd(2.2, 3.4); w.diveY = w.y ?? -0.07; }
       w.t += dt; const k = w.t;
-      if (k < 0.6) { u.b.rotation.x = 0.9 * k / 0.6; w.y = -0.07 - k * 0.9; if (k < 0.1) { spawnWake(en.x, en.z, 1.6); spawnWake(en.x, en.z, 1.0); } }
+      if (k < 0.6) { u.b.rotation.x = 0.9 * k / 0.6; w.y = T.MathUtils.lerp(w.diveY, -0.64, k / 0.6); if (k <= dt) { spawnWake(en.x, en.z, 1.6); spawnWake(en.x, en.z, 1.0); } }
       else w.under = true;
-      if (k > (w.flee ? 4.5 : rnd(2.2, 3.4))) {
+      if (k >= w.diveTime) {
         const far = w.flee ? (Math.random() < 0.5 ? -1 : 1) * rnd(14, 22) : w.dir * rnd(4, 8); w.s = Math.max(S0, Math.min(S1, w.s + far)); if (w.s === S0 || w.s === S1) w.s = S0 + (S1 - S0) * Math.random();
-        const p = at(w.s, 0); en.x = p.x; en.z = p.z; w.y = -0.07; w.under = false; spawnWake(en.x, en.z, 1.4);
+        const p = at(w.s, 0); en.x = p.x; en.z = p.z; w.lat = 0; w.y = -0.07; w.under = false; spawnWake(en.x, en.z, 1.4);
         w.st = 'look'; w.t = rnd(1.4, 2.2); w.look = w.t; w.flee = false;
       }
     }

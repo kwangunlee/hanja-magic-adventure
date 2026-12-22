@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>인형 공방 · 한자 마법 대모험</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf6ed;color:#332e47;font:16px Jua,system-ui,sans-serif}
+main{max-width:1420px;margin:auto;padding:3vh 4vw}
+header,nav,footer,section,label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:2vh}
+h1{margin:0;font-size:clamp(22px,3vw,38px);letter-spacing:-1px}
+small{color:#9c4a31;font-weight:bold;letter-spacing:2px}
+button,select,a{font:inherit;color:inherit;background:white;border:1px solid #ddd6ca;padding:10px 15px;border-radius:14px;text-decoration:none;cursor:pointer}
+button.on,a{background:#303550;color:white;border-color:#303550}
+article{height:clamp(285px,58vh,660px);position:relative;border-radius:26px;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,#fff8dc,transparent 66%),linear-gradient(#c9e3e2,#eef0db 69%,#eadabe)}
+canvas{margin-top:32px;display:block;width:100%;height:calc(100% - 32px);touch-action:none;cursor:grab}
+aside{position:absolute;top:8px;width:100%;display:flex;pointer-events:none}
+b{flex:1;text-align:center;color:#395364;letter-spacing:2px}
+article{display:flow-root}
+article:after{content:'';position:absolute;top:6%;bottom:6%;left:50%;border-left:1px dashed #68808c66;pointer-events:none}
+section,footer{justify-content:center;margin-top:2vh}
+input{accent-color:#ba482f;width:clamp(85px,12vw,190px)}
+#pause{color:#a53624}
+@media(max-width:750px),(max-height:550px){main{padding:8px}header,section,nav,footer{gap:5px}button,select,a{padding:8px;font-size:14px}small{display:none}article{height:55vh;min-height:200px}label{gap:4px;font-size:14px}}
+#still{text-align:center;padding:3vh 3vw}
+#still img{width:100%;max-width:1120px;display:block;margin:auto}
+#still p{line-height:1.6}
+html:not(.ready) main{position:absolute;visibility:hidden;width:100%;top:0}
+.ready #still{display:none}
+@media(max-width:520px){article{height:38vh;min-height:190px}}
+</style>
+<div id="still"><img src="images/characters.png" alt="왼쪽은 기존 모습, 오른쪽은 새 모습">
+<p>움직이는 화면이 열리지 않으면 Chrome이나 Safari에서 열어 주세요.</p></div>
+<main>
+<header><div><small>한자 마법 대모험</small><h1>캐릭터 공방</h1></div>
+<nav><button class="on">모두 함께</button><button>남자아이</button><button>여자아이</button><button>붓돌이</button></nav></header>
+<article><canvas></canvas><aside><b>기존 모습</b><b>새 모습</b></aside></article>
+<section>
+<select id="mood" aria-label="표정"><option value="normal">기본 표정</option><option value="happy">기쁨</option><option value="surprised">놀람</option><option value="sad">슬픔</option><option value="angry">화남</option><option value="hurt">아픔</option><option value="grin">장난</option></select>
+<select id="motion" aria-label="동작"><option value="">대기</option><option value="walk">걷기</option><option value="run">달리기</option><option value="wave">손 흔들기</option><option value="jump">깡충</option><option value="attack">공격</option><option value="cast">마법</option><option value="sleep">잠자기</option></select>
+<button id="pause">멈춤</button>
+<button data-angle="0">정면</button><button data-angle="90">옆면</button><button data-angle="180">뒷면</button>
+<label>회전<input type="range" id="angle" min="0" max="360" value="0"></label>
+<label>확대<input type="range" id="zoom" min="65" max="210" value="100"></label>
+</section>
+<footer>인형을 끌어 돌려 보세요. <a href="index.html?original">기존 게임</a><a href="index.html">새 모습으로 게임하기</a></footer>
+</main>
+<script src="dev/three.min.js"></script>
+<script src="js/preview-renderer.js"></script>
+<script src="js/models.js"></script>
+<script src="js/hero-art.js"></script>
+<script>
+const $=s=>document.querySelector(s), canvas=$('canvas'), T=THREE;
+const renderer=previewRenderer(canvas);
+T.ColorManagement.legacyMode=false;
+renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
+renderer.outputEncoding=T.sRGBEncoding;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const camera=new T.OrthographicCamera(-1,1,1,-1,.1,30);
+camera.position.set(0,2.35,9);
+camera.lookAt(0,.95,0);
+const ids=['heroBoy','heroGirl','butdol'];
+const sides=[true,false].map(old=>{
+  MODELS.useOriginal(old);
+  const scene=new T.Scene(),sun=new T.DirectionalLight(0xffedd6,1.05);
+  sun.position.set(-3,6,5);
+  scene.add(sun,new T.HemisphereLight(0xfffaff,0xffddb9,.86));
+  const dolls=ids.map(id=>{
+    const m=MODELS.build(id);
+    m.userData.phase=0;
+    scene.add(m);
+    return m;
+  });
+  return {scene,dolls};
+});
+let dirty=true,chosen=0,t=0,last=0,paused=false,x0,base;
+document.querySelectorAll('nav button').forEach((btn,i)=>btn.onclick=()=>{
+  $('nav .on').classList.remove('on'); btn.classList.add('on'); chosen=i;
+  $('#zoom').value=100;
+});
+document.querySelectorAll('[data-angle]').forEach(btn=>btn.onclick=()=>$('#angle').value=btn.dataset.angle);
+$('#pause').onclick=()=>{$('#pause').textContent=(paused=!paused)?'재생':'멈춤'};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);x0=e.clientX;base=+$('#angle').value};
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)) $('#angle').value=((base+e.clientX-x0)%360+360)%360};
+function resize(){dirty=true;renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)}
+if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);
+else addEventListener('resize',resize);
+document.addEventListener("input",()=>dirty=true);
+document.addEventListener("click",()=>dirty=true);
+canvas.addEventListener("pointermove",()=>dirty=true);
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=paused?0:Math.min(.08,(now-last)/1000);
+  last=now; t+=dt;
+  if(paused&&!dirty) return;
+  dirty=false;
+  const w=canvas.clientWidth/2,h=canvas.clientHeight,aspect=w/h;
+  const half=Math.max(1.37,(chosen?.88:1.98)/aspect)*100/$('#zoom').value;
+  Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half});
+  camera.updateProjectionMatrix();
+  const mode=$('#motion').value;
+  renderer.setScissorTest(true);
+  sides.forEach(({scene,dolls},j)=>{
+    dolls.forEach((m,i)=>{
+      m.visible=!chosen||chosen===i+1;
+      m.position.x=chosen?0:(i-1)*1.26;
+      m.rotation.y=$('#angle').value*Math.PI/180;
+      MODELS.setMood(m,$('#mood').value);
+      m.userData.blinkAt=Math.floor(t/4)*4+3;
+      MODELS.tick(m,t,mode==='walk'||mode==='run',{dt:dt||1e-10,still:true,speed:mode==='run'?1.65:.84,
+        sleep:mode==='sleep',pose:mode==='jump'?'jump':null,gesture:mode});
+    });
+    renderer.setViewport(j*w,0,w,h);
+    renderer.setScissor(j*w,0,w,h);
+    renderer.render(scene,camera);
+  });
+  if (!document.documentElement.classList.contains('ready')) document.documentElement.classList.add('ready');
+}
+resize();requestAnimationFrame(frame);
+</script>
+</html>

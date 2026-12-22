@@ -1,0 +1,237 @@
+// 한자 마법 대모험 • 주인공 전용 인형과 붓돌이
+(() => {
+  const T = THREE, M = MODELS, { B, put, geo, mat } = M;
+  const original = {heroBoy:B.heroBoy, heroGirl:B.heroGirl, butdol:B.butdol};
+  const pink = '#fa789c', red = '#ce1642', gold = '#ffbd41', ink = '#251c30',
+    hair = '#191526', blue = '#2984de', navy = '#173c85', ivory = '#fff6dc', skin = '#ffcea5';
+  const group = (p,x=0,y=0,z=0) => put(p,new T.Group(),[x,y,z]);
+  function bead(p,c,x,y,z,w,h=w,d=w,angle=0,n=12) {
+    const g = geo('doll'+n,()=>new T.SphereGeometry(1,n,n*2/3));
+    return put(p,new T.Mesh(g,mat(c)),[x,y,z],[w,h,d],[0,0,angle]);
+  }
+  // 같은 관절에 고정된 장식은 색을 꼭짓점에 담아 한 번에 그린다.
+  function batch(p,key,draw) {
+    const shape = geo('doll-'+key,()=>{
+      const part = new T.Group(), pos=[], norm=[], colors=[], indices=[];
+      draw(part);
+      part.updateMatrixWorld();
+      part.traverse(m=>{
+        if(!m.isMesh) return;
+        const g=m.geometry.clone().applyMatrix4(m.matrixWorld), offset=pos.length/3;
+        pos.push(...g.attributes.position.array);
+        norm.push(...g.attributes.normal.array);
+        for(let i=0;i<g.attributes.position.count;i++) m.material.color.toArray(colors,colors.length);
+        for(const i of g.index.array) indices.push(offset+i);
+        g.dispose();
+      });
+      const out=new T.BufferGeometry();
+      for(const [name,data] of Object.entries({position:pos,normal:norm,color:colors}))
+        out.setAttribute(name,new T.Float32BufferAttribute(data,3));
+      return out.setIndex(indices);
+    });
+    return put(p,new T.Mesh(shape,mat('#ffffff',{vertexColors:true})));
+  }
+  M.batchDollParts = batch;
+  // 회전체의 세로 주름과 곡선, 붓끝의 먹 번짐
+  function lathe(p,key,rows,folds,depth) {
+    const shape=geo('silk-'+key,()=>{
+      const points=rows.map(([r,y])=>new T.Vector2(r,y));
+      const g=new T.LatheGeometry(points,64), a=g.attributes.position, colors=[];
+      for(let i=0;i<a.count;i++) {
+        const [,y,c,bend=0]=rows[i%rows.length], th=Math.floor(i/rows.length)*Math.PI/32;
+        const wave=Math.cos(folds*th), r=1+depth*wave;
+        a.setXYZ(i,a.getX(i)*r+bend,y,a.getZ(i)*r);
+        new T.Color(c).multiplyScalar(.93+.07*wave).toArray(colors,colors.length);
+      }
+      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      g.computeVertexNormals();
+      return g;
+    });
+    return put(p,new T.Mesh(shape,mat('#ffffff',{vertexColors:true})));
+  }
+  function bow(p,x,y,z,size) {
+    const knot=group(p,x,y,z);
+    knot.scale.setScalar(size);
+    for(const s of [-1,1]){
+      bead(knot,red,s*.064,.015,0,.074,.039,.034,s*.4);
+      bead(knot,red,s*.034,-.085,0,.027,.112,.016,s*.25);
+    }
+    bead(knot,gold,0,0,.025,.038);
+    return knot;
+  }
+  function expression(u,p,r) {
+    const f=u.face=M.face(p,{x:0,y:0,z:0,r},{sp:r*.386,er:r*.176,ey:-r*.073,brow:ink});
+    f.keepBrows=true;
+    for(const {e,ball,hl} of f.eyes){
+      ball.geometry=geo('iris'+r,()=>new T.SphereGeometry(f.er,16,12));
+      ball.material=mat('#261526',{roughness:.24});
+      // 눈꺼풀과 반사광도 눈동자와 함께 깜빡인다.
+      hl.position.set(-f.er*.29,f.er*.35,f.er*.91);
+      ball.add(hl);
+      bead(ball,'#995637',0,-f.er*.48,f.er*.75,f.er*.52,f.er*.29,f.er*.15);
+      bead(ball,'#ffffff',f.er*.37,-f.er*.35,f.er*.93,f.er*.14);
+      bead(ball,ink,0,f.er*.72,0,f.er*1.08,f.er*.29,f.er*.6);
+    }
+    for(const b of f.brows){
+      const m=b.children[0];
+      m.geometry=geo('brow'+r,()=>new T.SphereGeometry(f.er,12,8));
+      m.scale.set(.92,.22,.3);
+      b.position.y-=r*.03;
+    }
+    f.mouth.position.y+=r*.07;
+    f.mouth.position.z+=r*.045;
+  }
+  function child(girl) {
+    const root=M.rig({h:1.78}),u=root.userData,b=u.body,head=u.head=group(b,0,1.23);
+    const top=girl?pink:blue, trim=girl?'#cb3367':navy, tag=girl?'girl':'boy';
+    batch(head,tag+'-head',p=>{
+      bead(p,skin,0,0,0,.46,.444,.46,0,30);
+      bead(p,hair,0,.075,-.074,.497,.475,.46,0,27);
+      bead(p,skin,0,-.127,.44,.032,.024,.027);
+      for(const s of [-1,1]){
+        bead(p,skin,s*.446,-.074,0,.073,.091,.057);
+        bead(p,'#f28d78',s*.465,-.073,.043,.034,.05,.018);
+        bead(p,ink,s*.397,.089,.14,.096,.205,.137,-s*.2);
+        bead(p,hair,s*.312,.27,.284,.108,.221,.104,s*.64);
+        bead(p,ink,s*.185,.351,.31,.138,.197,.105,s*.88);
+      }
+      bead(p,ink,-.054,.312,.373,.115,.222,.092,-.87);
+      bead(p,'#413142',-.07,.392,.447,.064,.014,.009,.67);
+      if(girl){
+        for(let i=0;i<5;i++){
+          const a=i*2*Math.PI/5;
+          bead(p,i%2?ivory:pink,.361+.067*Math.cos(a),.252+.067*Math.sin(a),.342,.049);
+        }
+        bead(p,gold,.361,.252,.375,.042);
+      }else{
+        bead(p,red,0,.518,-.068,.158,.057,.152);
+        bead(p,hair,0,.623,-.09,.164,.116,.143);
+        bead(p,gold,0,.519,.082,.035);
+        bow(p,0,.507,-.22,.9);
+      }
+    });
+    expression(u,head,.46);
+    if(girl){
+      u.braid=group(head,0,.083,-.43);
+      batch(u.braid,'braid',p=>{
+        for(let i=0;i<5;i++) bead(p,i%2?ink:hair,(i%2-.5)*.064,-.103*i,0,.128-i*.011,.124,.11);
+        bow(p,0,-.43,-.09,1.23);
+        bead(p,hair,0,-.541,0,.076,.111,.073);
+      });
+      u.skirt=group(b,0,.592);
+      lathe(u.skirt,'skirt',[[0,-.392,navy],[.4,-.392,navy],[.419,-.37,gold],[.422,-.355,ivory],[.424,-.34,blue],[.378,-.154,blue],[.266,0,navy],[0,0,blue]],16,.031);
+    }
+    batch(b,tag+'-jacket',p=>{
+      put(p,M.CYL(.234,.302,.39,top),[0,.683,0]);
+      put(p,M.CYL(.294,.306,.048,trim),[0,.516,0]);
+      for(const s of [-1,1]){
+        bead(p,ivory,s*.084,.759,.247,.045,.174,.026,-s*.69);
+        bead(p,trim,s*.121,.746,.24,.026,.17,.022,-s*.69);
+      }
+      bow(p,.081,.649,.299,.91);
+      if(!girl){
+        const scroll=group(p,0,.655,-.31);
+        scroll.rotation.z=1.19;
+        put(scroll,M.CYL(.082,.082,.55,ivory),[0,0,0]);
+        for(const s of [-1,1]){
+          put(scroll,M.CYL(.091,.091,.048,gold),[0,s*.27,0]);
+          put(scroll,M.CYL(.087,.087,.035,red),[0,s*.085,0]);
+        }
+      }
+    });
+    for(const s of [-1,1]){
+      const leg=group(b,s*.134,.42),arm=group(b,s*.287,.831);
+      arm.rotation.z=s*.29;
+      u.legs.push(leg); u.arms.push(arm);
+      batch(leg,tag+'-leg',p=>{
+        bead(p,ivory,0,-.135,0,.135,.196,.136);
+        bead(p,ink,0,-.343,.043,.121,.075,.177);
+        bead(p,trim,0,-.32,.11,.109,.056,.114);
+        bead(p,ivory,0,-.324,.191,.046,.027,.037);
+      });
+      batch(arm,tag+'-arm',p=>{
+        bead(p,top,0,-.111,0,.116,.177,.12);
+        put(p,M.CYL(.106,.137,.16,top),[0,-.18,0]);
+        put(p,M.CYL(.138,.138,.035,trim),[0,-.247,0]);
+        put(p,M.CYL(.137,.131,.037,ivory),[0,-.281,0]);
+        bead(p,skin,0,-.335,0,.085,.085,.088);
+      });
+    }
+    return finish(root);
+  }
+  function brush(){
+    const root=M.rig({h:1.63,float:true}),u=root.userData,b=u.body;
+    lathe(b,'bamboo',[[0,.54,ink],[.253,.54,ink],[.28,.573,gold],[.28,.6,ivory],[.273,.62,red],[.273,.683,red],[.284,.69,gold],[.284,.728,gold],[.262,.74,'#d88134'],[.281,.95,'#ffcd74'],[.279,1.2,'#ffe4a3'],[.261,1.292,'#d88134'],[.278,1.31,gold],[.278,1.35,gold],[.249,1.36,ink],[.22,1.427,ink],[0,1.431,ink]],13,.004);
+    expression(u,group(b,0,1.048,.006),.287);
+    u.face.mouth.position.z=.285;
+    for(const brow of u.face.brows) brow.position.z+=.013;
+    u.tip=group(b,0,.56);
+    lathe(u.tip,'bristles',[[0,-.57,ink,.105],[.071,-.503,ink,.038],[.15,-.415,'#142046'],[.212,-.321,'#25416a'],[.247,-.246,'#919bb2'],[.26,-.18,'#fff4d8'],[.254,0,ivory],[0,0,ivory]],16,.024);
+    u.knot=group(b,0,1.406);
+    put(u.knot,M.TOR(.103,.029,red),[0,.092,0]);
+    bow(u.knot,0,.013,.133,.79);
+    bead(b,gold,0,.652,.276,.057,.057,.025,.78);
+    u.sparks=group(b);
+    for(const s of [-1,1]){
+      const a=group(b,s*.359,1);
+      u.arms.push(a);
+      batch(a,'mitten'+s,p=>{
+        bead(p,ivory,0,-.061,0,.091,.101,.088);
+        bead(p,gold,-s*.061,-.034,.052,.039);
+      });
+      put(u.sparks,new T.Mesh(geo('spark',()=>new T.OctahedronGeometry(.035)),mat(gold,M.GLOW(gold,.65))),[s*.445,.5+s*.13,0],[.82,1.8,.82]);
+    }
+    return finish(root);
+  }
+  function finish(root){
+    const u=root.userData;
+    M.setMood(root,'normal');
+    let action='',left=0;
+    u.gesture=name=>{action=name;left=.45;};
+    u.animateArt=(t,o,turn)=>{
+      left=Math.max(0,left-(o.dt||1/60));
+      const swing=Math.sin(u.gait-.55)*u.mv, drift=Math.sin(t*2+u.phase);
+      const move=o.gesture||(left?action:'');
+      const pulse=left?Math.sin(left*Math.PI/.45):Math.abs(Math.sin(t*4));
+      if(u.head && !o.pose && !o.ride) u.head.rotation.y+=drift*.12*(1-u.mv);
+      if(u.braid) {
+        u.braid.rotation.x=.14+u.mv*.33+.11*swing;
+        u.braid.rotation.z=.18*swing+.052*drift;
+      }
+      if(u.skirt) {
+        u.skirt.rotation.y=.1*swing;
+        u.skirt.rotation.x=o.ride==='bike'||o.pose==='sit'||o.pose==='eat'?-.72:.055*swing;
+      }
+      if(u.tip){
+        u.tip.rotation.x=.25*u.mv+.06*drift;
+        u.tip.rotation.z=turn*.09+.12*drift;
+        u.knot.rotation.z=-turn*.12+.2*drift;
+        u.knot.rotation.x=-.33*u.mv;
+        u.sparks.rotation.y=t*1.5;
+        u.sparks.position.y=.085*Math.sin(3*t);
+        u.arms[0].position.y=1+.055*drift;
+        u.arms[1].position.y=1-.055*drift+(move==='wave'?.16:0);
+      }
+      if(move==='wave') u.arms[1].rotation.z=2.1+.32*Math.sin(t*9);
+      if(move==='cast'||move==='attack'){
+        u.arms[1].rotation.x-=pulse*(move==='cast'?2.22:1.57);
+        u.body.rotation.y-=.45*pulse;
+        if(move==='cast') u.arms[0].rotation.z-=pulse;
+      }
+      if(u.mood==='hurt') u.body.rotation.x-=.117*pulse;
+      const f=u.face;
+      for(let i=0;i<2;i++){
+        const eye=f.eyes[i].ball;
+        if(o.sleep) eye.scale.y=.09;
+        else if(u.asleep) eye.scale.y=eye.userData.sy??1;
+        f.brows[i].position.y=f.er*(u.mood==='surprised'?1.9:u.mood==='grin'&&i?1.8:1.48);
+        if(u.mood==='grin'&&i) eye.scale.y=.18;
+      }
+      u.asleep=o.sleep;
+    };
+    return root;
+  }
+  const improved={heroBoy:()=>child(false),heroGirl:()=>child(true),butdol:brush};
+  M.useOriginal=on=>Object.assign(B,on?original:improved);
+  M.useOriginal(new URLSearchParams(location.search).has('original'));
+})();

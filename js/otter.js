@@ -43,6 +43,7 @@
   function walkPose(en, dt, t, moving) {
     const u = en.obj.userData, w = en.w; u.fish.visible = false; u.paws.forEach((p, i) => { p.visible = true; if (p.userData.z0 === undefined) p.userData.z0 = p.position.z; p.position.z = p.userData.z0 + (moving ? Math.sin(t * 13 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.08 : 0); });
     u.b.rotation.set(moving ? 0 : -0.55, 0, 0); u.head.rotation.set(moving ? -0.15 : -0.25, moving ? 0 : Math.sin(t * 0.9) * 0.4, 0); u.tail.rotation.y = Math.sin(t * (moving ? 9 : 2)) * 0.25;
+    if (u.tip) M.otterArt.animate(u, moving ? 'walk' : 'sit', dt, t);
     w.y = 0.1 + (moving ? Math.abs(Math.sin(t * 13)) * 0.04 : 0);
   }
   function chase(en, dt, t, h, tr, gap = 6) {
@@ -257,7 +258,9 @@
     lastDay = S.day;
     if (pendingMorning && !g.depth && !E.frozen) { pendingMorning = false; morning(); }
     E.ents.forEach(en => { const sp = en.obj && en.obj.userData && en.obj.userData.spark; if (sp && /ottergift|babyotter|otrash/.test(en.kind)) { sp.position.y = (en.kind === 'babyotter' ? 1.3 : 0.65) + Math.sin(t * 3 + en.x) * 0.1; sp.rotation.y = t * 2; } });
-    if (homeOt) { const u = homeOt.userData; u.paws.forEach(p => p.visible = homeRoll > 0); if (homeRoll > 0) { homeRoll -= dt; u.b.rotation.z = Math.sin(t * 3) * 1.4; } else { u.b.rotation.z = 0; u.b.rotation.x = -0.2 + Math.sin(t * 1.3) * 0.1; homeOt.rotation.y += dt * 0.4; } homeOt.position.y = 0.3 + Math.sin(t * 2) * 0.03; u.tail.rotation.y = Math.sin(t * 4) * 0.3; }
+    if (homeOt) { const u = homeOt.userData; u.paws.forEach(p => p.visible = homeRoll > 0); if (homeRoll > 0) { homeRoll -= dt; u.b.rotation.z = Math.sin(t * 3) * 1.4; } else { u.b.rotation.z = 0; u.b.rotation.x = -0.2 + Math.sin(t * 1.3) * 0.1; homeOt.rotation.y += dt * 0.4; } homeOt.position.y = 0.3 + Math.sin(t * 2) * 0.03; u.tail.rotation.y = Math.sin(t * 4) * 0.3;
+      if (u.tip) M.otterArt.animate(u, homeRoll > 0 ? 'roll' : 'tub', dt, t);
+    }
     if (g.E.area.id !== 'gp') return;
     const en = otterEn();
     // 아기 수달: 밤에만 부스럭 / 찾은 뒤에는 따라온다
@@ -266,7 +269,13 @@
       if (baby.follow) { const fake = { x: baby.x, z: baby.z, obj: baby.obj, w: { y: 0 } }; const mv = chase(fake, dt, t, h, babyTrail, 9); baby.x = fake.x; baby.z = fake.z; walkPose(fake, dt, t, mv); baby.obj.position.set(baby.x, fake.w.y * 0.6, baby.z); baby.obj.visible = true;
         if (en && !en.hidden && Math.hypot(en.x - h.x, en.z - h.z) < 7 && !S.flags.otter_m1_done) reunion(); }
     }
-    if (family && en) { const b = family, dx = en.x - Math.sin(en.obj.rotation.y) * 1.1 - b.x, dz = en.z - Math.cos(en.obj.rotation.y) * 1.1 - b.z; b.x += dx * Math.min(1, dt * 2); b.z += dz * Math.min(1, dt * 2); b.obj.position.set(b.x, en.obj.position.y, b.z); b.obj.rotation.y = en.obj.rotation.y; b.obj.visible = en.obj.visible && !o.follow; }
+    if (family && en) { const b = family, dx = en.x - Math.sin(en.obj.rotation.y) * 1.1 - b.x, dz = en.z - Math.cos(en.obj.rotation.y) * 1.1 - b.z; b.x += dx * Math.min(1, dt * 2); b.z += dz * Math.min(1, dt * 2); b.obj.position.set(b.x, en.obj.position.y, b.z); b.obj.rotation.y = en.obj.rotation.y; b.obj.visible = en.obj.visible && !o.follow;
+      const u = b.obj.userData;
+      if (b.obj.visible && u.tip) {
+        u.b.rotation.x = -0.14; u.head.rotation.x = -0.22;
+        M.otterArt.animate(u, 'swim', dt, t);
+      }
+    }
     // 조용히 다가오면 하루 한 번 친밀도
     if (en && !en.hidden && S.flags.otter_photo && Math.hypot(en.x - h.x, en.z - h.z) < 5 && !today().visit && !g.depth) { today().visit = 1; gain(1); }
   }

@@ -28,9 +28,14 @@ const OUT = 'OT/'; require('fs').mkdirSync(OUT, { recursive: true });
   await p.evaluate(() => { window.ENGINE.E.camOverride = [2.2, 3.2, 4.4]; }); await p.waitForTimeout(1500); await p.screenshot({ path: OUT + '4b-otter-close.png' }); await p.evaluate(() => { window.ENGINE.E.camOverride = null; });
   // 뛰어가면 놀란다
   await p.evaluate(() => { const o = window.WILD.list().find(a => a.id === 'otter'); window.WILD.startle(o, 5); }); await p.waitForTimeout(1200); await info('startled');
-  await p.waitForTimeout(6000); await info('resurfaced');
+  await p.waitForFunction(() => window.WILD.list().find(a => a.id === 'otter').w.under, null, {timeout: 20000});
+  await p.waitForFunction(() => {
+    const o = window.WILD.list().find(a => a.id === 'otter');
+    return !o.hidden && o.obj.visible && !o.w.under && o.w.st === 'look';
+  }, null, {timeout: 60000});
+  await info('resurfaced');
   // 사진 찍기
-  await p.evaluate(() => { const G = window.__game, E = window.ENGINE.E, o = window.WILD.list().find(a => a.id === 'otter'); o.w.alarm = 0; o.w.st = 'swim'; o.w.under = false; E.hero.position.set(o.x - 4, 0, o.z + 1); G.interact(o); });
+  await p.evaluate(() => { const G = window.__game, E = window.ENGINE.E, o = window.WILD.list().find(a => a.id === 'otter'); o.w.t = 12; E.hero.position.set(o.x - 4, 0, o.z + 1); G.interact(o); });
   await p.waitForSelector('.vfind', { timeout: 8000 }); await p.waitForTimeout(2500); await p.screenshot({ path: OUT + '5-viewfinder.png' });
   for (let i = 0; i < 3; i++) { if (!(await p.$('#vfS'))) break; await p.click('#vfS'); await p.waitForTimeout(1300); }
   await p.waitForTimeout(800); await p.screenshot({ path: OUT + '6-polaroid.png' }); await through(); await p.waitForTimeout(500);
@@ -40,5 +45,10 @@ const OUT = 'OT/'; require('fs').mkdirSync(OUT, { recursive: true });
   await p.evaluate(() => window.WILD.openAlbum()); await p.waitForTimeout(800); await p.screenshot({ path: OUT + '7-album.png' });
   console.log('photo size', await p.evaluate(() => (window.__game.S.wild.photos[0] || {}).img ? window.__game.S.wild.photos[0].img.length : 0));
   console.log('errors:', errs.length ? [...new Set(errs)].slice(0, 10).join('\n') : 'none');
+  const ok = await p.evaluate(() => {
+    const S = window.__game.S;
+    return !!(S.flags.otter_done && S.wild.photos.some(ph => ph.id === 'otter' && ph.img?.startsWith('data:image/jpeg')));
+  });
   await b.close();
+  if (!ok || errs.some(e => e.startsWith('pageerror'))) throw new Error('수달 사진 또는 보고 확인 실패');
 })();

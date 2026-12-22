@@ -323,3 +323,26 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
 /* 감기와 곤충 잡기 신호는 초록, 줄을 놓을 때만 빨강이다. */
 .angling .playAction.hot,.woodland .playAction.hot{color:#063c36;border-color:#0e574e;background:linear-gradient(#b5ffde,#42e8b4);box-shadow:0 4px 0 #12675a,inset 0 -4px #1bb88e,0 0 16px #77ffcc88}
 .angling .reelInfo.danger~footer .playAction{color:#fff;background:linear-gradient(#d03940,#9c2432);box-shadow:0 4px 0 #621b2a,inset 0 -4px #881a29,0 0 18px #ff8059}
+
+/* 채집 직후에는 설명만 스크롤되고, 닫기와 계속 걷기는 항상 보인다. */
+#ov>.catchOverlay{width:min(548px,100%);min-width:0}
+.catchOverlay .catch{position:relative;width:100%;display:grid;grid-template-columns:33% minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;align-items:center;gap:10px 18px;padding:16px;overflow:hidden;text-align:left;touch-action:manipulation}
+.catch .catchX{position:absolute;top:6px;right:6px;border:2px solid #88572b;background:#fff8d8;color:#633921;font:30px/1 Jua,sans-serif;width:42px;height:42px;border-radius:50%;cursor:pointer;z-index:2}
+.catch figure{margin:0;border-radius:50%;background:radial-gradient(#fffcd5,#b0dda1 82%);box-shadow:inset 0 0 0 4px #fff9e3}
+.catch .cicon{width:100%;height:auto;aspect-ratio:1;max-height:43dvh;object-fit:contain;margin:0}
+.catchText{align-self:stretch;min-height:0;overflow:auto;overscroll-behavior:contain;word-break:keep-all}
+.catchText small{display:block;padding-right:35px;color:#a04720;font:16px Jua,sans-serif}
+.catchText h2{padding-right:28px;margin:4px 0 0;font:clamp(20px,5vmin,26px)/1.2 Jua,sans-serif}
+.catchText .cstar{font-size:17px;line-height:1.1}
+.catchText p{line-height:1.33;margin:4px 0 0;font-size:16px}
+.catch footer{display:flex;gap:8px;align-items:center;justify-content:space-between;grid-column:1/-1;border-top:1px solid #d4ae74;padding-top:10px}
+.catch footer b{color:#24604e;font:16px/1.24 Jua,sans-serif;word-break:keep-all}
+.catch footer .btn{flex-shrink:0;min-height:44px;font-size:17px;padding:6px 16px}
+@media(max-width:450px) and (min-height:480px){
+ .catchOverlay .catch{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr) auto;text-align:center}
+ .catch figure{width:min(150px,26dvh);margin:auto}
+ .catch .catchText :is(h2,small){padding:0}
+ .catch footer{flex-direction:column}
+ .catch footer .btn{width:100%}
+}
+@media(max-height:350px){.catchOverlay .catch{gap:6px 14px;padding:12px}.catchText p{font-size:15px}}

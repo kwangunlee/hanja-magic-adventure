@@ -918,8 +918,16 @@
       PR.s.children.filter(c => c.userData && c.userData.id).forEach(c => PR.s.remove(c));
       if (m.userData.blob) m.remove(m.userData.blob);
       m.rotation.y = opt.rot ?? (m.userData.swim ? 1.2 : m.userData.bug ? 0.5 : 0.35); PR.s.add(m); M.tick(m, 0.4, false, { dt: 0.016, still: true });
+      // 도감에서는 날개가 접히는 임의의 한 프레임 대신 무늬가 보이는 자세를 쓴다.
+      const butterfly=id==='bug_whitebf'||id==='bug_tigerbf';
+      if(butterfly){
+        m.rotation.y=3.28;
+        for(const wing of m.userData.flap)wing.rotation.z=.14*wing.userData.side;
+      }
       const box = new T.Box3().setFromObject(m), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3()), r = Math.max(sz.x, sz.y, sz.z);
-      PR.cam.position.set(c.x, c.y + r * (m.userData.bug ? 1.2 : 0.25), c.z + r * 2.1); PR.cam.lookAt(c);
+      if(butterfly)PR.cam.position.set(c.x,c.y+r*1.87,c.z+r*.51);
+      else PR.cam.position.set(c.x, c.y + r * (m.userData.bug ? 1.2 : 0.25), c.z + r * 2.1);
+      PR.cam.lookAt(c);
       PR.r.render(PR.s, PR.cam);
       const url = PR.r.domElement.toDataURL('image/png'); PR.s.remove(m); ICON.set(key, url); return url;
     } catch (e) { return ''; }

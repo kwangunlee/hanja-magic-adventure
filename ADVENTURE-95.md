@@ -2,6 +2,12 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 배추흰나비를 잡은 뒤
+
+640×320 화면에서 이전 결과 창의 유일한 버튼 아래쪽이 436픽셀에 놓였다. 844×390에서도 잘렸다. `js/life.js`의 gotCatch와 catchBug에서 저장한 뒤 결과 창을 한 번만 열고, 닫을 때까지 이동과 다른 채집을 멈춘다. ×, 계속 걷기, 빈 곳 탭, Enter, Space, Esc로 닫힌다. 처음 본 곤충은 5초, 다시 잡은 곤충은 3.2초 뒤 자동으로 닫힌다. 직접 연 도감과 사진첩의 읽기 시간은 제한하지 않는다.
+
+`js/engine.js`의 icon에서 나비의 두 날개가 보이게 고정했다. `tests/catch-card.js`는 배추흰나비 채집 성공부터 결과 창, 가방 한 마리, 입력 복귀와 다시 잡기까지 점검한다.
+
 ## 관평동에서 길 찾기와 우리 집
 
 [수정판 열기](https://kwangunlee.github.io/hanja-magic-adventure-preview/) · [나무다리](art/places/bridge.png) · [상가 거리](art/places/shops.png)

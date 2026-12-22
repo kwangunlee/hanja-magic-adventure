@@ -94,13 +94,39 @@
       return showPrize(it,`${first?'도감에 처음 등록했어요!':record?'내 최고 기록이에요!':fish?'잡았다!':'뽑기 성공!'}`,`가방 ${s.bag.length}/${BAG_MAX} · ${fish?'최고 '+s.caught[key]+'cm':'남은 동전 '+s.coins+'개'}<br>${tip}`,
         canPlay ? `한 번 더${fish?'':' · 동전 '+replay.cost+'개'}` : '');
     }
-    const m = g.modal(`<div class="mcard catch" role="dialog" aria-label="${nm}"><div class="ctag">${it.k === 'fish' ? '물고기' : it.k === 'bug' ? '곤충' : '인형'}${first ? ' · 처음 만났어요!' : ''}</div>
-      <img class="cicon" src="${iconOf(it)}" alt=""><h2>${nm}${it.cm ? ` <small>${it.cm}cm</small>` : ''}</h2><p class="cstar">${stars(rareOf(it))}</p>
-      <p>${it.k === 'fish' ? D().FISH[it.id].desc : it.k === 'bug' ? (PLAY.bugNotes[it.id]||D().BUGS[it.id].desc) : '푹신푹신한 인형이에요. 집에 가져가 꾸며 봐요.'}</p>
-      <p class="note">${r === 'ok' ? `가방에 넣었어요 (${s.bag.length}/${BAG_MAX})` : s.area==='grove'?'가방은 가득 찼어요. 관찰 수첩에 기록했어요!':'가방이 꽉 찼어요! 집에 들러 정리하고 와요.'}</p>
-      <div class="row" style="justify-content:center">${r === 'ok' ? '<button class="btn red" type="button" data-v="ok">좋아!</button>' : '<button class="btn" type="button" data-v="ok">놓아주기</button>'}</div></div>`);
-    if (first) g.FX.burst(innerWidth / 2, innerHeight * 0.3, '#ffd23f');
-    await new Promise(res => m.querySelector('[data-v]').onclick = () => { g.AU.play('click'); g.closeModal(m); res(); });
+    const tag=it.k==='fish'?'물고기':it.k==='bug'?'곤충':'인형';
+    const desc=it.k==='fish'?D().FISH[it.id].desc:it.k==='bug'?(PLAY.bugNotes[it.id]||D().BUGS[it.id].desc):'집에 가져가 내 방을 꾸며 봐요.';
+    const note=r==='ok'?`가방에 넣었어요 · ${s.bag.length}/${BAG_MAX}`:s.area==='grove'?'관찰 수첩에 기록하고 놓아줬어요.':'가방이 꽉 찼어요. 도감에 기록했어요.';
+    // 기록은 이 창을 띄우기 전에 저장한다. 작은 화면에서도 닫기와 계속 걷기를 고정한다.
+    const m=g.modal(`<section class="mcard catch" role="dialog" aria-label="${nm}">
+      <button class="catchX" type="button" aria-label="닫기">×</button>
+      <figure><img class="cicon" src="${iconOf(it)}" alt="${nm}"></figure>
+      <div class="catchText"><small>${tag}${first?' · 첫 발견!':''}</small>
+        <h2>${nm}${it.cm?' · '+it.cm+'cm':''}</h2>
+        <span class="cstar">${stars(rareOf(it))}</span><p>${desc}</p>
+      </div>
+      <footer><b>${note}</b><button class="btn red" type="button" data-v="ok">계속 걷기</button></footer>
+    </section>`,'catchOverlay');
+    await new Promise(resolve=>{
+      const overlay=m.parentElement,controls=new AbortController();
+      const opt={signal:controls.signal};
+      const close=()=>{
+        if(controls.signal.aborted)return;
+        controls.abort();clearTimeout(timer);
+        g.closeModal(m);resolve();
+      };
+      const timer=setTimeout(close,first?5000:3200);
+      overlay.addEventListener('click',e=>{
+        if(overlay.lastElementChild!==m)return;
+        e.stopPropagation();close();
+      },opt);
+      addEventListener('keydown',e=>{
+        if(overlay.lastElementChild!==m||!['Escape','Enter',' '].includes(e.key))return;
+        e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)close();
+      },{...opt,capture:true});
+      m.querySelector('[data-v]').focus({preventScroll:true});
+      if(first)g.FX.burst(innerWidth/2,innerHeight*.3,'#ffd23f');
+    });
     g.updateHud();
   }
 
@@ -167,11 +193,16 @@
     if (!s.flags.got_net) return say([['say', 'butdol', `${D().BUGS[en.id].name}다! 잠자리채가 있으면 잡을 수 있을 텐데… 집에 가서 동생에게 빌려 보자!`]]);
     if (!s.flags.got_bag) return say([['say', 'butdol', '잡은 곤충을 넣을 가방이 없어. 집에 가서 엄마께 받아 오자!']]);
     if (s.bag.length >= BAG_MAX) return say([['say', 'butdol', '가방이 꽉 찼어. 집에 가서 곤충 채집통에 넣고 오자!']]);
+    const E=g.E;
+    if(E.frozen||!E.ents.includes(en))return;
     freeze(true);
-    let ok;
-    try { ok=AUTO || await PLAY.bug(en.id,!!en.data.fly); }
-    finally { freeze(false); }
-    if (ok) { const E = g.E; E.scene.remove(en.obj); const i = E.ents.indexOf(en); if (i >= 0) E.ents.splice(i, 1); await gotCatch({ k: 'bug', id: en.id }); }
+    try{
+      const ok=AUTO||await PLAY.bug(en.id,!!en.data.fly);
+      const i=E.ents.indexOf(en);
+      if(!ok||i<0)return;
+      E.scene.remove(en.obj);E.ents.splice(i,1);
+      await gotCatch({k:'bug',id:en.id});
+    }finally{freeze(false)}
   }
   // ---------- 인형뽑기 ----------
   async function claw(mid) {

@@ -15,7 +15,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8765';
       await p.reload();
       await p.click('#bCont');
     };
-    const base={v:2, flags:{'tr:intro':1}, learned:['一'], deck:['一'], area:'gp', pos:[41,-3.2], xp:8};
+    const base={v:2, diff:'normal', flags:{'tr:intro':1}, learned:['一'], deck:['一'], area:'gp', pos:[41,-3.2], xp:8};
     for (const flags of [{}, {p_rain:1}, {p_rain:1,p_win:1}]) {
       await go({...base,flags:{...base.flags,...flags}},true);
       await p.waitForFunction(()=>__game.S.flags.p_done && !__game.depth,null,{timeout:60000});

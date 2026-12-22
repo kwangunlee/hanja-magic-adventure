@@ -105,3 +105,84 @@ body:has(#dlg:not([hidden]),#ov:not([hidden]),#bui:not([hidden]),#newForm:not([h
 #hZoom[aria-pressed=true] .zoomPlus,.hrow:has(.hbtns:not(.closed)) #hZoom{display:none}
 #app:has(#dlg:not([hidden])) #hud{visibility:hidden}
 body:has(.tiptoast.on) .ctrlhint{visibility:hidden}
+/* 모험가 수첩 */
+#hbtns{max-width:min(454px,calc(100vw - 110px))}
+#ov>.profileModal{display:block;overflow:auto;border-radius:22px}
+.profile{width:min(750px,calc(100vw - 28px));max-height:calc(100dvh - 26px);overflow:auto;background:linear-gradient(140deg,#fffcf0,#fae9c4);border:3px solid #764627;border-radius:22px;box-shadow:inset 0 0 0 3px #ffe59a,0 14px 36px #10152280;padding:16px 19px 20px;color:#3b2925}
+.profile header,.profile h3,.kitRow,.profile nav,.equipped,.kitStats>div{display:flex;align-items:center;gap:10px}
+.profile header{margin-bottom:12px}
+.profile header span{margin-left:auto;background:#ffebac;color:#75400e;border:1px solid #d89739;padding:4px 13px;border-radius:32px}
+.profile h2,.profile h3,.profile b,.profile dd{font-weight:400}
+.profile h2{color:var(--jade);font-size:28px;margin:0}
+.profileBody{display:grid;grid-template-columns:34% minmax(0,1fr);gap:18px}
+.profile aside{display:flex;flex-direction:column;align-items:center;background:linear-gradient(#226e69,#13384a);border-radius:18px;padding:12px;color:#fff2c9;text-align:center;box-shadow:inset 0 0 0 2px #926431,inset 0 0 0 4px #ffe3a1}
+.heroView{display:grid;place-items:center;position:relative;flex:1;width:100%;min-height:143px}
+.heroView img,.heroSun{grid-area:1/1;width:min(100%,192px);position:relative}
+.heroSun{width:min(88%,168px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 48% 32%,#fff4d5,#ffd479 68%,#fa9e45);outline:1px dashed #ffe8b3;outline-offset:5px}
+.heroView img{filter:drop-shadow(0 4px 4px #3e1b285c)}
+.profile h3{justify-content:center;font-size:22px;margin:6px 0;flex-wrap:wrap;line-height:1.1}
+.profile h3 b{overflow-wrap:anywhere}
+.profile h3 span{font-size:16px;color:#ffd570}
+.profile progress{width:87%;height:10px;border:none;border-radius:10px;overflow:hidden;background:#182735;accent-color:#ffc954}
+.profile progress::-webkit-progress-bar{background:#182735}
+.profile progress::-webkit-progress-value{background:#ffd064;border-radius:inherit}
+.profile aside small{margin-top:4px;font-size:14px}
+.equipped{width:96%;margin:10px 0 2px;border-radius:12px;background:#ffffed16;border:1px solid #ffdc8d;color:#ffedbe;cursor:pointer;justify-content:center;min-height:44px}
+.equipped svg{width:34px}
+.profile nav{padding:4px;border-radius:15px;background:#e6d5b1;gap:3px;margin-bottom:10px}
+.profile nav button{flex:1;cursor:pointer;min-height:42px;background:none;border:0;color:#64442b;border-radius:12px}
+.profile nav button[aria-pressed=true]{background:#135953;color:#fff9dc;box-shadow:0 2px 4px #3e281c33}
+.kitStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.kitStats>div,.kitRow{background:#fffaf0;border:1px solid #d9b57c;border-radius:14px;padding:9px 13px}
+.kitStats>div{flex-direction:column;gap:1px;align-items:start}
+.kitStats dt,.kitRow small{font-size:15px;color:#775139}
+.kitStats dd{margin:0;font-size:24px;line-height:1.18;color:var(--jade)}
+.kitHint,.kitNotice{font-size:16px;line-height:1.36;margin:10px 0 0;color:#66432e;word-break:keep-all}
+.kitNotice{color:#075951;text-align:center}
+.kitNotice:empty{display:none}
+.kitRow{margin-top:6px;padding:7px 10px}
+.kitRow svg{width:46px;flex:none}
+.kitRow b,.kitRow small{display:block;line-height:1.25}
+.kitRow .btn{margin-left:auto;flex:none;min-width:78px}
+.kitRow .btn:disabled{background:#ede4d3;border-color:#d4bfa1;color:#785c44;box-shadow:none;opacity:1}
+.kitRow.worn{background:#daf1db;border-color:#55947c}
+.kitRow.worn .btn:disabled{background:#135953;color:white;border-color:#135953}
+.kitRow.locked svg{filter:grayscale(1);opacity:.65}
+.profile.inFight{width:min(480px,calc(100vw - 26px))}
+.inFight aside,.inFight nav{display:none}
+.inFight .profileBody{display:block}
+.kitPrize{background:#e0f1dc;color:#125550;border-radius:12px;padding:7px 12px;font-size:20px}
+.kitPrize small{display:block;font-size:14px}
+#battlePocket{font:16px Jua,sans-serif;padding:6px 12px;min-height:36px;cursor:pointer;color:#542d22;border:2px solid #e8b062;border-radius:13px;background:linear-gradient(#fff6d4,#ffd076)}
+#battlePocket:disabled{opacity:.66;cursor:default}
+#inkCount{color:#ffdc8d;font-weight:400}
+.bstat .hpbox{flex-basis:135px}
+@media(max-height:510px){
+ .profile{padding:9px 14px 12px;width:min(690px,calc(100vw - 24px))}
+ .profile header{margin-bottom:6px}.profile h2{font-size:24px}
+ .profile header .btn,.kitRow .btn{min-height:38px;padding:4px 10px}
+ .profileBody{gap:12px;grid-template-columns:30% minmax(0,1fr)}
+ .heroView{min-height:108px}.heroView img{width:124px}.heroSun{width:104px}
+ .profile h3{font-size:18px;margin:2px 0 5px}.equipped{margin-top:5px;min-height:36px}
+ .profile nav{margin-bottom:5px;padding:2px}.profile nav button{min-height:36px}
+ .kitStats{gap:5px}.kitStats>div{padding:4px 10px;gap:0}
+ .kitStats dd{font-size:19px}.kitStats dt,.kitRow small{font-size:14px}
+ .kitRow{margin-top:4px;padding:4px 8px}.kitRow svg{width:37px}
+ .kitHint,.kitNotice{font-size:14px;margin-top:6px}
+ #battlePocket{font-size:15px;min-height:33px;padding:3px 10px}
+}
+@media(max-width:519px){.profile:not(.inFight) .profileBody{grid-template-columns:1fr}.profile aside{display:grid;grid-template-columns:34% 1fr;align-content:center;justify-items:center}.heroView{grid-row:1/5;min-height:100px}.heroView img{max-width:114px}.heroSun{width:80%}.profile h3{font-size:18px}.kitRow{gap:6px;padding:6px}.kitRow svg{width:35px}.kitRow .btn{padding:4px 6px;font-size:14px}.kitRow small{font-size:13px}.profile header span{font-size:14px}.profile{padding:12px}.bstat .hpbox{flex-basis:96px}#inkd{display:none}}
+
+@media(min-width:520px) and (max-height:355px){
+ .profile{padding:6px 10px 8px}
+ .profile header{margin-bottom:4px}
+ .profile header .btn,.kitRow .btn,.profile nav button{min-height:34px;padding:3px 9px}
+ .profile aside{padding:6px}
+ .heroView{min-height:85px}.heroView img{width:100px}.heroSun{width:84px}
+ .equipped{min-height:34px;gap:3px;font-size:15px}
+ .kitStats>div{padding:2px 7px}
+ .kitStats dd{font-size:18px}
+ .kitHint{margin-top:4px;line-height:1.25}
+ .kitRow{gap:5px;margin-top:3px;padding:2px 6px;font-size:16px}
+ .kitRow svg{width:34px}.kitRow small{font-size:13px}
+}

@@ -448,6 +448,7 @@
     if (EN.mode !== 'explore' || depth || e.target.closest?.('input')) return;
     if (e.target.closest?.('#quest summary') && (e.key === 'Enter' || e.key === ' ')) return;
     if (e.key === ' ' || e.key === 'Enter' || e.code === 'KeyE') { const n = EN.nearest(); if (n) { e.preventDefault(); interact(n); } }
+    if (e.code === 'KeyI' && !e.repeat) $('#hSelf').click();
     if (e.code === 'KeyC' && !e.repeat) $('#hZoom').click();
     if (e.code === 'KeyM') openMap();
     if (e.code === 'KeyB') openBook();
@@ -549,7 +550,6 @@
 
   // ---------- 전투 ----------
   let B = null;
-  const maxHp = () => 60 + (S.lv - 1) * 8 + S.gifts.length * 10;
   const powMul = () => 1 + (S.lv - 1) * 0.1;
   const has = id => S.party.includes(id);
   const alive = () => B.en.filter(e => e.hp > 0 && !e.gone);
@@ -578,19 +578,22 @@
   async function fight(def, retry) {
     const th = PK.themes[S.area === 'gp' ? 'town' : S.area](S);
     EN.loadBattle(th, ['hero', 'butdol', ...S.party], def.enemies, { boss: !!def.boss, seed: def.enemies.length + (def.id || '').length });
-    B = { def, en: def.enemies.map(mkEnemy), max: maxHp(), ink: Math.min(10, 4 + (has('kkaebi') ? 2 : 0)), big: 1, power: 0, shield: 0, block: 0, counter: 0, regen: 0, regenAmt: 0, cds: {}, used: new Set(), tgt: 0, turn: 0, evDone: {}, forceWin: false, xpMul: 1, extra: false };
-    B.hp = B.max;
-    if (window.LIFE) window.LIFE.battleStart(B);
+    const stats = GEAR.stats(S, retry);
+    B = { def, en: def.enemies.map(mkEnemy), max: stats.hp, attack: stats.attack, ink: stats.ink, big: 1, power: 0, shield: 0, block: 0, counter: 0, regen: 0, regenAmt: 0, cds: {}, used: new Set(), tgt: 0, turn: 0, evDone: {}, forceWin: false, xpMul: 1, extra: false };
+    B.hp = stats.startHp;
+    syncPocket();
+    if (window.LIFE) window.LIFE.battleStart();
     $('#ehps').innerHTML = '';
     B.en.forEach((e, i) => { e.obj = EN.BT.foes[i]; if (!S.foes.includes(e.id)) S.foes.push(e.id); const bar = document.createElement('div'); bar.className = 'ehp'; bar.innerHTML = `<div class="nm">${esc(e.name)} <span class="el" style="background:${D.EL_COL[e.el]}">${e.el}</span></div><div class="bar"><i></i></div><div class="sts"></div>`; bar.onclick = () => pickTarget(i); $('#ehps').appendChild(bar); e.bar = bar; });
     $('#bui').hidden = false; $('#cards').innerHTML = '';
     AU.music(def.id === 'c6boss' ? 'final' : def.boss ? 'boss' : 'battle');
     await fade(false);
-    bmsg(`${[...new Set(B.en.map(e => e.name))].join(', ')} 나타났다!`); updateUI(); await wait(900);
+    bmsg(stats.retryInk ? '다시 도전! 시작 먹물 +' + stats.retryInk : `${[...new Set(B.en.map(e => e.name))].join(', ')} 나타났다!`); updateUI(); await wait(900);
     if (def.tutorial && !retry) {
       $('#bui').hidden = true;
       await say('butdol', '아래에 있는 글자 카드를 눌러 봐! 지금은 한 일(一) 카드뿐이야.');
-      await say('butdol', '카드를 누르면 붓판이 나와. 회색 글자 위를 획순대로 쭉 그으면 주문이 날아간다고!');
+      await say('butdol', '카드 아래 물방울 수만큼 먹물이 필요해. 一은 먹물을 쓰지 않고 오히려 1칸 채워 줘!');
+      await say('butdol', '다음 턴에는 먹물이 ' + stats.regen + '칸 차올라. 이제 카드를 누르고 회색 글자를 따라 써 봐!');
       hideDlg(); $('#bui').hidden = false;
     } else if (!retry) {
       const tips = [...new Set(B.en.map(e => e.el))].map(el => { const w = weakTo(el), nm = B.en.find(e => e.el === el).name; return w && S.learned.includes(w) ? `${nm}: ${D.EL_NAME[el]}(${el}) 속성 → ${w}에 약해!` : `${nm}: ${D.EL_NAME[el]}(${el}) 속성`; });
@@ -598,7 +601,7 @@
     }
     while (true) {
       B.turn++;
-      if (B.turn > 1) B.ink = Math.min(10, B.ink + 2 + (has('hwiri') ? 1 : 0));
+      if (B.turn > 1) B.ink = Math.min(10, B.ink + stats.regen);
       for (const k in B.cds) if (B.cds[k] > 0) B.cds[k]--;
       if (B.regen > 0 && B.turn > 1) { healHero(B.max * B.regenAmt); B.regen--; }
       updateUI();
@@ -622,13 +625,27 @@
   function updateUI() {
     const hp = Math.max(0, Math.round(B.hp));
     $('#hpf').style.width = (hp / B.max * 100) + '%'; $('#hpt').textContent = `${hp}/${B.max}`; $('#hpbox').classList.toggle('low', hp / B.max < 0.3);
+    $('#inkCount').textContent = B.ink + '/10';
     $('#inkd').innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < B.ink ? '' : 'e'}"></i>`).join('');
     $('#bufs').innerHTML = (B.big > 1 ? `<b>${B.big === 3 ? '萬 3배' : '大 2배'}</b>` : '') + (B.power ? `<b>力 ×${B.power}</b>` : '') + (B.shield ? `<b>방패 ${B.shield}</b>` : '') + (B.block ? `<b>門 막기</b>` : '') + (B.regen ? `<b>회복 ${B.regen}</b>` : '') + (B.xpMul > 1 ? '<b>學 경험치 2배</b>' : '');
     const t = target();
     B.en.forEach(e => { if (!e.bar) return; $('.bar>i', e.bar).style.width = (Math.max(0, e.hp) / e.max * 100) + '%'; $('.sts', e.bar).innerHTML = (e.stun ? '<b>멈춤</b>' : '') + (e.burn ? '<b>화상</b>' : '') + (e.weak ? '<b>작아짐</b>' : '') + (e.charging ? '<b>힘 모으는 중!</b>' : '') + (e.veilKey && !e.veilOff ? '<b>장막</b>' : ''); e.bar.classList.toggle('tgt', e === t && alive().length > 1); });
   }
   let cardRes = null;
-  $('#cards').addEventListener('click', e => { const b = e.target.closest('.card'); if (!b || b.disabled || !cardRes) return; const r = cardRes; cardRes = null; AU.play('click'); r(b.dataset.c); });
+  const pocketButton = $('#battlePocket');
+  function syncPocket() {
+    const stock = GEAR.ensure(S).stock;
+    const used = B.itemTurn === B.turn;
+    pocketButton.disabled = !cardRes || used;
+    pocketButton.textContent = used ? '사용 완료' : '주머니 ' + (stock.ink + stock.peach);
+  }
+  pocketButton.onclick = () => {
+    if (!B || !cardRes || B.itemTurn === B.turn) return;
+    PROFILE.open('pocket', B, text => {
+      renderCards(); updateUI(); syncPocket(); bmsg(text + ' · 주문을 골라요!');
+    });
+  };
+  $('#cards').addEventListener('click', e => { const b = e.target.closest('.card'); if (!b || b.disabled || !cardRes) return; const r = cardRes; cardRes = null; syncPocket(); AU.play('click'); r(b.dataset.c); });
   function renderCards() {
     const t = target();
     const list = D.ORDER.filter(c => S.deck.includes(c) && S.learned.includes(c));
@@ -649,7 +666,11 @@
   function chooseCard() {
     renderCards(); updateUI();
     if (AUTO) { const cs = [...$$('#cards .card:not([disabled])')]; const w = cs.find(x => x.classList.contains('weak')); const pref = ['友', '雷', '光', '金', '東', '西', '南', '北', '中', '十', '九', '風', '火', '水', '土', '木', '五', '三', '二', '一']; const c = w ? w.dataset.c : (pref.find(k => cs.some(x => x.dataset.c === k)) || cs[0].dataset.c); LOG.push('[카드] ' + c); return Promise.resolve(c); }
-    return new Promise(res => { cardRes = res; });
+    return new Promise(res => {
+      cardRes = res;
+      syncPocket();
+      if (!S.deck.includes('一') && $('#cards [data-c="一"]')) bmsg('지금은 一을 빌려 써요. 먹물이 1칸 차올라요!');
+    });
   }
   function hurtEnemy(e, dmg, label) {
     const pend = (B.def.events || []).some((ev, k) => !B.evDone[k]) && e.boss;
@@ -677,7 +698,7 @@
     switch (h.k) {
       case 'atk': {
         if (B.power > 0) { mult *= 1.5; B.power--; }
-        mult *= powMul(); if (h.el === '火' && has('bulssi')) mult *= 1.5;
+        mult *= B.attack; if (h.el === '火' && has('bulssi')) mult *= 1.5;
         const ts = h.all ? alive() : [target()];
         const to = h.all ? EN.worldToScreen(3, 1.2, 0.3) : pos(ts[0].obj, 0.55);
         EN.camPush(1.3, 0.8);
@@ -720,7 +741,7 @@
       case 'assist1': await assist(true); break;
       case 'king': AU.play('level'); bmsg('임금 왕(王)! 친구들아, 모여라!'); if (S.party.length) { for (const id of S.party) await assist(true, id); } else await assist(true); break;
       case 'reset': B.cds = {}; AU.play('buff'); FX.ring(hc.x, hc.y, '#c9b8ff', 60); bmsg('해 년(年)! 쉬던 주문을 모두 다시 쓸 수 있어!'); break;
-      case 'banish': { const t = target(); const c = pos(t.obj, 0.55); await glyphFly(ch, r.from, c); if (!t.boss && t.hp / t.max <= 0.45) { AU.play('wind'); FX.wind([c.x], c.y); floatText(c.x, c.y - 40, '밖으로!', 'crit'); t.gone = true; t.hp = 0; EN.act.ko(t.obj); bmsg(`바깥 외(外)! ${jo(t.name, '이')} 전투 밖으로 쫓겨났다!`); } else { spellFx(ch, null, c.x, c.y); hurtEnemy(t, Math.round(h.pow * mult * powMul()), t.boss ? '큰 적은 못 쫓아내!' : '아직 기운이 남았다!'); } break; }
+      case 'banish': { const t = target(); const c = pos(t.obj, 0.55); await glyphFly(ch, r.from, c); if (!t.boss && t.hp / t.max <= 0.45) { AU.play('wind'); FX.wind([c.x], c.y); floatText(c.x, c.y - 40, '밖으로!', 'crit'); t.gone = true; t.hp = 0; EN.act.ko(t.obj); bmsg(`바깥 외(外)! ${jo(t.name, '이')} 전투 밖으로 쫓겨났다!`); } else { spellFx(ch, null, c.x, c.y); hurtEnemy(t, Math.round(h.pow * mult * B.attack), t.boss ? '큰 적은 못 쫓아내!' : '아직 기운이 남았다!'); } break; }
       case 'ult': await ultimate(r, mult); break;
     }
     if (usedBig) B.big = 1;
@@ -730,7 +751,7 @@
     await glyphFly('友', r.from, { x: innerWidth * 0.55, y: innerHeight * 0.4 });
     AU.play('leaf'); flash('#fff4c8', 500); FX.rays(innerWidth * 0.55, innerHeight * 0.4, '#ffb3c8');
     for (const o of EN.BT.party) { EN.act.lunge(o, 1, 1.2); await wait(110); }
-    for (const e of alive()) { const c = pos(e.obj, 0.55); FX.sparkle(c.x, c.y, '#fff'); hurtEnemy(e, Math.round((60 + 30 * S.party.length) * powMul() * mult), '우정의 힘!'); }
+    for (const e of alive()) { const c = pos(e.obj, 0.55); FX.sparkle(c.x, c.y, '#fff'); hurtEnemy(e, Math.round((60 + 30 * S.party.length) * B.attack * mult), '우정의 힘!'); }
     bmsg('벗 우(友)! 모두의 마음이 하나로!');
   }
   async function assist(force, who) {
@@ -811,14 +832,19 @@
     await wait(600); B.forceWin = true;
   }
   async function victory() {
-    await wait(500); AU.play('win'); if (window.LIFE) window.LIFE.victory(B);
+    await wait(500); AU.play('win');
+    const beforeCoins = S.coins || 0;
+    if (window.LIFE) window.LIFE.victory(B);
+    const coins = S.coins - beforeCoins;
+    const rewards = GEAR.win(S, B.def);
+    notify('hSelf');
     for (let i = 0; i < 5; i++) FX.burst(innerWidth * (0.2 + i * 0.15), innerHeight * 0.35, ['#ff7a6a', '#ffd23f', '#7cc25e', '#5fb8ff', '#ff7ab8'][i]);
     const xp = Math.round(B.en.reduce((s, e) => s + e.xp, 0) * B.xpMul);
     const lv0 = S.lv; S.xp += xp; while (S.xp >= need(S.lv)) { S.xp -= need(S.lv); S.lv++; }
     if (B.def.id === 'p1') S.flags.p_win = 1;
     save(); EN.BT.party.forEach(o => { M.setMood(o, 'happy'); EN.act.hop(o, 0.5); });
     const up = S.lv > lv0;
-    await ask(`<div class="result"><div class="big">승리!</div><ul><li>경험치 +${xp}${B.xpMul > 1 ? ' (學 2배!)' : ''}</li>${up ? `<li><b>레벨 업! Lv ${S.lv}</b> · 최대 체력과 주문의 힘이 올랐어요</li>` : `<li>다음 레벨까지 ${need(S.lv) - S.xp}</li>`}</ul></div>`, [{ t: '계속하기', v: 1, c: 'red' }]);
+    await ask(`<div class="result"><div class="big">승리!</div><div class="kitPrize">${rewards.join(" · ")}<small>메뉴 → 내 정보에서 확인해요</small></div><ul><li>동전 +${coins} · 경험치 +${xp}${B.xpMul > 1 ? ' (學 2배!)' : ''}</li>${up ? `<li><b>레벨 업! Lv ${S.lv}</b> · 최대 체력과 주문의 힘이 올랐어요</li>` : `<li>다음 레벨까지 ${need(S.lv) - S.xp}</li>`}</ul></div>`, [{ t: '계속하기', v: 1, c: 'red' }]);
     if (up) AU.play('level');
     return 'win';
   }
@@ -961,11 +987,12 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   addEventListener('keydown', e => { if (e.code === 'KeyQ' && EN.mode === 'explore' && !depth && !e.target.closest?.('input,textarea') && ov.hidden) setMenu(menuBox.classList.contains('closed')); });
   // 새 소식 표시: 메뉴가 접혀 있으면 메뉴 단추에도 빨간 점
   function notify(id) { const b = $('#' + id); if (b) b.classList.add('has-dot'); if (menuBox.classList.contains('closed')) menuBtn.classList.add('has-dot'); }
-  ['hBook', 'hBag', 'hQuest', 'hPeople', 'hMap', 'hSet'].forEach(id => $('#' + id).addEventListener('click', () => $('#' + id).classList.remove('has-dot')));
+  ['hSelf', 'hBook', 'hBag', 'hQuest', 'hPeople', 'hMap', 'hSet'].forEach(id => $('#' + id).addEventListener('click', () => $('#' + id).classList.remove('has-dot')));
+  $('#hSelf').onclick = () => { AU.play('click'); PROFILE.open(); };
   $('#hBook').onclick = () => { AU.play('click'); openBook(); };
   $('#hBag').onclick = () => { AU.play('click'); window.LIFE && window.LIFE.openBag(); };
   $('#hRide').onclick = () => { window.LIFE && window.LIFE.cycleRide(); };
-  window.GAME_API = { get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, run, say, modal, closeModal, ask, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText, practice: (ch) => practice(ch, { noBook: true }), fmt };
+  window.GAME_API = { get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, nextLevel:need, run, say, modal, closeModal, ask, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText, practice: (ch) => practice(ch, { noBook: true }), fmt };
   $('#hPeople').onclick = () => { AU.play('click'); openPeople(); };
   $('#hQuest').onclick = () => { AU.play('click'); openQuests(); };
   $('#hMap').onclick = () => { AU.play('click'); openMap(); };

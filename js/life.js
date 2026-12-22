@@ -291,18 +291,19 @@
   // ---------- 가방과 수집 도감 ----------
   function openBag(tab = 'bag') {
     const g = G(), s = ensure();
-    if (!s.flags.got_bag) { g.banner('아직 가방이 없어요', '5단지 우리 집에서 엄마께 받아요', 1800); return; }
+    if (!s.flags.got_bag) { window.PROFILE.open('pocket'); return; }
     const L = D(), atHome = s.area === 'home';
     const cell = (it, i) => `<button class="icell" type="button" data-i="${i}"><img src="${iconOf(it)}" alt=""><b>${itemName(it)}</b><small>${it.cm ? it.cm + 'cm' : it.k === 'plush' ? '인형' : '곤충'}</small></button>`;
     const dex = (title, obj, pre, mk) => `<h3>${title} <small>${Object.keys(obj).filter(id => s.caught[pre + id]).length}/${Object.keys(obj).length}</small></h3><div class="igrid">${Object.entries(obj).map(([id, v]) => { const got = s.caught[pre + id]; return `<div class="icell ${got ? '' : 'unk'}"><img src="${g.EN.icon(mk(id))}" alt=""><b>${got ? (v.name || v) : '???'}</b><small>${got ? (pre === 'f:' ? '최고 ' + got + 'cm' : got + '번') : stars(v.rare || 1)}</small></div>`; }).join('')}</div>`;
     const m = g.modal(`<div class="mcard bag" role="dialog" aria-label="가방" style="width:min(760px,calc(100vw - 24px))"><button class="btn sm mclose" type="button" data-x>닫기</button>
       <h2>${tab === 'bag' ? '내 가방' : '수집 도감'}</h2>
-      <div class="tabs"><button class="btn sm ${tab === 'bag' ? 'gold' : ''}" type="button" data-t="bag">가방</button><button class="btn sm ${tab === 'dex' ? 'gold' : ''}" type="button" data-t="dex">수집 도감</button>${window.WILD ? `<button class="btn sm" type="button" data-album>관찰 사진첩</button>` : ''}</div>
-      <p class="bstat2">동전 <b>${s.coins}</b>개 · 기운 <b>${s.energy}</b>/100${s.inkBoost ? ` · 먹물 가득 ${s.inkBoost}번` : ''}${s.rides.length ? ' · 탈것 ' + s.rides.map(r => g.EN.RIDE_NAME[r]).join(', ') : ''}</p>
+      <div class="tabs"><button class="btn sm" type="button" data-pocket>주머니</button><button class="btn sm ${tab === 'bag' ? 'gold' : ''}" type="button" data-t="bag">가방</button><button class="btn sm ${tab === 'dex' ? 'gold' : ''}" type="button" data-t="dex">수집 도감</button>${window.WILD ? `<button class="btn sm" type="button" data-album>관찰 사진첩</button>` : ''}</div>
+      <p class="bstat2">동전 <b>${s.coins}</b>개 · 기운 <b>${Math.round(s.energy)}</b>/100${s.inkBoost ? ` · 먹물 가득 ${s.inkBoost}번` : ''}${s.rides.length ? ' · 탈것 ' + s.rides.map(r => g.EN.RIDE_NAME[r]).join(', ') : ''}</p>
       ${tab === 'bag' ? `<div class="igrid">${s.bag.map(cell).join('')}${Array.from({ length: BAG_MAX - s.bag.length }, () => '<div class="icell empty"></div>').join('')}</div>
         <p class="note">${atHome ? '집에서는 어항·채집통·내 방 꾸미기에서 꺼내 둘 수 있어요.' : '가방이 차면 5단지 우리 집에 두고 와요. 물건을 누르면 놓아줄 수 있어요.'}</p>`
         : dex('물고기', L.FISH, 'f:', id => 'fish_' + id) + dex('곤충', L.BUGS, 'b:', id => 'bug_' + id) + dex('인형', Object.fromEntries(Object.entries(L.PLUSH).map(([k, v]) => [k, { name: v }])), 'p:', id => id)}</div>`);
     m.querySelector('[data-x]').onclick = () => { g.AU.play('click'); g.closeModal(m); };
+    m.querySelector('[data-pocket]').onclick = () => { g.closeModal(m); window.PROFILE.open('pocket'); };
     m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { g.AU.play('click'); g.closeModal(m); openBag(b.dataset.t); });
     const ab = m.querySelector('[data-album]'); if (ab) ab.onclick = () => { g.AU.play('click'); g.closeModal(m); window.WILD.openAlbum(); };
     m.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => {
@@ -336,14 +337,13 @@
   }
 
   // ---------- 전투와 이어지기 ----------
-  function battleStart(B) {
-    const s = ensure(), k = 0.7 + 0.3 * Math.max(0, Math.min(100, s.energy)) / 100;
-    s.cond = s.cond || {};
-    if (s.flags.otter_cheer) { B.ink = Math.min(10, B.ink + 1); setTimeout(() => G().floatText && G().floatText(innerWidth * 0.3, innerHeight * 0.55, '수달이의 응원! 먹물 +1', 'heal'), 900); }
-    if (s.cond.well > 0) { B.max = Math.round(B.max * 1.15); s.cond.well--; B.well = true; }
-    if (s.cond.full > 0) { B.max = Math.round(B.max * 1.1); s.cond.full--; }
-    B.hp = Math.max(1, Math.round(B.max * k)); B.tired = k < 0.95;
-    if (s.inkBoost > 0) { B.ink = 10; s.inkBoost--; B.rested = true; } else if (B.well) B.ink = Math.min(10, B.ink + 2);
+  // 내 정보와 실제 전투의 수치는 GEAR.stats에서 함께 계산한다. 여기서만 효과 횟수를 차감한다.
+  function battleStart() {
+    const s = ensure();
+    if (s.flags.otter_cheer) setTimeout(() => G().floatText(innerWidth * 0.3, innerHeight * 0.55, '수달이의 응원! 먹물 +1', 'heal'), 900);
+    if (s.cond?.well > 0) s.cond.well--;
+    if (s.cond?.full > 0) s.cond.full--;
+    if (s.inkBoost > 0) s.inkBoost--;
   }
   function victory() {
     const g = G(), s = ensure(), wd = (window.SKY && window.SKY.weekday().ch); s.coins += wd === '金' ? 4 : 2; s.energy = Math.max(0, s.energy - (wd === '火' ? 4 : 8)); g.save();

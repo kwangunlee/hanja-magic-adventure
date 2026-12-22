@@ -14,15 +14,24 @@ small{color:#9c4a31;font-weight:bold;letter-spacing:2px}
 button,select,a{font:inherit;color:inherit;background:white;border:1px solid #ddd6ca;padding:10px 15px;border-radius:14px;text-decoration:none;cursor:pointer}
 button.on,a{background:#303550;color:white;border-color:#303550}
 article{height:clamp(285px,58vh,660px);position:relative;border-radius:26px;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,#fff8dc,transparent 66%),linear-gradient(#c9e3e2,#eef0db 69%,#eadabe)}
-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
-aside{position:absolute;top:5%;width:100%;display:flex;pointer-events:none}
+canvas{margin-top:32px;display:block;width:100%;height:calc(100% - 32px);touch-action:none;cursor:grab}
+aside{position:absolute;top:8px;width:100%;display:flex;pointer-events:none}
 b{flex:1;text-align:center;color:#395364;letter-spacing:2px}
+article{display:flow-root}
 article:after{content:'';position:absolute;top:6%;bottom:6%;left:50%;border-left:1px dashed #68808c66;pointer-events:none}
 section,footer{justify-content:center;margin-top:2vh}
 input{accent-color:#ba482f;width:clamp(85px,12vw,190px)}
 #pause{color:#a53624}
 @media(max-width:750px),(max-height:550px){main{padding:8px}header,section,nav,footer{gap:5px}button,select,a{padding:8px;font-size:14px}small{display:none}article{height:55vh;min-height:200px}label{gap:4px;font-size:14px}}
+#still{text-align:center;padding:3vh 3vw}
+#still img{width:100%;max-width:1120px;display:block;margin:auto}
+#still p{line-height:1.6}
+html:not(.ready) main{position:absolute;visibility:hidden;width:100%;top:0}
+.ready #still{display:none}
+@media(max-width:520px){article{height:38vh;min-height:190px}}
 </style>
+<div id="still"><img src="images/characters.png" alt="왼쪽은 기존 모습, 오른쪽은 새 모습">
+<p>움직이는 화면이 열리지 않으면 Chrome이나 Safari에서 열어 주세요.</p></div>
 <main>
 <header><div><small>한자 마법 대모험</small><h1>캐릭터 공방</h1></div>
 <nav><button class="on">모두 함께</button><button>남자아이</button><button>여자아이</button><button>붓돌이</button></nav></header>
@@ -38,11 +47,12 @@ input{accent-color:#ba482f;width:clamp(85px,12vw,190px)}
 <footer>인형을 끌어 돌려 보세요. <a href="index.html?original">기존 게임</a><a href="index.html">새 모습으로 게임하기</a></footer>
 </main>
 <script src="dev/three.min.js"></script>
+<script src="js/preview-renderer.js"></script>
 <script src="js/models.js"></script>
 <script src="js/hero-art.js"></script>
 <script>
 const $=s=>document.querySelector(s), canvas=$('canvas'), T=THREE;
-const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+const renderer=previewRenderer(canvas);
 T.ColorManagement.legacyMode=false;
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
 renderer.outputEncoding=T.sRGBEncoding;
@@ -74,7 +84,8 @@ $('#pause').onclick=()=>{$('#pause').textContent=(paused=!paused)?'재생':'멈�
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);x0=e.clientX;base=+$('#angle').value};
 canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)) $('#angle').value=((base+e.clientX-x0)%360+360)%360};
 function resize(){dirty=true;renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)}
-new ResizeObserver(resize).observe(canvas);
+if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);
+else addEventListener('resize',resize);
 document.addEventListener("input",()=>dirty=true);
 document.addEventListener("click",()=>dirty=true);
 canvas.addEventListener("pointermove",()=>dirty=true);
@@ -104,6 +115,7 @@ function frame(now){
     renderer.setScissor(j*w,0,w,h);
     renderer.render(scene,camera);
   });
+  if (!document.documentElement.classList.contains('ready')) document.documentElement.classList.add('ready');
 }
 resize();requestAnimationFrame(frame);
 </script>

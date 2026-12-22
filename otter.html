@@ -12,16 +12,25 @@ header{justify-content:space-between;margin-bottom:2vh}
 h1{margin:0;font-size:clamp(24px,4vw,43px);letter-spacing:-1px}
 small{color:#9b502f;letter-spacing:2px}
 article{height:clamp(250px,59vh,660px);position:relative;overflow:hidden;border-radius:26px;background:linear-gradient(#b4dedd,#ecf5d5 56%,#aadfd2)}
-canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-aside{position:absolute;top:5%;width:100%;display:flex;pointer-events:none}
+canvas{margin-top:32px;width:100%;height:calc(100% - 32px);display:block;touch-action:none;cursor:grab}
+aside{position:absolute;top:8px;width:100%;display:flex;pointer-events:none}
 b{width:50%;text-align:center;letter-spacing:2px}
+article{display:flow-root}
 article:after{content:'';position:absolute;left:50%;top:5%;bottom:5%;border-left:1px dashed #22696966;pointer-events:none}
 button{font:inherit;padding:10px 16px;border:1px solid #c3d0c6;background:white;border-radius:20px;color:inherit;cursor:pointer}
 button.on,#pause{background:#175b56;color:white}
 nav,footer{margin-top:2vh}
 input{accent-color:#ae522b;width:clamp(100px,15vw,220px)}
 @media(max-height:540px),(max-width:700px){main{padding:9px}article{height:54vh;min-height:190px}nav,footer,header,label{gap:5px;font-size:14px}button{padding:7px 10px}small{display:none}}
+#still{text-align:center;padding:3vh 3vw}
+#still img{width:100%;max-width:1120px;display:block;margin:auto}
+#still p{line-height:1.6}
+html:not(.ready) main{position:absolute;visibility:hidden;width:100%;top:0}
+.ready #still{display:none}
+@media(max-width:520px){article{height:38vh;min-height:190px}}
 </style>
+<div id="still"><img src="images/otter.png" alt="왼쪽은 기존 모습, 오른쪽은 새 모습">
+<p>움직이는 화면이 열리지 않으면 Chrome이나 Safari에서 열어 주세요.</p></div>
 <main>
 <header><div><small>한자 마법 대모험  ·  관평천</small><h1>수달이 관찰 일지</h1></div><button id="pause">잠깐 멈춤</button></header>
 <article><canvas></canvas><aside><b>기존 모습</b><b>새 모습</b></aside></article>
@@ -29,6 +38,7 @@ input{accent-color:#ae522b;width:clamp(100px,15vw,220px)}
 <footer><label>회전<input id="angle" type="range" min="0" max="360" value="22"></label><label>확대<input id="zoom" type="range" min="65" max="190" value="100"></label><button id="front">정면</button><button id="side">옆면</button></footer>
 </main>
 <script src="dev/three.min.js"></script>
+<script src="js/preview-renderer.js"></script>
 <script src="js/models.js"></script>
 <script src="js/hero-art.js"></script>
 <script src="js/otter-art.js"></script>
@@ -37,7 +47,7 @@ input{accent-color:#ae522b;width:clamp(100px,15vw,220px)}
 <script>
 const T=THREE,$=s=>document.querySelector(s),canvas=$('canvas');
 T.ColorManagement.legacyMode=false;
-const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+const r=previewRenderer(canvas);
 r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;
 r.setPixelRatio(Math.min(2,devicePixelRatio));
 const cam=new T.OrthographicCamera(-1,1,1,-1,.01,20);
@@ -74,7 +84,10 @@ $('#side').onclick=()=>$('#angle').value=90;
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);x0=e.clientX;base=+$('#angle').value};
 canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){dirty=true;$('#angle').value=((base+e.clientX-x0)%360+360)%360}};
 for(const ev of ['input','click'])document.addEventListener(ev,()=>dirty=true);
-new ResizeObserver(()=>{r.setSize(canvas.clientWidth,canvas.clientHeight,false);dirty=true}).observe(canvas);
+function resize(){r.setSize(canvas.clientWidth,canvas.clientHeight,false);dirty=true}
+if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);
+else addEventListener('resize',resize);
+resize();
 function draw(now){
   requestAnimationFrame(draw);
   const dt=paused?0:Math.min(.08,(now-last)/1000);last=now;
@@ -103,6 +116,7 @@ function draw(now){
     }else MODELS.otterArt.animate(u,pose,dt,t);
     r.setScissor(j*w,0,w,h);r.setViewport(j*w,0,w,h);r.render(scene,cam);
   });
+  if (!document.documentElement.classList.contains('ready')) document.documentElement.classList.add('ready');
 }
 requestAnimationFrame(draw);
 </script>

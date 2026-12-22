@@ -318,3 +318,6 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
 .angling .reelInfo.danger{background:#922527ed}
 .angling .danger label:last-child progress{accent-color:#ff743b}
 @media(orientation:portrait){.angling .reelInfo progress{width:5em}.angling .reelInfo{font-size:13px}}
+/* 감기와 곤충 잡기 신호는 초록, 줄을 놓을 때만 빨강이다. */
+.angling .playAction.hot,.woodland .playAction.hot{color:#063c36;border-color:#0e574e;background:linear-gradient(#b5ffde,#42e8b4);box-shadow:0 4px 0 #12675a,inset 0 -4px #1bb88e,0 0 16px #77ffcc88}
+.angling .reelInfo.danger~footer .playAction{color:#fff;background:linear-gradient(#d03940,#9c2432);box-shadow:0 4px 0 #621b2a,inset 0 -4px #881a29,0 0 18px #ff8059}

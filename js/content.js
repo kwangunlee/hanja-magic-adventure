@@ -29,7 +29,9 @@
   const gp = {
     id: 'gp', name: '관평동', group: 'home', w: GPM.w, d: GPM.d, theme: TH.town, music: 'village', north: [-0.454, -0.891],
     spawns: { start: [41, -3.2, Math.PI], fire: [13.5, -11.2], river: [91.5, 8], forest: [56, -44], mountain: [-94, -23], sky: [15, -45], castle: [61, -35], ending: [61, -36] },
-    roads: GPM.roads, paths: GPM.paths, bridges: GPM.bridges, ponds: GPM.ponds, blocks: GPM.blocks,
+    // 원본 지도 좌표는 유지한다. 동네의 보도와 다리는 두 캐릭터가 나란히 갈 수 있게 넓힌다.
+    roads: GPM.roads.map(r=>({...r,w:r.w+.62})),
+    bridges: GPM.bridges.map(b=>({...b,w:b.w+1.2,oldWidth:b.w})), ponds: GPM.ponds, blocks: GPM.blocks,
     water: S => GPM.water.map(w => Object.assign({}, w, { col: S.flags.c1done && !S.flags.c2done ? '#b8a072' : '#4aa8e0', bank: '#6f9a55' })),
     ground: S => GPM.ground.map(g => g.kind === 'park' && S.flags.c2done && !S.flags.c3done ? Object.assign({}, g, { col: '#a8a86a' }) : g),
     // 게임 장소는 실제 자리에: 상가 거리 = 큰길 북쪽 상가 골목, 관평초·행정복지센터 = 실제 위치,
@@ -38,7 +40,7 @@
       { x: -49.5, z: 24.4, w: 25, d: 4.8, col: '#9a9ca4' }, { x: -49.5, z: 40, w: 22, d: 9.6, col: '#e8d29a' },
       { x: -19.5, z: 18, w: 17, d: 12, col: '#d8b98a' }, { x: -1.4, z: 35, w: 8, d: 7, col: '#d9d2c2' }
     ],
-    paths: GPM.paths.concat([{ pts: [[-80, -8], [-86, -12], [-92, -18], [-97, -26]], w: 2, col: '#c9b48a' }]),
+    paths: GPM.paths.map(p=>({...p,w:p.w+.95})).concat([{ pts: [[-80, -8], [-86, -12], [-92, -18], [-97, -26]], w: 2.85, col: '#c9b48a' }]),
     props: S => {
       const erased = S.flags.p_rain && !S.flags.eraser_done, dead = S.flags.c2done && !S.flags.c3done;
       const L = [];
@@ -51,7 +53,7 @@
       L.push(['tower', 15, -54, 0, { windy: !!S.flags.c5done }]);
       L.push(['slide', -52.9, 40], ['swing', -44.4, 40], ['sandbox', -48.65, 44], ['windmill', -40.15, 43.2], ['bench', -54.6, 44.8], ['bench', 63, -36], ['bench', 66, -55]);
       [[-59.5, 24.8], [-54.4, 24.8], [-44.2, 24.8], [-40.8, 24.8]].forEach(([x, z], i) => L.push(['car', x, z, Math.PI / 2, { col: ['#e8452b', '#3f8cff', '#f2f2f2', '#2a2a32'][i] }]));
-      [13.5, 20.5, 27.5, 34.5].forEach(x => L.push(['lamp', x, -5.6]));
+      [13.5, 20.5, 27.5, 34.5].forEach(x => L.push(['lamp', x, -5.6, 0, { wall:true }]));
       L.push(['lamp', -6, 31], ['lamp', 3.2, 31], ['lamp', -12, 7], ['lamp', -35, 7], ['lamp', 56, -42], ['lamp', 66, -40], ['lamp', -60, 36], ['lamp', -38, 46]);
       L.push(['sign', 82, -5, 0, { text: '관평천 →' }], ['sign', 6, -5, 0, { text: '상가 거리' }], ['sign', 55, -27, 0, { text: '동화울수변공원' }], ['sign', 7.5, -39.8, 0, { text: '테크노밸리 ↑' }], ['sign', -82, -8, 0, { text: '뒷산 등산로' }]);
       // 가족 정원 울타리 (小로 작아져서 들어간다)
@@ -137,7 +139,7 @@
     spawns: { start: [-38, 0, Math.PI / 2] },
     props: S => [['forge', -30, -6, 0, { warm: !!S.flags.c1done }], ['forge', -14, -7, 0, { warm: !!S.flags.c1done }], ['anvil', -24, 3], ['volcano', 0, -40, 0, { warm: !!S.flags.c1done }], ['rock', 10, 8, 0, { s: 1.2 }], ['rock', 22, -8, 0, { s: 1 }], ['cave', 44, 0, 0, {}]],
     scatter: [{ type: 'rock', rect: [-46, -20, 46, -12], n: 30, seed: 2, solid: false }, { type: 'rock', rect: [-46, 12, 46, 20], n: 30, seed: 3, solid: false }],
-    paths: [{ pts: [[-46, 0], [46, 0]], w: 3, col: '#a8907a' }],
+    paths: [{ pts: [[-46, 0], [46, 0]], w: 3.85, col: '#a8907a' }],
     npcs: [
       { id: 'smith', model: 'smith', x: -26, z: -1.5, rot: 0.3, talk: [{ req: '!c1done', s: 'smith_wait' }, { s: 'smith_after' }] },
       { id: 'bulssiCold', x: -24, z: 1.8, rot: -0.5, hide: 'join_bulssi', talk: [{ s: 'bulssi_cold', q: 1 }] }

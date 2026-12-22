@@ -419,6 +419,10 @@
     const resume = id === 'gp' && S.flags['tr:intro'] && !S.flags.p_done && !depth;
     S.area = id;
     EN.loadArea(A, S, spawn || 'start');
+    if(pos && E.house && EN.blocked(pos[0],pos[1])){
+      const {x,z}=E.house.position,[w,d]=E.house.userData.box;
+      if(Math.abs(pos[0]-x)<w/2+.25&&Math.abs(pos[1]-z)<d/2+.25)pos=E.area.spawns.home;
+    }
     if (pos && !EN.blocked(pos[0], pos[1])) { E.hero.position.set(pos[0], 0, pos[1]); EN.placeParty(); }
     if (resume) E.frozen = true;
     bindExplore();
@@ -993,6 +997,16 @@ ${window.LeafBook.strip(S)}
     window.LeafBook.bind(m);
     $('#qX', m).onclick = () => { AU.play('click'); closeModal(m); };
   }
+  function guideHome(){
+    const home=E.ents.find(e=>e.id==='home_in');
+    if(!home||E.frozen||depth||EN.mode!=='explore')return;
+    E.target={x:home.x,z:home.z+.65,guide:true};
+  }
+  $('#hDoor').onclick=()=>{
+    AU.play('click');
+    if(E.target?.guide){E.target=null;E.vx=E.vz=0}
+    else guideHome();
+  };
   function openMap() {
     if (EN.mode !== 'explore') return;
     const A = PK.areas[S.area], dpr = Math.min(2, devicePixelRatio || 1);
@@ -1000,7 +1014,7 @@ ${window.LeafBook.strip(S)}
     const bm = EN.bigMap(A, S, px, id => nameOf(id).replace(S.name, '나'));
     const m = modal(`<div class="mcard mapcard" role="dialog" aria-label="지도"><button class="btn sm mclose" type="button" id="mX">닫기</button><h2>${esc(A.name)} 지도</h2>
       <div class="mapwrap" id="mWrap"></div>
-      <div class="row maprow"><button class="btn sm gold" type="button" id="mZoom">확대해서 보기</button>${S.area !== 'gp' ? '<button class="btn red sm" type="button" id="mHome">관평동으로 돌아가기</button>' : ''}
+      <div class="row maprow"><button class="btn sm gold" type="button" id="mZoom">확대해서 보기</button>${S.area !== 'gp' ? '<button class="btn red sm" type="button" id="mHome">관평동으로 돌아가기</button>' : '<button class="btn red sm" type="button" id="mDoor">우리 집 앞까지 걷기</button>'}
       <span class="note">노란 점 사람 · ? 글자 비석 · 보라 웅덩이 · 하늘색 방위석 · 검은 점 먹물 괴물 · 빨간 별 지금 할 일</span></div></div>`);
     const wrap = $('#mWrap', m), cv = bm.canvas; cv.className = 'bigmap'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', A.name + ' 지도'); wrap.appendChild(cv);
     let zoom = false;
@@ -1010,6 +1024,10 @@ ${window.LeafBook.strip(S)}
     wrap.addEventListener('pointermove', e => { if (!drag) return; wrap.scrollLeft = drag.l - (e.clientX - drag.x); wrap.scrollTop = drag.t - (e.clientY - drag.y); });
     ['pointerup', 'pointercancel'].forEach(ev => wrap.addEventListener(ev, () => { drag = null; }));
     $('#mX', m).onclick = () => { AU.play('click'); closeModal(m); };
+    const doorBtn=$('#mDoor',m);
+    if(doorBtn)doorBtn.onclick=()=>{
+      AU.play('click');closeModal(m);guideHome();
+    };
     const hm = $('#mHome', m); if (hm) hm.onclick = () => { AU.play('click'); closeModal(m); enterArea('gp', S.area); };
   }
   function openSettings() {

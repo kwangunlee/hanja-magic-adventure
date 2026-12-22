@@ -184,13 +184,45 @@
     proto.updateMatrixWorld(true);
     const meshes = []; proto.traverse(o => { if (o.isMesh) meshes.push(o); });
     const tmp = new T.Object3D(), m = new T.Matrix4();
+    const batches=[];
     meshes.forEach(src => {
       const canopy = !lowGfx && src.matrixWorld.elements[13] > 1.3;
       const im = new T.InstancedMesh(src.geometry, canopy ? swayMat(src.material) : src.material, list.length); im.castShadow = true; im.receiveShadow = true;
       list.forEach((p, i) => { tmp.position.set(p.x, 0, p.z); tmp.rotation.set(0, p.ry || 0, 0); tmp.scale.setScalar(p.s || 1); tmp.updateMatrix(); m.multiplyMatrices(tmp.matrix, src.matrixWorld); im.setMatrixAt(i, m); });
       scene.add(im);
+      if(list.length>20)batches.push({mesh:im,base:im.instanceMatrix.array.slice()});
     });
+    if(batches.length)(scene.userData.plantSets??=[]).push({list,batches,drawn:[]});
   }
+  // 구형 Three.js의 InstancedMesh는 화면 밖 나무까지 모두 그린다.
+  // 원본 배열을 보존하고 화면에 걸치는 나무 목록이 바뀌면 행렬을 갱신한다.
+  const viewFrustum=new T.Frustum(),viewMatrix=new T.Matrix4(),sphere=new T.Sphere();
+  function cullScatter(s){
+    const sets=s.userData.plantSets;
+    if(!sets)return;
+    cam.updateMatrixWorld();
+    viewMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+    viewFrustum.setFromProjectionMatrix(viewMatrix);
+    for(const set of sets){
+      let cursor=0,dirty=false;
+      for(const [i,p] of set.list.entries()){
+        sphere.center.set(p.x,2,p.z);
+        sphere.radius=5*(p.s||1)+2;
+        if(!viewFrustum.intersectsSphere(sphere))continue;
+        if(set.drawn[cursor]!==i){
+          set.drawn[cursor]=i;dirty=true;
+          for(const {mesh,base} of set.batches)mesh.instanceMatrix.array.set(base.subarray(i*16,i*16+16),cursor*16);
+        }
+        cursor++;
+      }
+      for(const {mesh} of set.batches){
+        mesh.count=cursor;
+        mesh.visible=cursor>0;
+        if(dirty)mesh.instanceMatrix.needsUpdate=true;
+      }
+    }
+  }
+
 
   // ---------- 탐험 ----------
   // ---------- 실제 지도 도우미: 땅 다각형 · 장식 건물 · 리본 합치기 ----------
@@ -272,7 +304,12 @@
         roof.setColorAt(i, col.set(st.roof[ci % st.roof.length]));
         tmp.position.set(x, 0.036, z); tmp.rotation.set(0, -a, 0); tmp.scale.set(w * 1.25 + 2.2, 1, d * 1.25 + 2.2); tmp.updateMatrix(); foot.setMatrixAt(i, tmp.matrix);
         const c = Math.cos(a), s = Math.sin(a), ob = { x, z, c, s, hw: w / 2, hd: d / 2, h, body, roof, i, low: false, rh, rsx, rsz, rrot };
-        E.decor.push(ob); const R = Math.hypot(w, d) / 2 + 1;
+        // 현관 바로 앞의 배경용 건물은 5단지 정원으로 쓴다. 원래 배치 간격은 유지한다.
+        if(E.area.id==='gp'&&x===33.4&&z===24.2){
+          const below=new T.Matrix4().makeTranslation(0,-30,0);
+          for(const m of [body,roof,foot])m.setMatrixAt(i,below);
+        }else E.decor.push(ob);
+        const R = Math.hypot(w, d) / 2 + 1;
         for (let gx = Math.floor((x - R) / 8); gx <= Math.floor((x + R) / 8); gx++) for (let gz = Math.floor((z - R) / 8); gz <= Math.floor((z + R) / 8); gz++) { const key = gx + ',' + gz; (E.obbGrid[key] = E.obbGrid[key] || []).push(ob); }
       });
       scene.add(body, roof, foot);
@@ -299,6 +336,7 @@
 
   // ---------- 탐험 ----------
   const E = { ticks: [], sceneHooks: [], decorMats: [], sunOff: [16, 30, 12], scene: null, area: null, hero: null, party: [], ents: [], cols: [], boxes: [], water: [], bridges: [], polys: [], decor: [], obbGrid: {}, tall: [], tick: [], trail: [], target: null, keys: {}, frozen: false, onEncounter: null, onTrigger: null, focus: null, marker: null, mini: null, shrink: false, speed: 7 };
+  const walk = WALK.create(E, inPoly);
   const keyMap = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   addEventListener('keydown', e => { if (keyMap[e.code] && mode === 'explore' && !E.frozen && !e.target.closest?.('input,textarea')) { E.keys[keyMap[e.code]] = 1; E.target = null; e.preventDefault(); } });
   addEventListener('keyup', e => { if (keyMap[e.code]) E.keys[keyMap[e.code]] = 0; });
@@ -332,11 +370,13 @@
     if (obj.userData.box && obj.userData.tall) { const [bw, bd] = obj.userData.box, f = new T.Mesh(shadowPlane(), rectShadowMat()); f.scale.set(bw * 1.25 + 2.2, 1, bd * 1.25 + 2.2); f.position.y = 0.036; f.renderOrder = 1; f.userData.foot = 1; obj.add(f); }
     E.scene.add(obj);
     obj.userData.col = (solid && !obj.userData.walk) ? addCollider(x, z, obj.userData, rot) : null;
+    if (obj.userData.col) obj.userData.col.kind=kind;
     if (obj.userData.tall) E.tall.push(obj);
     if (obj.userData.spin || obj.userData.bob || obj.userData.flicker || obj.userData.orbit || obj.userData.anim) E.tick.push(obj);
     return obj;
   }
   function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1; let t = ((px - ax) * dx + (pz - az) * dz) / L; t = Math.max(0, Math.min(1, t)); const x = ax + t * dx, z = az + t * dz; return Math.hypot(px - x, pz - z); }
+  // 기존 지도 생성용 여백. 이 값을 유지해야 예전 세이브에서 주운 잎과 곤충의 좌표가 보존된다.
   function blocked(x, z) {
     const A = E.area, hw = A.w / 2 - 1, hd = A.d / 2 - 1;
     if (x < -hw || x > hw || z < -hd || z > hd) return true;
@@ -354,6 +394,11 @@
   function placeParty() {
     const { x, z } = E.hero.position;
     if(E.area.slope)E.hero.position.y=groundY(z);
+    // 이어하기 시 시작 지점에서 저장 위치까지 카메라가 건물 사이를 가로지르지 않는다.
+    if(Math.hypot(cam.position.x-x,cam.position.z-z-CAM_Z)>4){
+      cam.position.set(x,CAM_Y+groundY(z),z+CAM_Z);
+      cam.lookAt(x,1+groundY(z),z);E.viewRange=CAM_Z;
+    }
     const points = [[x, z]];
     E.party.forEach((m, i) => {
       let point = points[i];
@@ -361,7 +406,7 @@
         const a = (i % 2 ? 1 : -1) * (1.05 + (j % 12) * Math.PI / 6);
         const r = 1.45 + Math.floor(j / 12) * 1.2;
         const px = x + r * Math.sin(a), pz = z + r * Math.cos(a);
-        if (blocked(px, pz) || points.some(([u,v]) => Math.hypot(px-u, pz-v) < 1.15)) continue;
+        if (walk.blocked(px, pz) || points.some(([u,v]) => Math.hypot(px-u, pz-v) < 1.15)) continue;
         point = [px, pz]; break;
       }
       points.push(point);
@@ -385,10 +430,30 @@
     (val(area.zones, S) || []).forEach(zn => { const m = new T.Mesh(new T.PlaneGeometry(zn.w, zn.d), M.mat(zn.col, { roughness: 1 })); m.rotation.x = -Math.PI / 2; m.position.set(zn.x, 0.012 + (zn.y || 0), zn.z); m.receiveShadow = true; s.add(m); });
     if (area.ground) buildGround(s, val(area.ground, S), val(area.ponds, S));
     const rb = [];
-    (area.paths || []).forEach(p => { rb.push(W.ribbon(p.pts, p.w, p.col || '#d9c9a0', p.y ?? 0.02)); });
+    for(const p of area.paths||[]){
+      const col=p.col||'#d9c9a0',road=W.ribbon(p.pts,p.w,col,p.y??.02);
+      if(area.id==='gp')road.material=WATERSIDE.paving(col);
+      rb.push(road);
+    }
+    if(area.id==='gp'){
+      const plaza=W.ribbon([[5,-4.53],[55,-4.53]],3.57,'#dfbb8e',.033);
+      plaza.material=WATERSIDE.paving('#dfbb8e');rb.push(plaza);
+    }
     (area.roads || []).forEach(p => { rb.push(W.ribbon(p.pts, p.w + 1.6, '#cfc9bd', 0.018)); rb.push(W.ribbon(p.pts, p.w, '#5e6270', 0.024)); if (p.line !== false) rb.push(W.ribbon(p.pts, 0.18, '#f2d24a', 0.03)); });
 
-    (val(area.water, S) || []).forEach(wt => { rb.push(W.ribbon(wt.pts, wt.w + 3, wt.bank || '#6f9a55', 0.014)); { const wet = isWaterCol(wt.col || '#4aa8e0'), wm = W.ribbon(wt.pts, wt.w, wt.col || '#4aa8e0', 0.028, { roughness: wet ? 0.15 : 0.95, metalness: 0.1, flow: wet }); if (wet) { if(area.slope)wm.geometry.applyMatrix4(new T.Matrix4().makeShear(0,0,0,0,0,-area.slope)); wm.material = waterMat(wt.col || '#4aa8e0', true); s.add(wm); } else rb.push(wm); } if (!wt.dry) E.water.push(wt); else if (wt.block) E.water.push(wt); });
+    for(const wt of val(area.water,S)||[]){
+      const col=wt.col||'#4aa8e0',wet=isWaterCol(col);
+      if(area.id==='gp'||area.id==='river')WATERSIDE.add(s,area,wt,wet,UT,E.tall);
+      else{
+        rb.push(W.ribbon(wt.pts,wt.w+3,wt.bank||'#6f9a55',.014));
+        const wm=W.ribbon(wt.pts,wt.w,col,.028,{roughness:wet?.15:.95,metalness:.1,flow:wet});
+        if(wet){
+          if(area.slope)wm.geometry.applyMatrix4(new T.Matrix4().makeShear(0,0,0,0,0,-area.slope));
+          wm.material=waterMat(col,true);s.add(wm);
+        }else rb.push(wm);
+      }
+      if(!wt.dry||wt.block)E.water.push(wt);
+    }
     if(area.slope){
       g.rotation.x+=Math.atan(area.slope);
       for(const m of rb){
@@ -398,10 +463,10 @@
       }
     }
     mergeInto(s, rb);
-    (area.bridges || []).forEach(b => { const o = place('bridge', b.x, b.z, b.rot || 0, { len: b.len, w: b.w }, false); void o; const L = b.len || 12, Wd = b.w || 4; const rot = Math.abs(Math.sin(b.rot || 0)) > 0.7; E.bridges.push(rot ? { x0: b.x - L / 2, x1: b.x + L / 2, z0: b.z - Wd / 2 + 0.4, z1: b.z + Wd / 2 - 0.4 } : { x0: b.x - Wd / 2 + 0.4, x1: b.x + Wd / 2 - 0.4, z0: b.z - L / 2, z1: b.z + L / 2 }); });
+    (area.bridges || []).forEach(b => { const o = place('bridge', b.x, b.z, b.rot || 0, { len: b.len, w: b.w }, false); void o; const L = b.len || 12, Wd = b.oldWidth || b.w || 4; const rot = Math.abs(Math.sin(b.rot || 0)) > 0.7; E.bridges.push(rot ? { x0: b.x - L / 2, x1: b.x + L / 2, z0: b.z - Wd / 2 + 0.4, z1: b.z + Wd / 2 - 0.4 } : { x0: b.x - Wd / 2 + 0.4, x1: b.x + Wd / 2 - 0.4, z0: b.z - L / 2, z1: b.z + L / 2 }); });
     (val(area.props, S) || []).forEach(([k, x, z, r, o]) => { const ob = place(k, x, z, r, o); if (o && o.id) ob.userData.pid = o.id; });
     if (area.blocks) buildDecor(s, val(area.blocks, S));
-    (area.scatter || []).forEach(sc => { const r = W.rng(sc.seed || 1), list = sc.pts ? sc.pts.map(([x, z, k]) => ({ x, z, ry: r() * 6, s: (sc.s || 1) * (k || 1) })) : []; let tries = 0; while (!sc.pts && list.length < sc.n && tries++ < sc.n * 8) { const x = sc.rect[0] + r() * (sc.rect[2] - sc.rect[0]), z = sc.rect[1] + r() * (sc.rect[3] - sc.rect[1]); if (sc.keepOut && sc.keepOut.some(k => x > k[0] && x < k[2] && z > k[1] && z < k[3])) continue; list.push({ x, z, ry: r() * 6, s: (sc.s || 1) * (0.8 + r() * 0.45) }); } const proto = W.build(sc.type, { col: val(sc.col, S) }); instanceGroup(s, proto, list); if (sc.solid !== false) list.forEach(p => E.cols.push({ x: p.x, z: p.z, r: (proto.userData.r || 0.6) * p.s })); });
+    (area.scatter || []).forEach(sc => { const r = W.rng(sc.seed || 1), list = sc.pts ? sc.pts.map(([x, z, k]) => ({ x, z, ry: r() * 6, s: (sc.s || 1) * (k || 1) })) : []; let tries = 0; while (!sc.pts && list.length < sc.n && tries++ < sc.n * 8) { const x = sc.rect[0] + r() * (sc.rect[2] - sc.rect[0]), z = sc.rect[1] + r() * (sc.rect[3] - sc.rect[1]); if (sc.keepOut && sc.keepOut.some(k => x > k[0] && x < k[2] && z > k[1] && z < k[3])) continue; list.push({ x, z, ry: r() * 6, s: (sc.s || 1) * (0.8 + r() * 0.45) }); } const proto = W.build(sc.type, { col: val(sc.col, S) }); instanceGroup(s, proto, list); if (sc.solid !== false) list.forEach(p => E.cols.push({ x: p.x, z: p.z, kind: sc.type, scale: p.s, r: (proto.userData.r || 0.6) * p.s })); });
     // 할 수 있는 자리: 낚시터, 쉬는 소파, 인형뽑기 기계, 꾸미기 상자 …
     (val(area.spots, S) || []).forEach(sp => {
       if (sp.req && !reqOk(sp.req, S)) return;
@@ -452,7 +517,7 @@
     (area.npcs || []).forEach(n => { if (n.req && !reqOk(n.req, S)) return; if (n.hide && reqOk(n.hide, S)) return; const m = M.build(val(n.model, S) || n.id); m.position.set(n.x, 0, n.z); m.rotation.y = n.rot || 0; if (n.scale) m.scale.multiplyScalar(n.scale); s.add(m); if (!n.ai && !n.roam) addCollider(n.x, n.z, { r: 0.55 }); const first = (n.talk || []).find(x => reqOk(x.req, S)); let bang = null; if (first && first.q) { bang = W.sprite('!', { color: '#ffffff', strokeColor: '#d6302f', stroke: 26, size: 190, s: 1.0, font: 'Jua, sans-serif', weight: 400 }); bang.position.set(n.x, (m.userData.h || 1.7) * m.scale.y + 1.0, n.z); s.add(bang); } E.ents.push({ kind: 'npc', id: n.id, x: n.x, z: n.z, obj: m, data: n, r: 2.4, bang }); });
     (area.steles || []).forEach(st => { if (st.req && !reqOk(st.req, S)) return; const found = (S.learned || []).includes(st.ch); const o = place('stele', st.x, st.z, st.rot || 0, { ch: st.ch, found }); E.ents.push({ kind: 'stele', id: 'st:' + st.ch, x: st.x, z: st.z, obj: o, data: st, r: 2.4, found }); });
     (area.dirs || []).forEach(d => { const lit = !!flags['dir:' + d.ch]; const o = place('dirstone', d.x, d.z, d.rot || 0, { ch: d.ch, col: d.col, lit }); E.ents.push({ kind: 'dir', id: 'dir:' + d.ch, x: d.x, z: d.z, obj: o, data: d, r: 2.6, lit }); });
-    (area.obstacles || []).forEach(ob => { if (flags['ob:' + ob.id]) return; if (ob.req && !reqOk(ob.req, S)) return; const o = place(ob.kind, ob.x, ob.z, ob.rot || 0, ob.opts); if (ob.kind === 'hole' && o.userData.col) o.userData.col.hole = 1; E.ents.push({ kind: 'obstacle', id: ob.id, x: ob.x, z: ob.z, obj: o, data: ob, r: ob.reach || 3.2 }); });
+    (area.obstacles || []).forEach(ob => { if (flags['ob:' + ob.id]) return; if (ob.req && !reqOk(ob.req, S)) return; const o = place(ob.kind, ob.x, ob.z, ob.rot || 0, ob.opts); if(o.userData.col){o.userData.col.gate=true;o.userData.col.hole=ob.kind==='hole'} E.ents.push({ kind: 'obstacle', id: ob.id, x: ob.x, z: ob.z, obj: o, data: ob, r: ob.reach || 3.2 }); });
     (area.portals || []).forEach(p => { if (p.req && !reqOk(p.req, S)) return; const o = place('portal', p.x, p.z, 0, { label: p.label, col: p.col }, false); E.ents.push({ kind: 'portal', id: p.id, x: p.x, z: p.z, obj: o, data: p, r: 2.2 }); });
     (area.foes || []).forEach(f => { if (f.req && !reqOk(f.req, S)) return; if (f.once && flags['foe:' + f.id]) return; const m = M.build(f.set[0]); m.position.set(f.x, 0, f.z); m.rotation.y = Math.PI; s.add(m); E.ents.push({ kind: 'foe', id: f.id, x: f.x, z: f.z, home: [f.x, f.z], obj: m, data: f, r: 1.3, t: Math.random() * 5, dir: Math.random() * 6 }); });
     (area.triggers || []).forEach(t => { if (t.once && flags['tr:' + t.id]) return; E.ents.push({ kind: 'trigger', id: t.id, x: t.x, z: t.z, r: t.r || 3, data: t }); });
@@ -463,6 +528,20 @@
     E.tapRing = new T.Mesh(new T.RingGeometry(0.4, 0.55, 24), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 })); E.tapRing.rotation.x = -Math.PI / 2; E.tapRing.position.y = 0.05; s.add(E.tapRing);
     E.viewRange = CAM_Z;
     scene = s; cam.position.set(E.hero.position.x, CAM_Y+groundY(sp[1]), E.hero.position.z + CAM_Z); cam.lookAt(E.hero.position.x, 1+groundY(sp[1]), E.hero.position.z);
+    // 지도 위 수집물이 같은 순서로 만들어진 뒤에만 새 지형의 통행 폭을 적용한다.
+    (area.bridges||[]).forEach((b,i)=>{
+      if(!b.oldWidth)return;
+      const q=E.bridges[i],extra=(b.w-b.oldWidth)/2,axis=Math.abs(Math.sin(b.rot||0))>.7?'z':'x';
+      q[axis+'0']-=extra;q[axis+'1']+=extra;
+    });
+    E.guideDots=null;
+    E.house=E.tall.find(o=>o.userData.entry);
+    if(E.house){
+      const {x,z}=E.house.position,[w,d]=E.house.userData.box;
+      E.boxes.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,kind:'aptdoor'});
+    }
+    walk.rebuild();E.blockedTime=0;
+    walk.recover(E.hero.position);
     placeParty();
     buildMini(area, S);
     (E.sceneHooks || []).forEach(f => { try { f(s, area, S); } catch (e) { console.warn(e); } });
@@ -479,6 +558,14 @@
     for (const en of E.ents) { if (!en.obj || en.hidden || en.kind === 'foe' || en.kind === 'trigger') continue; const p = new T.Vector3(en.x, 1+groundY(en.z), en.z); if(en.data?.type==='trace'&&!en.obj.visible)continue; const d = ray.ray.distanceToPoint(p); if (d < 1.6 && d < bd) { bd = d; best = en; } }
     groundPlane.normal.set(0,1,E.area.slope||0).normalize();
     const hit=ray.ray.intersectPlane(groundPlane,new T.Vector3());
+    // 현관은 바닥의 spot이라 기존 obj 전용 선택 검사에서 빠졌다.
+    if(E.house){
+      const door=E.ents.find(en=>en.id==='home_in');
+      E.house.updateMatrixWorld(true);
+      const {badge,doors,light}=E.house.userData.entry;
+      if(door && (ray.intersectObjects(badge.visible?[badge,light,...doors]:[light,...doors],true).length ||
+          hit && Math.hypot(hit.x-door.x,hit.z-door.z)<1.18))best=door;
+    }
     if (best) E.target = { x: best.x, z: best.z, ent: best };
     else if (hit) E.target = { x: hit.x, z: hit.z };
     if (E.target) { E.tapRing.position.set(E.target.x, 0.05+groundY(E.target.z), E.target.z); E.tapRing.rotation.x=-Math.PI/2+Math.atan(E.area.slope||0); E.tapRing.material.opacity = 0.9; E.tapRing.scale.setScalar(1); }
@@ -491,7 +578,7 @@
     const h = E.hero; if (!h) return;
     if (E.onTick) { try { E.onTick(dt, t); } catch (e) { console.warn(e); } }
     for (const f of E.ticks) { try { f(dt, t); } catch (e) { console.warn(e); } }
-    let mx = 0, mz = 0;
+    let mx = 0, mz = 0, steering=null;
     const stick=!E.frozen && E.stick;
     if (stick) {
       mx=stick.x*stick.power; mz=stick.z*stick.power;
@@ -500,7 +587,14 @@
       // 잠수하거나 이미 수집한 대상을 추적하지 않는다.
       const follow=E.target?.ent;
       if(follow&&(follow.hidden||!E.ents.includes(follow)))E.target=null;
-      if (!mx && !mz && E.target) { if (E.target.ent) { E.target.x=E.target.ent.x; E.target.z=E.target.ent.z; } const dx = E.target.x - h.position.x, dz = E.target.z - h.position.z, L = Math.hypot(dx, dz); const stop = E.target.ent ? E.target.ent.r * 0.6 : 0.15; if (L > stop) { mx = dx / L; mz = dz / L; } else { const en = E.target.ent; E.target = null; if (en && E.onArrive) E.onArrive(en); } }
+      if (!mx && !mz && E.target) {
+        steering=walk.steer(h.position,E.target,dt);
+        if(steering.arrived!=null){
+          const en=E.target.ent;
+          E.target=null;E.vx=E.vz=0;
+          if(steering.arrived&&en&&E.onArrive)E.onArrive(en);
+        }else{mx=steering.dx;mz=steering.dz}
+      }
     }
     const L = Math.hypot(mx, mz), wantMove0 = L > 0.01, ride = (E.shrink || (E.area && E.area.noRide) || E.heroPose) ? null : E.ride;
     if (E.heroPose && wantMove0 && E.onStand) E.onStand();
@@ -511,18 +605,26 @@
     const top = E.speed * (stick ? stick.power : 1) * (E.shrink ? 0.7 : 1) * (ride ? RIDE_SPEED[ride] : E.running ? 1.55 : 1);
     const tvx = wantMove ? mx / L * top : 0, tvz = wantMove ? mz / L * top : 0, acc = wantMove ? (ride ? 4.5 : 11) : (ride ? 3 : 14);
     E.vx += (tvx - E.vx) * Math.min(1, dt * acc); E.vz += (tvz - E.vz) * Math.min(1, dt * acc);
+    if(steering?.len!=null&&dt>0){
+      // 코너에서 이전 방향의 관성 때문에 벽으로 되돌아가는 것을 막는다.
+      const speed=Math.min(steering.len/dt,top,Math.max(top*.34,Math.hypot(E.vx,E.vz)));
+      E.vx=mx*speed;E.vz=mz*speed;
+    }
     let vel = Math.hypot(E.vx, E.vz); if (vel < 0.05 && !wantMove) { E.vx = E.vz = 0; vel = 0; }
+    if(vel>0)walk.recover(h.position);
     const x0 = h.position.x, z0 = h.position.z;
     if (vel > 0) {
-      const nx = h.position.x + E.vx * dt, nz = h.position.z + E.vz * dt;
-      if (!blocked(nx, nz)) { h.position.x = nx; h.position.z = nz; }
-      else if (!blocked(nx, h.position.z)) { h.position.x = nx; E.vz *= 0.5; }
-      else if (!blocked(h.position.x, nz)) { h.position.z = nz; E.vx *= 0.5; }
-      else { E.vx = E.vz = 0; if (E.target) E.target = null; }
+      walk.move(h.position,E.vx*dt,E.vz*dt);
+      if(dt>0){E.vx=(h.position.x-x0)/dt;E.vz=(h.position.z-z0)/dt}
+      vel=Math.hypot(E.vx,E.vz);
     }
     const moving = Math.hypot(h.position.x-x0,h.position.z-z0)>dt*.2;
     E.blockedTime=E.target&&wantMove&&!moving?(E.blockedTime||0)+dt:0;
-    if(E.blockedTime>.25){E.target=null;E.vx=E.vz=0}
+    if(E.blockedTime>.19){
+      E.blockedTime=0;
+      if(E.target.retried){E.target=null;E.vx=E.vz=0}
+      else {E.target.route=null;E.target.retried=true}
+    }
     let turn = 0;
     if (moving) {
       const want = Math.atan2(E.vx, E.vz); let d = want - h.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); const step = d * Math.min(1, dt * (ride ? 7 : 12)); h.rotation.y += step; turn = step / Math.max(dt, 1e-3);
@@ -554,7 +656,7 @@
       if (en.kind === 'foe') {
         const dh = Math.hypot(h.position.x - en.x, h.position.z - en.z);
         let vx = 0, vz = 0;
-        if (dh < 7 && !E.frozen && !en.data.still) { vx = (h.position.x - en.x) / dh; vz = (h.position.z - en.z) / dh; }
+        if (dh>1e-6 && dh < 7 && !E.frozen && !en.data.still) { vx = (h.position.x - en.x) / dh; vz = (h.position.z - en.z) / dh; }
         else if (!en.data.still) { en.t -= dt; if (en.t < 0) { en.t = 1.5 + Math.random() * 2.5; en.dir = Math.random() * 6.28; en.idle = Math.random() < 0.4; } if (!en.idle) { vx = Math.sin(en.dir); vz = Math.cos(en.dir); } const hd = Math.hypot(en.x - en.home[0], en.z - en.home[1]); if (hd > (en.data.roam || 5)) { vx = (en.home[0] - en.x) / hd; vz = (en.home[1] - en.z) / hd; } }
         const sp = (dh < 7 ? 3.6 : 1.6) * dt;
         const nx = en.x + vx * sp, nz = en.z + vz * sp;
@@ -585,7 +687,9 @@
     // 카메라
     const opening = E.area.id === 'gp' && E.frozen && E.S.flags['tr:intro'] && !E.S.flags.p_done;
     const fx = opening ? h.position.x+1.05 : E.focus ? E.focus.x : h.position.x;
-    const fz = opening ? h.position.z : E.focus ? E.focus.z : h.position.z;
+    // 집 앞에서는 시선을 처마 쪽으로 조금 올려 작은 화면에도 집 이름과 현관이 함께 들어온다.
+    const porch=E.house&&!E.focus&&!opening&&!E.closeView?Math.max(0,Math.min(1,(9-Math.hypot(h.position.x-E.house.position.x,h.position.z-E.house.position.z-5))/4)):0;
+    const fz = opening ? h.position.z : E.focus ? E.focus.z : h.position.z-porch*2.15;
     const dist = E.focus?.near ? .78 : E.closeView ? .57 : 1;
     const range = opening ? Math.max(7, 10 / cam.aspect) : CAM_Z * dist;
     const height = opening ? 3.15 : CAM_Y * dist;
@@ -606,15 +710,57 @@
     const sun = E.scene.userData.sun, so = E.sunOff; sun.position.set(h.position.x + so[0], so[1]+groundY(h.position.z), h.position.z + so[2]); sun.target.position.set(h.position.x, groundY(h.position.z), h.position.z);
     // 가리는 건물은 흐리게
     if (E.decor.length) squashDecor(h.position.x, h.position.z);
-    for (const b of E.tall) { const dz = b.position.z - h.position.z, dx = Math.abs(b.position.x - h.position.x); const hide = dz > 0 && dz < (b.userData.tall || 6) * 1.1 + 4 && dx < (b.userData.box ? b.userData.box[0] / 2 + 1.5 : 4); if (b.userData.hid !== hide) { b.userData.hid = hide; b.traverse(o => { if (o.isMesh && !o.userData.foot) { o.material = o.material.clone(); o.material.transparent = hide; o.material.opacity = hide ? 0.28 : 1; o.castShadow = !hide; } }); } }
+    for(const b of E.tall){
+      const dz=b.position.z-h.position.z,dx=Math.abs(b.position.x-h.position.x);
+      const hide=dz>(b.userData.entry?-1.84:0)&&dz<(b.userData.tall||6)*1.1+4&&dx<(b.userData.box?b.userData.box[0]/2+1.5:4);
+      if(b.userData.hid===hide)continue;
+      b.userData.hid=hide;
+      b.traverse(o=>{
+        if(!o.isMesh||o.userData.foot||o.userData.keepVisible)return;
+        if(!o.userData.originalMat)o.userData.originalMat=o.material;
+        if(hide&&!o.userData.fadedMat){
+          o.userData.fadedMat=o.material.clone();
+          o.userData.fadedMat.transparent=true;
+          o.userData.fadedMat.opacity=b.name==='willow'?.052:.24;
+        }
+        o.material=hide?o.userData.fadedMat:o.userData.originalMat;
+        o.castShadow=!hide;
+      });
+    }
     // 목표 화살표
-    if (E.mark) { const near = Math.hypot(E.mark[0] - h.position.x, E.mark[1] - h.position.z) < 4; E.marker.visible = !near && !E.frozen; E.marker.position.y = groundY(E.mark[1])+3.6 + Math.sin(t * 3) * 0.25; }
+    if (E.mark) { const near = E.target?.guide || Math.hypot(E.mark[0] - h.position.x, E.mark[1] - h.position.z) < 4; E.marker.visible = !near && !E.frozen; E.marker.position.y = groundY(E.mark[1])+3.6 + Math.sin(t * 3) * 0.25; }
     if (E.tapRing.material.opacity > 0) { E.tapRing.material.opacity = Math.max(0, E.tapRing.material.opacity - dt * 1.5); E.tapRing.scale.multiplyScalar(1 + dt * 0.8); }
+    showRoute(t);
     drawMini();
+  }
+  // 길 안내 중에만 캐릭터 앞쪽 바닥에 짧은 발자국을 남긴다.
+  function showRoute(t){
+    const route=E.target?.guide&&E.target.route;
+    if(!route?.length||E.frozen){if(E.guideDots)E.guideDots.visible=false;return}
+    if(!E.guideDots){
+      const geo=M.geo('waymark',()=>new T.CircleGeometry(1,10).rotateX(-Math.PI/2));
+      E.guideDots=new T.InstancedMesh(geo,new T.MeshBasicMaterial({color:'#ffde57',toneMapped:false}),14);
+      E.scene.add(E.guideDots);
+    }
+    const mesh=E.guideDots;
+    mesh.visible=true;
+    let {x,z}=E.hero.position,next=.65+t*.96%.48,k=0;
+    for(const goal of route){
+      const dx=goal.x-x,dz=goal.z-z,d=Math.hypot(dx,dz);
+      while(next<d&&k<14){
+        const r=.072+(14-k)*.004;
+        viewMatrix.makeScale(r,1,r).setPosition(x+dx*next/d,.11,z+dz*next/d);
+        mesh.setMatrixAt(k++,viewMatrix);
+        next+=.48;
+      }
+      if(k===14)break;
+      next-=d;x=goal.x;z=goal.z;
+    }
+    mesh.count=k;mesh.instanceMatrix.needsUpdate=true;
   }
   function removeEnt(en) {
     if (!en) return;
-    if (en.obj) { E.scene.remove(en.obj); const c = en.obj.userData.col; if (c) { E.cols = E.cols.filter(x => x !== c); E.boxes = E.boxes.filter(x => x !== c); } }
+    if (en.obj) { E.scene.remove(en.obj); const c = en.obj.userData.col; if (c) { E.cols = E.cols.filter(x => x !== c); E.boxes = E.boxes.filter(x => x !== c); walk.rebuild(); } }
     E.ents = E.ents.filter(x => x !== en);
   }
   function setMarker(x, z) { if (x == null) { E.marker.visible = false; E.mark = null; return; } E.marker.visible = true; E.marker.position.set(x, 3.6, z); E.mark = [x, z]; }
@@ -690,6 +836,13 @@
       if (!col) continue; g.fillStyle = col; g.strokeStyle = '#1d1714'; g.lineWidth = 1; g.beginPath(); g.arc(X(en.x), Z(en.z), en.kind === 'portal' ? 4 : 3, 0, 7); g.fill(); g.stroke();
     }
     if (E.mark) { g.fillStyle = '#ff3b3b'; g.beginPath(); const x = X(E.mark[0]), y = Z(E.mark[1]); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 3 : 7; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); g.strokeStyle = '#fff'; g.stroke(); }
+    const home=E.ents.find(en=>en.id==='home_in');
+    if(home){
+      g.save();g.translate(X(home.x),Z(home.z));
+      g.fillStyle='#a32e35';g.strokeStyle='white';g.lineWidth=2;g.lineJoin='round';
+      g.beginPath();g.moveTo(-8,-1);g.lineTo(0,-8);g.lineTo(8,-1);g.lineTo(6,-1);g.lineTo(6,6);g.lineTo(-6,6);g.lineTo(-6,-1);g.closePath();g.fill();g.stroke();
+      g.fillStyle='#fff0a8';g.fillRect(-2,0,4,6);g.restore();
+    }
     const h = E.hero.position; g.save(); g.translate(X(h.x), Z(h.z)); g.rotate(-E.hero.rotation.y + Math.PI); g.fillStyle = '#ffffff'; g.strokeStyle = '#d6302f'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.stroke(); g.restore();
   }
 
@@ -843,6 +996,7 @@
   function renderFrame() {
     if (E.playingMini) return;
     if (E.camLook?.scene) { R.render(E.camLook.scene, cam); return; }
+    cullScatter(scene);
     if (!POST.on) { R.render(scene, cam); return; }
     R.getDrawingBufferSize(dbs);
     if (POST.w !== dbs.x || POST.h !== dbs.y) { POST.w = dbs.x; POST.h = dbs.y; POST.main.setSize(dbs.x, dbs.y); POST.qw = Math.max(1, dbs.x >> 2); POST.qh = Math.max(1, dbs.y >> 2); POST.a.setSize(POST.qw, POST.qh); POST.b.setSize(POST.qw, POST.qh); }
@@ -872,7 +1026,7 @@
   requestAnimationFrame(loop);
 
   window.ENGINE = {
-    E, BT, TT, cam, R, removeEnt, placeParty, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked,
+    E, BT, TT, cam, R, removeEnt, placeParty, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked:walk.blocked, walk,
     get mode() { return mode; }, lowGfx, setMode(m) { mode = m; }, onOverlay(f) { overlayCb = f; }, lowEnd,
     clear() { scene = null; mode = 'none'; },
     resumeExplore() { if (E.scene) { scene = E.scene; mode = 'explore'; E.keys = {}; } },

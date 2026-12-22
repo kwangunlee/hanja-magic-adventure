@@ -102,7 +102,9 @@ body:has(#dlg:not([hidden]),#ov:not([hidden]),#bui:not([hidden]),#newForm:not([h
 .liteQuiz small{display:block;font-size:14px;color:#69503e;word-break:keep-all}
 @media(max-height:510px) and (min-width:560px){.liteQuiz{width:90vw;max-width:800px;padding:12px}.liteQuiz canvas{float:left;width:38%;margin-top:30px}.liteQuiz small{clear:both}}
 #saveWarning{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:98;background:#87251c;color:white;padding:6px 16px;border-radius:12px;pointer-events:none}
-#hZoom[aria-pressed=true] .zoomPlus,.hrow:has(.hbtns:not(.closed)) #hZoom{display:none}
+#hZoom[aria-pressed=true] .zoomPlus,.hrow:has(.hbtns:not(.closed)) :is(#hZoom,#hDoor){display:none}
+#hDoor[aria-pressed=true]{--bg:#ffce61!important}
+@media(max-width:860px),(max-height:500px){.hrow:has(#hDoor:not([hidden]))>.btn.ib{width:46px;height:52px;font-size:13px;border-radius:14px}.hrow:has(#hDoor:not([hidden]))>.btn.ib svg{width:24px;height:24px}}
 #app:has(#dlg:not([hidden])) #hud{visibility:hidden}
 body:has(.tiptoast.on) .ctrlhint{visibility:hidden}
 /* 모험가 수첩 */

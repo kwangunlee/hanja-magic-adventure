@@ -53,7 +53,27 @@
   P.bush = (o = {}) => { const g = new T.Group(); const c = o.col || '#4f9a45'; put(g, SPH(0.6, c, { roughness: 0.9 }), [0, 0.45, 0]); put(g, SPH(0.45, c, { roughness: 0.9 }), [0.5, 0.35, 0.1]); put(g, SPH(0.4, c, { roughness: 0.9 }), [-0.45, 0.3, -0.1]); g.userData.r = 0.7; return g; };
   P.rock = (o = {}) => { const g = new T.Group(); put(g, ROCK(o.s || 0.8, o.col || '#9a958a'), [0, (o.s || 0.8) * 0.6, 0], [1, 0.75, 1]); g.userData.r = (o.s || 0.8); return g; };
   P.bench = () => { const g = new T.Group(); put(g, BOX(1.8, 0.1, 0.5, '#b07a4a'), [0, 0.5, 0]); put(g, BOX(1.8, 0.4, 0.08, '#b07a4a'), [0, 0.8, -0.22]); [-0.75, 0.75].forEach(x => put(g, BOX(0.08, 0.5, 0.45, '#3a3a40'), [x, 0.25, 0])); g.userData.r = 0.8; return g; };
-  P.lamp = () => { const g = new T.Group(); put(g, CYL(0.06, 0.08, 3.2, '#3a3f4a', { metalness: 0.5 }), [0, 1.6, 0]); const bulb = put(g, SPH(0.22, '#fff4c8', GLOW('#ffe9a0', 0.8)), [0, 3.25, 0]); bulb.material = bulb.material.clone(); g.userData.streetLamp = bulb; g.userData.r = 0.25; return g; };
+  P.lamp = (o={}) => {
+    const g=new T.Group(),x=o.wall?1.13:0,z=o.wall?-.48:0;
+    const brass='#dfa44f',iron='#24404a';
+    M.batchDollParts(g,'lamp-'+!!o.wall,p=>{
+      if(o.wall){
+        put(p,M.SBOX(.13,.17,.88,iron),[x,2.89,z-.38]);
+        put(p,M.SBOX(.15,.54,.18,brass),[x,2.7,z-.72]);
+      }else{
+        put(p,CYL(.055,.085,2.67,iron),[x,1.33,z]);
+        put(p,CYL(.131,.193,.45,iron),[x,.225,z]);
+        for(const y of [.47,2.59])put(p,CYL(.136,.136,.08,brass),[x,y,z]);
+      }
+      put(p,CYL(.203,.136,.11,iron),[x,2.62,z]);
+      put(p,CYL(.136,.248,.14,iron),[x,3.11,z]);
+      put(p,CONE(.089,.164,brass),[x,3.23,z]);
+      for(const k of [-1,1])put(p,CYL(.02,.018,.47,iron),[x+k*.153,2.84,z]);
+    });
+    const bulb=put(g,CYL(.167,.136,.42,'#fff2bf',GLOW('#ffe09b',.69),8),[x,2.86,z]);
+    bulb.material=bulb.material.clone();g.userData.streetLamp=bulb;g.userData.r=.25;
+    return g;
+  };
   P.fence = (o = {}) => { const g = new T.Group(), L = o.len || 6; put(g, BOX(L, 0.08, 0.08, '#e9e2d0'), [0, 0.8, 0]); put(g, BOX(L, 0.08, 0.08, '#e9e2d0'), [0, 0.45, 0]); for (let i = 0; i <= L; i += 1) put(g, BOX(0.1, 1.0, 0.1, '#e9e2d0'), [-L / 2 + i, 0.5, 0]); g.userData.box = [L, 0.4]; return g; };
   P.slide = () => { const g = new T.Group(); put(g, BOX(1.2, 2.2, 1.2, '#ff7a5a'), [0, 1.1, 0]); put(g, BOX(1.0, 0.12, 3.4, '#ffd23f'), [0, 1.05, 1.9], 1, [-0.55, 0, 0]); put(g, BOX(1.0, 0.08, 1.5, '#4cc26a'), [0, 1.2, -1.2], 1, [0.9, 0, 0]); g.userData.r = 1.4; return g; };
   P.swing = () => { const g = new T.Group(); [-1.4, 1.4].forEach(x => { put(g, CYL(0.07, 0.07, 2.8, '#3f8cff'), [x, 1.3, 0.5], 1, [0.3, 0, 0]); put(g, CYL(0.07, 0.07, 2.8, '#3f8cff'), [x, 1.3, -0.5], 1, [-0.3, 0, 0]); }); put(g, CYL(0.07, 0.07, 3, '#3f8cff'), [0, 2.6, 0], 1, [0, 0, Math.PI / 2]); [-0.6, 0.6].forEach(x => { put(g, CYL(0.015, 0.015, 1.8, '#9aa4ae'), [x - 0.2, 1.7, 0]); put(g, CYL(0.015, 0.015, 1.8, '#9aa4ae'), [x + 0.2, 1.7, 0]); put(g, BOX(0.5, 0.06, 0.25, '#ff7a5a'), [x, 0.8, 0]); }); g.userData.box = [3.2, 1.4]; return g; };
@@ -61,7 +81,19 @@
   P.windmill = () => { const g = new T.Group(); put(g, CYL(0.06, 0.06, 2.2, '#e9e2d0'), [0, 1.1, 0]); const r = new T.Group(); r.position.set(0, 2.2, 0.08); g.add(r); ['#ff5a5a', '#ffd23f', '#4cc26a', '#3f8cff'].forEach((c, i) => put(r, BOX(0.18, 0.7, 0.02, c), [Math.sin(i * Math.PI / 2) * 0.35, Math.cos(i * Math.PI / 2) * 0.35, 0], 1, [0, 0, -i * Math.PI / 2])); g.userData.spin = r; g.userData.r = 0.3; return g; };
   P.car = (o = {}) => { const g = new T.Group(), c = o.col || '#e8452b'; put(g, BOX(3.6, 0.8, 1.7, c, { metalness: 0.3, roughness: 0.35 }), [0, 0.7, 0]); put(g, BOX(2.0, 0.7, 1.55, '#bfe6ff', { metalness: 0.2, roughness: 0.15 }), [-0.2, 1.4, 0]); [[-1.1, 0.85], [1.1, 0.85], [-1.1, -0.85], [1.1, -0.85]].forEach(([x, z]) => put(g, CYL(0.35, 0.35, 0.25, '#222'), [x, 0.35, z], 1, [Math.PI / 2, 0, 0])); g.userData.box = [3.6, 1.8]; return g; };
   P.flowers = (o = {}) => { const g = new T.Group(); put(g, BOX(o.w || 3, 0.3, o.d || 1.2, '#8a5a36'), [0, 0.15, 0]); const r = rng(o.seed || 3); for (let i = 0; i < 14; i++) put(g, SPH(0.13, ['#ff7ab8', '#ffd23f', '#ff5a5a', '#ffffff'][i % 4]), [(r() - 0.5) * (o.w || 3) * 0.9, 0.42, (r() - 0.5) * (o.d || 1.2) * 0.8]); g.userData.box = [o.w || 3, o.d || 1.2]; return g; };
-  P.sign = (o = {}) => { const g = new T.Group(); put(g, CYL(0.06, 0.06, 1.6, '#7a5236'), [0, 0.8, 0]); const l = label3d(o.text || '', { wd: 2.2, ht: 0.55 }); l.position.set(0, 1.55, 0.05); g.add(l); const back = put(g, BOX(2.3, 0.65, 0.06, '#7a5236'), [0, 1.55, 0]); void back; g.userData.r = 0.3; return g; };
+  P.sign = (o={}) => {
+    const g=new T.Group(),shop=o.text==='상가 거리',z=shop?-1.31:0,wood='#704634';
+    M.batchDollParts(g,'waypost-'+shop,p=>{
+      put(p,CYL(.072,.109,2.75,wood),[-.94,1.38,z]);
+      put(p,CYL(.165,.195,.32,'#4d5a59'),[-.94,.16,z]);
+      put(p,BOX(2.57,.13,.16,wood),[0,2.72,z]);
+      for(const x of [-.76,.76])put(p,CYL(.024,.024,.31,'#b98539'),[x,2.57,z]);
+      put(p,BOX(2.42,.71,.12,'#c88a36'),[0,2.17,z]);
+      put(p,CONE(.178,.2,'#e6a844'),[-.94,2.89,z]);
+    });
+    const l=label3d(o.text||'',{wd:2.28,ht:.59,size:87,color:'#fff2cf',bg:'#1c625a'});
+    l.position.set(0,2.17,z+.081);g.add(l);g.userData.r=.3;return g;
+  };
   P.reeds = () => { const g = new T.Group(); for (let i = 0; i < 6; i++) { put(g, CYL(0.025, 0.03, 1.4, '#8aa850'), [(i - 2.5) * 0.15, 0.7, (i % 2) * 0.1], 1, [0, 0, (i - 2.5) * 0.06]); put(g, CAPS(0.06, 0.2, '#8a5a36'), [(i - 2.5) * 0.15 + (i - 2.5) * 0.05, 1.45, (i % 2) * 0.1]); } return g; };
   function CAPS(r, h, c) { return M.CAP(r, h, c); }
   P.mushroom = (o = {}) => { const g = new T.Group(), s = o.s || 1; put(g, CYL(0.12 * s, 0.16 * s, 0.5 * s, '#f4ecd8'), [0, 0.25 * s, 0]); put(g, M.CAPSPH(0.42 * s, 0.5, o.col || '#e04848'), [0, 0.45 * s, 0]); for (let i = 0; i < 4; i++) put(g, SPH(0.06 * s, '#fff'), [Math.cos(i * 1.6) * 0.25 * s, 0.75 * s, Math.sin(i * 1.6) * 0.25 * s]); g.userData.r = 0.4 * s; return g; };
@@ -116,6 +148,15 @@
         put(p, BOX(.07,.48,.09,'#c48637'), [side*.16,1.05,z+.19]);
         put(p, BOX(.16,2.5,.21,wood), [side*(w/2-.14),1.25,z+.13]);
         const x = side*(w/2-.62);
+        if(!academy){
+          put(p,M.SBOX(.92,.38,.32,'#99483b'),[x,.42,z+.224]);
+          put(p,M.SBOX(.98,.09,.35,'#d18954'),[x,.61,z+.23]);
+          put(p,M.SBOX(.92,.074,.24,'#a0704f'),[x,1.86,z+.22]);
+          for(let i=0;i<5;i++){
+            const sprig=(y,r,c)=>put(p,new T.Mesh(geo('pot-leaf',()=>new T.IcosahedronGeometry(1,1)),mat(c)),[x+(i-2)*.157,y,z+.255],r);
+            sprig(.72,.15,i%2?'#76a541':'#357548');sprig(.832,.074,i%2?'#ff5d5b':'#ffe972');
+          }
+        }
         if (academy) {
           put(p, CYL(.024,.024,.42,wood), [x,2.3,z+.82]);
           put(p, SPH(.27,'#ff7040'), [x,1.96,z+.82], [1,1.22,1]);
@@ -123,6 +164,8 @@
           put(p, CYL(.028,.06,.21,'#b31d28'), [x,1.51,z+.82]);
         }
       }
+      put(p,M.SBOX(w*.49,.04,.61,'#78513e'),[0,.058,z+.37]);
+      for(const k of [-1,1])put(p,M.SBOX(.76,.058,.025,'#ffebba'),[k*.742,1.36,z+.1],1,[0,0,.71]);
       put(p, BOX(.075,2.2,.11,wood), [0,1.1,z+.13]);
       put(p, BOX(w*.5, .11,.13,wood), [0,1.8,z+.14]);
       put(p, BOX(w,.055,.09,'#e4ac58'), [0,2.39,z+1.29]);
@@ -164,7 +207,41 @@
     const l = label3d(o.label || '행정복지센터', { wd: Math.min(6, w - 1), ht: 0.9, bg: '#ffffff', color: '#2a3a5a' }); l.position.set(0, 4.2, 3.56); g.add(l);
     g.userData.box = [w, 7]; g.userData.tall = 5; return g;
   };
-  P.bridge = (o = {}) => { const g = new T.Group(), L = o.len || 12, W = o.w || 4; put(g, BOX(W, 0.4, L, '#c8b89a'), [0, 0.2, 0]); [-1, 1].forEach(s => { put(g, BOX(0.15, 0.9, L, '#e9e2d0'), [s * (W / 2 - 0.1), 0.75, 0]); }); return g; };
+  // 낮은 나무다리. 양끝은 보행로와 평평하고 난간 폭은 이동 가능한 폭에 맞춘다.
+  P.bridge=({len:L=12,w=4})=>{
+    const group=new T.Group();
+    M.batchDollParts(group,'boardwalk-'+L+'-'+w,p=>{
+      const box=(x,y,z,b,h,d,c)=>put(p,BOX(b,h,d,c),[x,y,z]);
+      const wood=['#ad6538','#bd7246','#c7844b','#ba713c','#cb854f'];
+      const n=Math.round(L/.39),steps=Math.ceil(L/1.9);
+      box(0,.032,0,w,.047,L,'#583b33');
+      for(let j=0;j<n;j++){
+        const z=(j+.5)*L/n-L/2;
+        box(0,.065,z,w,.046,L/n-.023,wood[j%5]);
+        if(j%2===1)for(const k of [-1,1])box(k*(w/2-.31),.092,z,.063,.014,.063,'#6e4933');
+      }
+      for(const k of [-1,1]){
+        const x=k*(w/2-.121);
+        box(x,.176,0,.183,.18,L,'#704333');
+        box(x,.824,0,.15,.119,L,'#9f5332');
+        box(x,.891,0,.167,.033,L,'#f4ba63');
+        box(x,.476,0,.085,.084,L,'#694032');
+        for(let j=0;j<=steps;j++){
+          const z=(L-.25)*(j/steps-.5);
+          box(x,.55,z,.19,1.02,.201,'#73412d');
+          box(x,.96,z,.208,.092,.22,'#e99a43');
+          box(x,1.101,z,.251,.125,.24,'#344951');
+          if(j===0||j===steps){
+            put(p,CYL(.112,.128,.3,'#ffe5a0'),[x,1.31,z]);
+            box(x,1.475,z,.3,.072,.3,'#283d4c');
+            put(p,M.CONE(.241,.15,'#435560',null,4),[x,1.58,z],1,[0,Math.PI/4,0]);
+          }
+        }
+      }
+    });
+    return group;
+  };
+
   // 천자목 새싹 (관평동 공원)
   P.sprout = (o = {}) => {
     const g = new T.Group(), s = o.size || 1;

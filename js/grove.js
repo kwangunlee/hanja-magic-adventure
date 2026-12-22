@@ -63,7 +63,7 @@
   const area={
     id:'grove',name:'밤나무산',sub:'콩이와 참나무 숲길 탐험',group:'home',noRide:true,noRain:true,
     w:50,d:76,slope,theme,edge:false,music:'travel',timeK:()=>.14,spawns:{start:[-10,32,Math.PI]},leafCount:11,
-    paths:[{pts:curve(route),w:3.16,col:'#bb8952'},...spurs.map(pts=>({pts:curve(pts),w:1.95,col:'#986b3c',y:.025}))],
+    paths:[{pts:curve(route),w:3.9,col:'#bb8952'},...spurs.map(pts=>({pts:curve(pts),w:2.6,col:'#986b3c',y:.025}))],
     props:[...trees,['bench',2.8,-34.45],['rock',6,-34],['rock',-18,-2],['rock',-15,-4],['mushroom',-13,13],['mushroom',16,5],
       ...[[-15,27],[-4,32],[1,23],[-19,23],[1,14],[9,4],[-7,1],[0,-4],[-9,-13],[4,-18],[-21,-20],[12,-28],[15,22],[-12,-31],[15,-9],[-1,-19],[-2,17]].map(([x,z])=>['oak97',x,z])],
     water:[{pts:[[-28,-6],[-21,-3],[-18,1],[-21,6],[-26,9]],w:2.1,col:'#4aa8e0'}],

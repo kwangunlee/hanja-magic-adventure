@@ -13,6 +13,11 @@ const { chromium } = require('playwright');
     const spot = (type,machine='m1') => p.evaluate(([type,machine])=>{
       window.playing=LIFE.interact({kind:'spot',data:{type,place:'gp',machine}});
     },[type,machine]);
+    const steer=(x,z)=>p.evaluate(([x,z])=>{
+      for(const [code,n] of [[x>0?'ArrowRight':'ArrowLeft',Math.abs(x)],[z>0?'ArrowDown':'ArrowUp',Math.abs(z)]]){
+        for(let i=0;i<n;i++)for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code}));
+      }
+    },[x,z]);
     const saved = () => p.evaluate(()=>JSON.parse(localStorage.getItem(window.ADVENTURE_PREVIEW?'hanja-preview-95':'hanja-adventure-2')));
     await p.goto((process.env.GAME_URL || 'http://127.0.0.1:8765')+'/index.html?lowgfx');
     await p.waitForSelector('#bNew');
@@ -39,6 +44,12 @@ const { chromium } = require('playwright');
     await spot('claw');await state('aim');
     const r=await p.locator('.playStage canvas').boundingBox();
     await p.touchscreen.tap(r.x+r.width*.47,r.y+r.height*.55);
+    await tap('[data-b]');await state('lift');await state('aim');
+    assert.match(await p.locator('.playPrompt').innerText(),/빈손/);
+    assert.equal((await saved()).coins,5);
+    await steer(-1,5);await tap('[data-b]');await state('lift');await state('aim');
+    assert.match(await p.locator('.playPrompt').innerText(),/미끄러/);
+    await tap('[data-view]');await steer(-3,0);
     await tap('[data-b]');await p.waitForSelector('.prizeCard');
     const first=await saved();
     assert.equal(first.coins,3);
@@ -48,18 +59,44 @@ const { chromium } = require('playwright');
     await p.reload();await p.waitForSelector('#bNew');
     assert.deepEqual(await p.evaluate(()=>__game.S.bag),first.bag);
     await p.evaluate(()=>{document.querySelector('#title').hidden=true});
+    await p.evaluate(()=>{
+      document.querySelector('#title').hidden=true;
+      const fish=PLAY.fish;
+      PLAY.fish=place=>fish(place,()=>({id:'catfish',cm:47}));
+    });
     await spot('fish');await state('idle');await tap('[data-b]');
-    await state('bite');await state('wait');await state('bite');
-    await p.keyboard.down('Space');await state('reel');await p.waitForTimeout(250);await p.keyboard.up('Space');
-    await p.waitForTimeout(1500);await state('reel');
-    await p.keyboard.down('Space');await state('jump');await p.keyboard.up('Space');
+    await state('bite');await state('lost');
+    assert.equal((await saved()).bag.length,1);
+    await tap('[data-b]');await state('idle');
+    // 같은 프레임에서 안내에 응답해 원격 브라우저 속도에 의존하지 않는다.
+    const reel=async balance=>{
+      await p.evaluate(balance=>{
+        let held=false;
+        const cv=document.querySelector('.angling canvas'),info=document.querySelector('.reelInfo');
+        function input(){
+          const state=cv.dataset.state;
+          const press=state==='bite'||(state==='reel'&&(!balance||!info.classList.contains('danger')));
+          if(held!==press){
+            held=press;window.dispatchEvent(new KeyboardEvent(held?'keydown':'keyup',{code:'Space'}));
+          }
+          if(!['jump','lost'].includes(state))requestAnimationFrame(input);
+        }
+        requestAnimationFrame(input);
+      },balance);
+      await tap('[data-b]');
+    };
+    await reel(false);await state('lost');
+    assert.match(await p.locator('.playPrompt').innerText(),/끊겼/);
+    assert.equal((await saved()).bag.length,1);
+    await tap('[data-b]');await state('idle');
+    await reel(true);await state('jump');
     await p.waitForSelector('.prizeCard');
     const f=await saved(),fish=f.bag[1];
     assert.equal(fish.k,'fish');assert.equal(f.caught['f:'+fish.id],fish.cm);
     assert.equal(f.coins,3);
     await tap('[data-again]');await state('idle');await tap('[data-x]');
     await p.setViewportSize({width:390,height:844});
-    await spot('claw','m3');await state('aim');await tap('[data-b]');await p.waitForSelector('.prizeCard');
+    await spot('claw','m3');await state('aim');await steer(-12,-4);await tap('[data-b]');await p.waitForSelector('.prizeCard');
     assert.equal(await p.locator('[data-again]').count(),0);
     assert.equal((await saved()).coins,0);assert.equal((await saved()).bag[2].id,'inkblob');
     await tap('[data-v]');await spot('claw','m2');await state('aim');
@@ -70,7 +107,7 @@ const { chromium } = require('playwright');
       while(s.bag.length<11)s.bag.push({k:'plush',id:'butdol'});
     });
     await spot('claw','m2');await state('aim');
-    await p.keyboard.press('ArrowRight');await p.keyboard.press('Space');
+    await steer(-4,5);await p.keyboard.press('Space');
     await p.waitForSelector('.prizeCard');
     assert.equal(await p.locator('[data-again]').count(),0);
     assert.equal((await saved()).bag[11].id,'hwiri');

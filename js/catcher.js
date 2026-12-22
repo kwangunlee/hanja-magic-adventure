@@ -1,8 +1,8 @@
-// 3축 레일과 관절 세 개가 있는 캐치팡팡. 조이스틱을 놓으면 가까운 인형으로 정렬한다.
+// 집게가 내려간 실제 좌표와 인형 중심의 거리를 기준으로 잡기와 미끄러짐을 판정한다.
 (() => {
   const {open,clamp,ease}=PLAY,pi=Math.PI;
   const places=[[-1.97,-.76],[-.36,1.05],[1.38,-.95],[2.92,.92]];
-  const themes={m1:['#c52f65','#ff7593','#672465','#ffd79f'],m2:['#1467a3','#47cad7','#293672','#fff5bd'],m3:['#6132b3','#b396fe','#372059','#75f5f8']};
+  const themes={forest:['#207e73','#80cf9b','#173866','#ffcc62'],polar:['#5252ad','#8fa1fa','#332461','#90f9ff'],m1:['#c52f65','#ff7593','#672465','#ffd79f'],m2:['#1467a3','#47cad7','#293672','#fff5bd'],m3:['#6132b3','#b396fe','#372059','#75f5f8']};
   function cabinet(s,mid){
     const {T,scene,cam,texture,material,flat,group,box,ball,plane,cylinder,rod,ring,shadow,mesh,own,tube,light}=s;
     const [base,pastel,dark,accent]=themes[mid],cream='#fff3d7';
@@ -71,21 +71,20 @@
       cylinder(pad,gloss,0,-.38,0,.96,.4);
       ring(pad,rim,0,-.17,0,.99,.037).rotation.x=pi/2;
       shadow(pad,0,.007,.04,1.98,1.68);
-      const halo=ring(pad,bulb,0,.025,0,.98,.054);halo.rotation.x=pi/2;
       const toy=TOYS.doll(id);
       // 짧은 보풀과 가장자리의 부드러운 역광
       const felt=material('white',{vertexColors:true,roughness:.96});
       felt.onBeforeCompile=shader=>{
         shader.fragmentShader=shader.fragmentShader.replace('#include <output_fragment>',`
           float fiber=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);
-          outgoingLight*=.92+.16*fiber;
-          outgoingLight+=vec3(.24,.17,.14)*pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
+          outgoingLight*=.79+.18*fiber;
+          outgoingLight+=vec3(.13,.09,.07)*pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
           #include <output_fragment>`);
       };
       toy.children[0].material=felt;
       toy.position.set(x,y,z);toy.rotation.set(-.12,-x*.105,0);
       scene.add(toy);
-      return {toy,x,y,z,halo};
+      return {toy,x,y,z};
     });
     for(let i=0;i<24;i++){
       const x=((i*79)%23)/2.35-4.8,z=i%2?-2.18:2.1;
@@ -121,8 +120,7 @@
       fingers.push({arm,joint});
     }
     function place(x,y,z,grip,sway,above){
-      for(const part of rail.children)part.visible=part===car||!above;
-      for(const part of car.children)part.visible=part===head||!above;
+      rail.visible=!above;
       rail.position.z=z;car.position.x=x;head.position.y=y;
       head.rotation.z=sway;
       cable.position.y=(4.34+y)/2;cable.scale.y=Math.max(.02,4.35-y);
@@ -133,29 +131,35 @@
   }
   PLAY.claw=(mid,demo=false)=>{
     const data=LIFE_DATA.MACHINES[mid],s=GAME_API.S;
-    return open({three:true,kind:'machine',title:data.name,sub:demo?'무료 체험':'동전 <b>'+s.coins+'</b>개 · 한 번에 '+data.cost+'개',action:'뽑기!',cancel:null,
-      controls:'<div class="railPad" aria-label="집게 이동"><i></i></div><button data-view aria-label="위에서 보기">위에서</button>'},
+    return open({three:true,kind:'machine',title:data.name,sub:demo?'무료 체험':'동전 '+s.coins+'개 · 성공하면 '+data.cost+'개 사용',action:'뽑기!',cancel:null,
+      controls:'<div class="railPad" aria-label="집게 이동"><i></i></div><button data-view aria-label="시점 전환">위에서</button>'},
     ({g,cv,stage,find,btn,finish,listen,message,point})=>{
-      const {cam,vec,project}=stage,{stars,toys,place}=cabinet(stage,mid);
-      const pad=find('.railPad'),view=find('[data-view]');
-      let index=0,x=toys[0].x,z=toys[0].z,y=3.68,age=0,state='aim',fromX,fromZ;
-      let stick=null,dx=0,dz=0,above=false,angle=0,follow=0;
-      const name=()=>LIFE_DATA.PLUSH[data.set[index]].replace(' 인형','');
-      const can=()=>demo||(s.coins>=data.cost&&s.bag.length<LIFE.BAG_MAX);
-      btn.disabled=!can();
-      function select(i){
-        if(state!=='aim')return;
-        index=(i+toys.length)%toys.length;
-        if(!btn.disabled)message(name()+' 선택!','뽑기!');
+      const {cam,scene,flat,box,group,ring}=stage,{stars,toys,place}=cabinet(stage,mid);
+      const pad=find('.railPad'),view=find('[data-view]'),target=group(scene);
+      const line=flat('#fffba9',{depthTest:false,transparent:true,opacity:.94,depthWrite:false});
+      const edgeLine=flat('#593047',{depthTest:false,transparent:true,opacity:.76,depthWrite:false});
+      ring(target,edgeLine,0,0,0,.4,.044).rotation.x=pi/2;
+      ring(target,line,0,0,0,.4,.024).rotation.x=pi/2;
+      for(const k of [-1,1]){
+        box(target,line,k*.42,0,0,.2,.03,.04);
+        box(target,line,0,0,k*.42,.04,.03,.2);
       }
-      if(can())message('인형을 톡 누르거나 집게를 움직여요.','뽑기!');
-      else message('동전을 모아 와요.','동전 부족');
-      function nearest(distance){
-        let best=Infinity,n=index;
-        toys.forEach((v,i)=>{const d=distance(v);if(d<best){best=d;n=i}});
-        if(n!==index||!stick)select(n);
+      target.children.forEach(m=>m.renderOrder=m.material===edgeLine?8:9);
+      const can=demo||(s.coins>=data.cost&&s.bag.length<LIFE.BAG_MAX);
+      const core=s.diff==='easy'?.44:.36,peak=3.68,keys=new Set();
+      let index=-1,x=.4,z=0,y=peak,age=0,state='aim',fromX,fromZ,distance=Infinity;
+      let stick=null,drag=null,dx=0,dz=0,above=false,angle=0,follow=0,delay=0;
+      function release(){keys.clear();drag=null;stick=null;dx=dz=0;pad.firstChild.style.transform=''}
+      const next=n=>{state=n;age=0;cv.dataset.state=n};
+      function ready(hint){
+        next('aim');view.disabled=false;btn.disabled=!can;
+        message(can?hint:'동전을 모아 와요.',can?'뽑기!':'동전 부족');
       }
-      function release(){stick=null;dx=dz=0;pad.firstChild.style.transform=''}
+      ready('화면을 끌어 이동 · 위에서 중심을 맞춰요');
+      function move(a,b){
+        x=clamp(a,-2.74,3.76);z=clamp(b,-1.75,1.71);
+        message(above?'노란 원을 머리 한가운데로!':'앞뒤가 헷갈리면 위에서 봐요.','뽑기!');
+      }
       function slide(e){
         if(e.pointerId!==stick)return;
         const b=pad.getBoundingClientRect(),r=b.width*.3;
@@ -165,82 +169,95 @@
       }
       pad.onpointerdown=e=>{if(state==='aim'){stick=e.pointerId;pad.setPointerCapture(stick);slide(e)}};
       pad.onpointermove=slide;pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=release;
-      view.onclick=()=>{above=!above;view.textContent=above?'앞에서':'위에서';btn.focus({preventScroll:true})};
+      view.onclick=()=>{above=!above;view.textContent=above?'앞에서':'위에서';move(x,z);btn.focus({preventScroll:true})};
       listen(cv,'pointerdown',e=>{
-        if(state!=='aim')return;
-        const [a,b]=point(e);
-        nearest(({x,y,z})=>{const [u,v]=project(vec(x,y+.97,z));return Math.hypot(u-a,v-b)});
-        g.AU.play('stroke',index);
+        if(state!=='aim'||drag)return;
+        const [a,b]=point(e);drag={id:e.pointerId,a,b,x,z};cv.setPointerCapture(e.pointerId);
       });
-      const next=n=>{state=n;age=0;cv.dataset.state=n};
+      listen(cv,'pointermove',e=>{
+        if(drag?.id!==e.pointerId)return;
+        const [a,b]=point(e);
+        move(drag.x+(a-drag.a)*.013,drag.z+(b-drag.b)*.013);
+      });
+      for(const ev of ['pointerup','pointercancel','lostpointercapture'])listen(cv,ev,e=>{if(e.pointerId===drag?.id)drag=null});
       function drop(){
-        if(state!=='aim'||!can())return;
-        release();above=false;btn.disabled=view.disabled=true;
-        fromX=x;fromZ=z;next('align');g.AU.play('click');
-        message(name()+' 쪽으로 가요.','두근두근');
+        if(state!=='aim'||!can)return;
+        release();above=false;btn.disabled=view.disabled=true;view.textContent='위에서';
+        fromX=x;fromZ=z;distance=Infinity;
+        toys.forEach((o,i)=>{const d=Math.hypot(o.x-x,o.z-z);if(d<distance){distance=d;index=i}});
+        next('align');g.AU.play('click');message('집게가 내려가요.','두근두근');
       }
       btn.onclick=drop;
+      const axis=(a,b)=>Number(keys.has('Arrow'+a))-Number(keys.has('Arrow'+b));
+      const step=amount=>move(x+axis('Right','Left')*amount,z+axis('Down','Up')*amount);
       return {
         reset:release,
         key(code,down){
-          if(!down||state!=='aim')return;
-          if(code==='ArrowLeft'||code==='ArrowRight')select(index+(code==='ArrowLeft'?-1:1));
-          else if(code==='ArrowUp'||code==='ArrowDown')select((index&2)+(code==='ArrowDown'?1:0));
+          if(!down){keys.delete(code);return}
+          if(state!=='aim')return;
+          if(code.startsWith('Arrow')){keys.add(code);step(.2);delay=.22}
           else if(document.activeElement===view)view.click();
           else drop();
         },
         frame(dt,t){
           age+=dt;
-          const target=toys[index],start=target.y+2.28,peak=3.68;
+          const v=toys[index],start=(distance<.74?v.y:.02)+2.14;
+          const centered=distance<=core,edge=!centered&&distance<.71;
           let grip=0,sway=0,held=false;
           const phase=duration=>ease(clamp(age/duration));
           switch(state){
             case 'aim':
-              if(stick!==null){
-                x=clamp(x+dx*dt*4.5,-2.3,3.3);z=clamp(z+dz*dt*3,-1.52,1.42);
-                nearest(o=>Math.hypot(o.x-x,o.z-z));
-              }else{x+=(target.x-x)*(1-Math.exp(-11*dt));z+=(target.z-z)*(1-Math.exp(-11*dt))}
-              sway=.04*Math.sin(t*3);break;
-            case 'align':{
-              const k=phase(.45);x=fromX+(target.x-fromX)*k;z=fromZ+(target.z-fromZ)*k;
-              if(k===1){next('down');g.AU.play('stroke',1)}break;
-            }
+              if(stick!==null)move(x+dx*dt*2.75,z+dz*dt*2.25);
+              if(keys.size&&(delay-=dt)<=0)step(dt*2.1);
+              sway=.028*Math.sin(t*3);break;
+            case 'align':if(age>=.43){next('down');g.AU.play('stroke',1)}break;
             case 'down':y=peak+(start-peak)*phase(.64);if(age>=.64)next('hug');break;
             case 'hug':
               grip=phase(.36);
-              if(grip===1){next('lift');g.AU.play('buff');message('꼭 안았어요!','올라가요')}break;
-            case 'lift':
-              held=true;grip=1;y=start+(peak-start)*phase(.61);
-              if(age>=.61)next('carry');break;
+              if(grip===1){
+                next('lift');g.AU.play(centered?'buff':'click');
+                message(centered?'꼭 안았어요!':edge?'끝에 걸렸어요…':'앗, 빗나갔어요!','올라가요');
+              }break;
+            case 'lift':{
+              const k=phase(.83);grip=1;y=start+(peak-start)*k;
+              if(centered)held=true;
+              if(edge){
+                const lift=Math.sin(pi*clamp(age/.68));
+                v.toy.position.y=v.y+.58*lift;v.toy.rotation.z=(v.x-x)*.6*lift;
+              }
+              if(age>=.83){
+                if(centered)next('carry');
+                else{
+                  const dir=Math.abs(v.x-x)>Math.abs(v.z-z)?(x<v.x?'오른쪽':'왼쪽'):(z<v.z?'앞쪽':'뒤쪽');
+                  ready((edge?'미끄러졌어요! ':'빈손이에요. ')+dir+'으로 조금 더!');grip=0;
+                }
+              }break;
+            }
             case 'carry':{
               held=true;grip=1;
-              const k=phase(.8+Math.abs(target.x+3.62)*.076);
-              x=target.x+(-3.62-target.x)*k;z=target.z+(1.05-target.z)*k;
+              const k=phase(.8+Math.abs(fromX+3.62)*.076);
+              x=fromX+(-3.62-fromX)*k;z=fromZ+(1.05-fromZ)*k;
               sway=-.13*Math.sin(k*2*pi);if(k===1)next('release');break;
             }
             case 'release':
               grip=1-phase(.24);
               if(age>=.77){g.AU.play('win');finish(data.set[index]);return}
           }
-          cv.dataset.state=state;
-          toys.forEach((v,i)=>{
-            const active=i===index;
-            v.halo.visible=active&&state==='aim';v.halo.scale.setScalar(.97+Math.sin(t*6)*.04);
-            if(!active)return;
-            if(held||state==='release'){
-              const drop=state==='release'?Math.max(0,age-.12):0;
-              v.toy.position.set(x+1.6*sway,y-2.28-6*drop*drop,z);
-              v.toy.rotation.z=sway;v.toy.visible=v.toy.position.y>-.27;
-              v.toy.scale.setScalar(1-.58*clamp(drop*2));
-            }else v.toy.scale.set(1,1-.045*grip,1);
-          });
+          if(held||state==='release'){
+            const fall=state==='release'?Math.max(0,age-.12):0;
+            const k=state==='lift'?phase(.53):1;
+            v.toy.position.set(x+1.6*sway+(v.x-fromX)*(1-k),y-2.14-6*fall*fall,z+(v.z-fromZ)*(1-k));
+            v.toy.rotation.z=sway;v.toy.visible=v.toy.position.y>-.27;
+            v.toy.scale.setScalar(1-.58*clamp(fall*2));
+          }else if(v&&distance<.71)v.toy.scale.set(1,1-.045*grip,1);
           stars.forEach((o,i)=>o.rotation.z=.24*Math.sin(t*1.4+i));
-          place(x,y,z,grip,sway,angle>.44);
-          const smooth=1-Math.exp(-dt*5);
+          const smooth=1-Math.exp(-dt*7);
           angle+=((above?1:0)-angle)*smooth;
           follow+=((held||state==='release'?1:0)-follow)*smooth;
-          cam.position.set(x*.32,5.48+5.35*angle-.97*follow,9.65-4.79*angle-1.12*follow);
-          cam.lookAt(x*(.08+.45*follow),1.61-.42*angle+.29*follow,0);
+          place(x,y,z,grip,sway,angle>.34);
+          target.visible=state==='aim';target.position.set(x,1.5,z);
+          cam.position.set(x*.32*(1-angle),5.48+5.35*angle-.97*follow,9.65-9.6*angle-1.12*follow);
+          cam.lookAt(x*(.08+.45*follow)*(1-angle),1.61*(1-angle)+.29*follow,0);
         }
       };
     });

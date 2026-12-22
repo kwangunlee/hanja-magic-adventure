@@ -313,3 +313,8 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
 .hillBook .row .hz{font:700 18px "Noto Serif KR",serif;padding:4px 9px}
 .hillBook p{font-size:17px;margin:8px 0}
 .studyBug .playPrompt{white-space:normal;line-height:1.25}
+.angling .reelInfo{position:absolute;top:16%;left:50%;transform:translateX(-50%);background:#082d42d9;display:flex;gap:1em;padding:.46em .8em;border-radius:1em;color:white;pointer-events:none;white-space:nowrap}
+.angling .reelInfo progress{position:static;transform:none;width:8em;vertical-align:middle;accent-color:#48edcc}
+.angling .reelInfo.danger{background:#922527ed}
+.angling .danger label:last-child progress{accent-color:#ff743b}
+@media(orientation:portrait){.angling .reelInfo progress{width:5em}.angling .reelInfo{font-size:13px}}

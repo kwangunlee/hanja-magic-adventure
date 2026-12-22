@@ -1,142 +1,14 @@
 // 낚시터와 도감, 가방에서 같은 물고기를 그린다.
 (() => {
-  const {open,clamp,ease,ellipse,box,grad,glint,label}=PLAY;
+  const {open,clamp,ease}=PLAY;
   const pond=PLAY.pond=new Image();
   pond.src='images/pond.webp';
-  const fishColors={
-    // 등, 옆구리, 지느러미, 몸 높이
-    pirami:['#11486a','#57c6eb','#ff7660',1],
-    songsari:['#e8732c','#ffb44e','#ff9848',.86],
-    bungeo:['#395768','#93b4b9','#6b8e9a',1.32],
-    mikkuraji:['#5a3527','#b6854b','#976035',.66],
-    swiri:['#374b58','#97c7b0','#f28239',.95],
-    goldcarp:['#e04c0a','#ffbd1f','#ff7016',1.25]
-  };
-  function path(c,d,fill,line,width=2){
-    const p=new Path2D(d);
-    if(fill){c.fillStyle=fill;c.fill(p)}
-    if(line){c.lineWidth=width;c.strokeStyle=line;c.stroke(p)}
-    return p;
-  }
-  // 머리를 왼쪽으로 두고 꼬리와 가슴지느러미를 따로 움직인다.
-  function swimmer(c,id,x,y,size,beat=0,angle=0,dir=1){
-    const [back,side,fin,h]=fishColors[id],loach=id==='mikkuraji';
-    const edge='#273b4b';
-    c.save();c.translate(x,y);c.rotate(angle);c.scale(size*dir,size*h);
-    c.lineCap='round';c.lineJoin='round';
-    const tint=grad(c,-22,44,fin,'#ffe9ad',fin);
-    c.save();c.translate(38,0);c.rotate(beat*.32);c.scale(1-.14*beat*beat,1);
-    path(c,loach?'M0 -5 Q35 -25 28 0 Q35 25 0 5Z':'M0 -6 Q16 -25 31 -23 Q29 -9 21 0 Q29 9 31 23 Q16 25 0 6Z',tint,edge);
-    path(c,'M6 -2L22 -13 M6 2L22 13 M6 0H18',null,back+'88',1.4);c.restore();
-    path(c,'M-22 -18 Q-1 -44 12 -30 L25 -9 M11 17 L30 23 L25 8',tint,edge);
-    path(c,'M-11 -18L1 -29 M-4 -17L8 -27 M4 -15L14 -23',null,back+'99',1.6);
-    const body='M-54 1 C-49 -26 -15 -34 15 -19 Q31 -11 43 -6 L43 6 C18 11 10 26 -24 23 Q-48 22 -54 1Z';
-    const shape=path(c,body,grad(c,-26,47,back,side,side,'#fff6d7','#fffef1'));
-    c.save();c.clip(shape);
-    if(id==='swiri'||loach){
-      path(c,'M-45 -4Q-9 -10 46 -3',null,'#ffd05b',9);
-      path(c,'M-45 0 Q-9 -6 46 1',null,'#262c38',6);
-    }
-    for(let i=0;i<5;i++)for(let j=-1;j<=1;j++){
-      const px=-11+i*10+(j?5:0), py=-6+j*9;
-      if(loach)ellipse(c,px,py,2,3,'#643525');
-      else path(c,'M'+px+' '+py+'q7 4 0 8',null,'#fff6c878',1.8);
-    }
-    path(c,'M-35 -16Q-18 -24 3 -17',null,'#ffffff85',3);c.restore();
-    c.strokeStyle=edge;c.lineWidth=2;c.stroke(shape);
-    path(c,'M-24 -9Q-17 3 -26 13 M-53 4Q-48 9 -43 5',null,edge,1.7);
-    c.save();c.translate(-17,5);c.rotate(.15*beat);
-    path(c,'M0 0Q10 -7 26 6Q15 22 0 0Z',tint,edge,1.6);c.restore();
-    if(loach||id==='goldcarp')path(c,'M-51 5Q-65 11 -63 18 M-49 6Q-58 19 -51 23',null,back,2.5);
-    c.scale(1,1/h);
-    ellipse(c,-36,-3,9,9,'#fffbed');ellipse(c,-37,-3,7,7,'#172439');ellipse(c,-39,-6,2.8,2.8,'white');
-    ellipse(c,-35,8,5,2.4,'#ff8a7caa');c.restore();
-  }
-  const icons={};
-  PLAY.fishIcon=id=>{
-    if(!icons[id]){
-      const cv=document.createElement('canvas');cv.width=cv.height=350;
-      const c=cv.getContext('2d');
-      swimmer(c,id,165,171,2.4,.35,.18);
-      glint(c,245,77,19,'#fff8b5');glint(c,78,232,13,'white');
-      icons[id]=cv.toDataURL();
-    }
-    return icons[id];
-  };
-  // 등에서 배까지 이어지는 단면을 따라 비늘을 두르고 꼬리로 갈수록 더 크게 휜다.
-  function makeFish(s,id){
-    const {T,scene,group,texture,own,mesh,material,ball,tube,rod}=s;
-    const [back,side,fin,height]=fishColors[id],loach=id==='mikkuraji',gold=id==='goldcarp';
-    const root=group(scene),body=group(root);
-    body.scale.y=height;
-    const skin=texture(768,384,(c,w,h)=>{
-      c.fillStyle=grad(c,0,h,back,back,side,'#fff5d1','#fff8de');c.fillRect(0,0,w,h);
-      if(id==='swiri'||loach){
-        c.fillStyle='#ffd76c';c.fillRect(0,145,w,45);c.fillStyle='#342f35';c.fillRect(0,167,w,39);
-      }
-      for(let i=0;i<19;i++)for(let j=0;j<12;j++){
-        const x=200+i*31+j%2*15,y=45+j*23;
-        if(loach){ellipse(c,x,y,6,4,'#573729a0');continue}
-        c.beginPath();c.arc(x,y,17,-1.1,1.1);c.lineWidth=3;c.strokeStyle='#331e452c';c.stroke();
-        c.beginPath();c.arc(x,y+3,14,-.3,1);c.strokeStyle='#fffbda83';c.stroke();
-      }
-      c.strokeStyle=back+'af';c.lineWidth=7;c.beginPath();c.moveTo(178,101);c.quadraticCurveTo(246,205,158,280);c.stroke();
-      ellipse(c,120,226,43,17,'#ff858677');
-    });
-    const xyz=[],uv=[],idx=[],nx=40,ny=32;
-    for(let i=0;i<=nx;i++)for(let j=0;j<=ny;j++){
-      const u=i/nx,a=j/ny*2*Math.PI;
-      const r=.055+.46*Math.pow(Math.sin(Math.PI*u),.7)*(1.36-.93*u);
-      xyz.push(-1.17+2.26*u,r*Math.cos(a),r*.7*Math.sin(a));
-      uv.push(u,Math.abs(1-2*j/ny));
-      const n=i*(ny+1)+j;
-      if(i<nx&&j<ny)idx.push(n,n+1,n+ny+1,n+1,n+ny+2,n+ny+1);
-    }
-    const geo=own(new T.BufferGeometry());
-    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    geo.setIndex(idx);geo.computeVertexNormals();
-    mesh(body,geo,material('white',{map:skin,roughness:.27,metalness:.08,side:T.DoubleSide}));
-    const fan=material(fin,{side:T.DoubleSide,roughness:.32});
-    function foil(p,pts){
-      const shape=new T.Shape(pts.map(a=>new T.Vector2(...a)));
-      mesh(p,own(new T.ShapeGeometry(shape)),fan);
-      for(let i=1;i<pts.length-1;i++){
-        const [x,y]=pts[i];rod(p,'#ffdf9f',[0,0,.006],[x*.87,y*.87,.006],.007);
-      }
-    }
-    const tail=group(body,1.04,0,0);
-    foil(tail,[[0,0],[.19,.26],[.43,.42],[.65,.48],[.53,.18],[.42,0],[.53,-.18],[.65,-.48],[.43,-.42],[.19,-.26],[0,-.04]]);
-    foil(group(body,-.26,.36,0),[[0,0],[.15,.31],[.32,.37],[.43,.35],[.62,.13],[.84,-.08],[.7,-.17]]);
-    const fins=[];
-    for(const sign of [-1,1]){
-      const finJoint=group(body,-.48,-.11,sign*.341);
-      foil(finJoint,[[0,0],[.29,.018],[.5,-.064],[.48,-.19],[.37,-.28],[.23,-.26]]);
-      fins.push(finJoint);
-      ball(body,'#fff9cf',-.862,.094,sign*.235,.14,.14,.064);
-      ball(body,'#162133',-.89,.086,sign*.27,.116,.119,.064);
-      ball(body,'#fffeee',-.922,.121,sign*.338,.035);
-      if(loach||gold)tube(body,back,[[-1.16,-.03,.04*sign],[-1.23,-.15,.14*sign],[-1.08,-.305,.22*sign]],.016);
-    }
-    ball(body,loach?'#c59167':'#ff9374',-1.155,-.042,0,.061,.049,.105);
-    tube(body,'#492632',[[-1.173,-.026,.066],[-1.099,-.057,.126],[-1.045,-.023,.157]],.012);
-    function swim(t){
-      const pos=geo.attributes.position,wave=Math.sin(t);
-      for(let i=0;i<=nx;i++){
-        const u=i/nx,v=.29*u*u*Math.sin(t+3-3*u);
-        for(let j=0;j<=ny;j++){
-          const n=i*(ny+1)+j;
-          pos.setZ(n,xyz[n*3+2]+v);
-        }
-      }
-      pos.needsUpdate=true;tail.position.z=.29*wave;tail.rotation.y=-.59*wave;
-      fins[0].rotation.y=.32+.2*wave;fins[1].rotation.y=-fins[0].rotation.y;
-    }
-    return {root,swim};
-  }
-  function fishingView(s,pond,gold,id){
+  function fishingView(s,pond,gold,{id,cm}){
     const {scene,cam,vec,group,mesh,T,own,material,flat,texture,plane,rod,cylinder,box,ball,ring,light,put}=s;
     light('#fffbe8','#94eee6');
-    const river=group(scene),deep=group(scene),fish=makeFish(s,id);
+    const river=group(scene),deep=group(scene),fish=PLAY.makeFish(id,s);
+    scene.add(fish.root);
+    fish.root.scale.setScalar(.41+.13*Math.sqrt(cm));
     const map=own(new T.Texture(pond));map.needsUpdate=true;
     // 물결 좌표에서 반사광과 파문을 계산한다.
     const time={value:0},impact={value:new T.Vector2()};
@@ -202,22 +74,25 @@
     ball(lure,'#fab03f',0,0,0,.094,.11,.074);
     ball(lure,'#ffe396',-.038,.055,.05,.027);
     const up=vec(0,1,0),start=vec(-1.85,.24,3.52),tip=vec(),float=vec();
-    function animate(state,t,age,x,y,progress,approach){
-      const swim=state==='reel'||state==='bite'||(state==='wait'&&age>.54);
+    let surge=0;
+    function animate(state,t,age,x,y,progress,approach,burst){
+      const lost=state==='lost',swim=lost||state==='reel'||state==='bite'||(state==='wait'&&age>.54);
       const jump=state==='jump',pull=state==='reel';
       river.visible=!swim;deep.visible=swim;fish.root.visible=swim||jump;
       time.value=t;
       if(swim){
         const beat=t*(pull?13:5);
-        fish.swim(beat);
+        surge+=((burst?1:0)-surge)*.18;fish.swim(beat);
         grass.forEach((o,i)=>o.rotation.z=.24*Math.sin(t*1.1+i));
         bubbles.forEach((o,i)=>o.position.set((i*199%85)/10-4.2+.12*Math.sin(t+i),(i*.374+t*(.28+i%4*.079))%5-2.5,i%5-2.7));
         cam.position.set(-.32+.29*Math.sin(1.5*t),.24+.15*Math.sin(t),5.47-.62*progress);
         cam.lookAt(0,.06,0);
-        const px=.1+(1-approach)*2.44-.13*progress,py=.03+.093*Math.sin(beat*.6);
+        const px=.03+(1-approach)*2.44-.13*progress+(lost?age*5:0)+.42*surge;
+        const py=.05+.093*Math.sin(beat*.6)-.22*surge;
         fish.root.position.set(px,py,0);
         fish.root.rotation.set(-.17,.16+.13*Math.sin(beat),pull ? .16+.19*Math.sin(beat):.05*Math.sin(beat));
-        lure.position.set(-1.07-.17*progress,approach<.975 ? .06*Math.sin(t*3):py-1.14*Math.sin(fish.root.rotation.z),.21);
+        lure.position.set(.03-1.17*fish.root.scale.x,lost?age*3:.06*Math.sin(t*3),.04);
+        if(!lost&&approach>.98)lure.position.copy(fish.root.localToWorld(vec(-1.17,fish.mouth,0)));
         return;
       }
       const k=state==='idle'?0:state==='cast'?ease(clamp(age/.56)):1;
@@ -264,37 +139,36 @@
   PLAY.fish=async(place,choose,demo=false)=>{
     const all=Object.entries(LIFE_DATA.FISH).filter(([,v])=>v.where.includes(place));
     const caught=all.filter(([id])=>GAME_API.S.caught?.['f:'+id]).length;
-    const title=(place==='gp'?'관평천':'맑은내')+' 낚시';
+    const title=demo?'민물고기 낚시':(place==='gp'?'관평천':'맑은내')+' 낚시';
     const gold=GAME_API.S.flags.gold_float;
     const sub=demo?'무료 체험':'도감 '+caught+'/'+all.length+(gold?' · 황금 찌':'');
     if(!pond.naturalWidth)await pond.decode();
     if(!PLAY.habitats.naturalWidth)await PLAY.habitats.decode();
-    return open({three:true,kind:'angling',title,sub,action:'던지기',cancel:null},({g,stage,cv,btn,finish,message,hold,find})=>{
-      const fish=choose(),animate=fishingView(stage,pond,gold,fish.id);
-      cv.insertAdjacentHTML('afterend','<span class="biteCue" hidden>!</span><progress max="1" aria-label="감은 줄" hidden></progress>');
-      const alert=find('.biteCue'),meter=find('progress');
-      let diving=false,retry=false,state='idle',age=0,x=626,y=305,delay,progress=0,held=false;
+    const attempt=()=>open({three:true,kind:'angling',title,sub,action:'던지기',cancel:null},({g,stage,cv,btn,finish,message,hold,find})=>{
+      const fish=choose(),animate=fishingView(stage,pond,gold,fish);
+      const line=PLAY.fight(fish,gold,g.S.diff==='easy');
+      cv.insertAdjacentHTML('afterend','<span class="biteCue" hidden>!</span><div class="reelInfo" hidden><label>감은 줄 <progress max="1"></progress></label><label>줄 힘 <progress max="1"></progress></label></div>');
+      const alert=find('.biteCue'),info=find('.reelInfo'),distance=find('progress'),strain=find('label:last-child progress');
+      let diving=false,state='idle',age=0,x=626,y=305,delay,progress=0,held=false,burst=false,rest=false;
       const next=s=>{state=s;age=0;cv.dataset.state=s};
-      function hook(){
-        next('reel');g.AU.play('crit');
-        message('걸렸다! 꾹 누르면 줄이 감겨요.','꾹 감기',true);
+      function lost(reason){
+        next('lost');burst=false;g.AU.play('water');
+        message({snap:'줄이 끊겼어요! 빨개지면 손을 떼요.',loose:'줄이 풀렸어요! 조금씩 다시 감아요.',miss:'놓쳤어요! 느낌표가 뜰 때 눌러요.'}[reason],'다시 준비');
       }
       function press(pos){
+        if(held)return;
         held=true;
+        if(state==='lost'){finish('retry');return}
         if(state==='idle'){
           if(pos){x=clamp(pos[0],440,804);y=clamp(pos[1],245,373)}
           next('cast');g.AU.play('stroke',2);
-          delay=.65+(1.35+Math.random())*(window.SKY?.wet()>.5 ? .6 : 1)*(window.SKY?.weekday().ch==='水' ? .7 : 1);
-          message('물고기가 다가와요.','기다려요');
-        }else if(state==='bite')hook();
-        if(state==='reel'){
-          progress+=.06;message('조금씩 가까워져요!','감는 중',true);
+          delay=.77+(1.1+Math.random())*(window.SKY?.wet()>.5 ? .6 : 1)*(window.SKY?.weekday().ch==='水' ? .7 : 1);
+          message('손을 떼고 느낌표를 기다려요.','기다려요');
+        }else if(state==='bite'){
+          next('reel');g.AU.play('crit');
         }
       }
-      function lift(){
-        held=false;
-        if(state==='reel')message('쉬어도 괜찮아요. 다시 꾹 눌러요.','꾹 감기',true);
-      }
+      function lift(){held=false}
       hold(cv,press,lift);hold(btn,()=>press(),lift);
       next('idle');message('물 위를 톡 눌러 찌를 던져요.','던지기');
       return {
@@ -304,29 +178,32 @@
           age+=dt;
           if(state==='cast'&&age>=.56){next('wait');g.AU.play('water')}
           if(state==='wait'&&age>=delay){
-            next('bite');g.AU.play('buff');
-            message('입질이 왔어요! 꾹 눌러요.','꾹 감기',true);
-            if(held)hook();
+            next('bite');g.AU.play('buff');message('지금! 한 번 더 눌러요!','챔질!',true);
           }
-          if(state==='bite'&&age>(gold?4.8:3.2)){
-            next('wait');retry=true;delay=1.6;message('곧 다시 물 거예요.','기다려요');
-          }
-          if(state==='reel'&&held)progress+=dt*.43;
-          if(progress>=1&&state==='reel'){
-            next('jump');progress=1;g.AU.play('water');message('와, 잡았다!','성공!');
+          if(state==='bite'&&age>line.bite)lost('miss');
+          if(state==='reel'){
+            const a=line.step(dt,held);
+            progress=a.progress;burst=a.burst;
+            distance.value=progress;strain.value=a.tension;
+            rest=a.tension>(rest?.22:.64);
+            const release=rest||((a.warn||burst)&&line.power>.38&&a.slack<1.3);
+            info.classList.toggle('danger',release);
+            if(release)message('힘껏 달아나요! 손을 떼요.','놓기!');
+            else message(a.slack>1.2?'줄이 느슨해요! 다시 눌러요.':line.power>.65?'힘이 세요! 빨개지면 놓아요.':'꾹 눌러서 줄을 감아요.',held?'감는 중':'꾹 감기',true);
+            if(a.result==='caught'){
+              next('jump');g.AU.play('win');message(LIFE_DATA.FISH[fish.id].name+' '+fish.cm+'cm!','잡았다!');
+            }else if(a.result)lost(a.result);
           }
           if(state==='jump'&&age>=1.15){finish(fish);return}
-          const approach=state!=='wait'?1:retry?1-.24*Math.sin(Math.PI*age/delay):ease(clamp(age/delay));
-          const under=state==='reel'||state==='bite'||(state==='wait'&&age>.54);
-          if(under!==diving){
-            diving=under;
-            cv.animate([{opacity:.35},{opacity:1}],{duration:270});
-          }
-          alert.hidden=state!=='bite';meter.hidden=state!=='reel';
-          meter.value=progress;
-          animate(state,t,age,x,y,progress,approach);
+          const under=state==='reel'||state==='bite'||state==='lost'||(state==='wait'&&age>.54);
+          if(under!==diving){diving=under;cv.animate([{opacity:.35},{opacity:1}],{duration:270})}
+          alert.hidden=state!=='bite';info.hidden=state!=='reel';
+          animate(state,t,age,x,y,progress,state==='wait'?ease(clamp(age/delay)):1,burst);
         }
       };
     });
+    let result;
+    do{result=await attempt()}while(result==='retry');
+    return result;
   };
 })();

@@ -80,8 +80,8 @@
     if (it.k === 'fish') { s.flags.caught_fish = 1; s.caught[key] = Math.max(s.caught[key] || 0, it.cm); }
     else { s.flags[it.k === 'bug' ? 'caught_bug' : 'won_plush'] = 1; s.caught[key] = (s.caught[key] || 0) + 1; }
     if(it.k==='bug'){
-      GROVE.invite(s);
       if(s.area==='grove')s.flags['oak_'+it.id]=1;
+      GROVE.invite(s);
     }
     const r = addToBag(it); g.AU.play(first ? 'level' : 'leaf'); g.updateQuest && g.updateQuest(); g.save();
     if (AUTO) { (window.__log || []).push(`[잡음] ${nm}${it.cm ? ' ' + it.cm + 'cm' : ''} → ${r}`); g.updateHud(); return; }
@@ -97,7 +97,7 @@
     const m = g.modal(`<div class="mcard catch" role="dialog" aria-label="${nm}"><div class="ctag">${it.k === 'fish' ? '물고기' : it.k === 'bug' ? '곤충' : '인형'}${first ? ' · 처음 만났어요!' : ''}</div>
       <img class="cicon" src="${iconOf(it)}" alt=""><h2>${nm}${it.cm ? ` <small>${it.cm}cm</small>` : ''}</h2><p class="cstar">${stars(rareOf(it))}</p>
       <p>${it.k === 'fish' ? D().FISH[it.id].desc : it.k === 'bug' ? (PLAY.bugNotes[it.id]||D().BUGS[it.id].desc) : '푹신푹신한 인형이에요. 집에 가져가 꾸며 봐요.'}</p>
-      <p class="note">${r === 'ok' ? `가방에 넣었어요 (${s.bag.length}/${BAG_MAX})` : '가방이 꽉 찼어요! 집에 들러 정리하고 와요.'}</p>
+      <p class="note">${r === 'ok' ? `가방에 넣었어요 (${s.bag.length}/${BAG_MAX})` : s.area==='grove'?'가방은 가득 찼어요. 관찰 수첩에 기록했어요!':'가방이 꽉 찼어요! 집에 들러 정리하고 와요.'}</p>
       <div class="row" style="justify-content:center">${r === 'ok' ? '<button class="btn red" type="button" data-v="ok">좋아!</button>' : '<button class="btn" type="button" data-v="ok">놓아주기</button>'}</div></div>`);
     if (first) g.FX.burst(innerWidth / 2, innerHeight * 0.3, '#ffd23f');
     await new Promise(res => m.querySelector('[data-v]').onclick = () => { g.AU.play('click'); g.closeModal(m); res(); });
@@ -116,17 +116,25 @@
   // 한 파일 수정판의 체험 링크는 보상·결제·저장 경로를 호출하지 않는다.
   async function demo(kind){
     if(!window.ADVENTURE_PREVIEW || !['fish','claw','bugs'].includes(kind) || !document.querySelector('#ov').hidden)return;
+    const params=new URLSearchParams(location.search);
+    const start=(keys,key)=>Math.max(0,keys.indexOf(params.get(key)));
     if(kind==='bugs'){
-      for(let i=0;;i++){
-        const id=i%2?'stag':'beetle';
+      for(let i=start(PLAY.beetles,'bug');;i++){
+        const id=PLAY.beetles[i%PLAY.beetles.length];
         if(!await PLAY.bug(id,false,true))return;
         if(!await showPrize({k:'bug',id},'숲의 두 장수','무료 체험 · 가방에는 저장되지 않아요.','다른 곤충'))return;
       }
     }
     const fish=kind==='fish',machines=Object.keys(D().MACHINES);
-    let n=0;
+    let n=start(machines,'machine');
+    const kinds=Object.keys(D().FISH);
+    let nextFish=start(kinds,'fish');
+    const tryFish=()=>{
+      const id=kinds[nextFish++%kinds.length];
+      return {id,cm:Math.round(rnd(...D().FISH[id].cm))};
+    };
     for(;;){
-      const result=fish ? await PLAY.fish('gp',()=>chooseFish('gp'),true)
+      const result=fish ? await PLAY.fish('gp',tryFish,true)
         : await PLAY.claw(machines[n++%machines.length],true);
       if(!result)return;
       const it=fish ? {k:'fish',...result} : {k:'plush',id:result};

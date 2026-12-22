@@ -8,9 +8,11 @@
   const FISH = {
     pirami: { name: '피라미', where: ['gp', 'river'], rare: 1, cm: [8, 15], desc: '맑은 냇물에서 떼 지어 헤엄쳐요. 짝짓기 철 수컷은 몸빛이 고와져요.' },
     songsari: { name: '송사리', where: ['gp'], rare: 1, cm: [2, 4], desc: '아주 작은 물고기. 물 위쪽에서 놀기를 좋아해요.' },
-    bungeo: { name: '붕어', where: ['gp', 'river'], rare: 1, cm: [10, 25], desc: '어디서나 잘 사는 튼튼한 물고기예요.' },
+    bungeo: { name: '붕어', where: ['gp', 'river'], rare: 1, cm: [10, 25], desc: '몸이 높고 등지느러미가 길어요. 잉어와 달리 입가에 수염이 없어요.' },
     mikkuraji: { name: '미꾸라지', where: ['gp'], rare: 2, cm: [10, 18], desc: '진흙 속에 숨어 살아요. 입가에 수염이 있어요.' },
     swiri: { name: '쉬리', where: ['river'], rare: 2, cm: [8, 12], desc: '아주 맑은 물에만 사는 우리나라 물고기예요.' },
+    minnow: { name: '버들치', where: ['gp','river'], rare: 1, cm: [7,15], desc: '맑은 계곡의 물살이 약한 곳에서 살아요. 몸 옆에 작은 갈색 반점이 있어요.' },
+    catfish: { name: '메기', where: ['gp','river'], rare: 2, cm: [22,53], desc: '넓적한 머리와 기다란 수염이 있어요. 비늘이 없고 뒷지느러미가 길어요.' },
     goldcarp: { name: '황금 잉어', where: ['gp', 'river'], rare: 3, cm: [40, 60], desc: '전설의 황금빛 잉어! 보기만 해도 행운이 온대요.' }
   };
   const BUGS = {
@@ -24,7 +26,11 @@
     firefly: { name: '반딧불이', rare: 2, desc: '꽁무니에서 반짝반짝 빛이 나요. 맑은 곳에만 살아요.' }
   };
   const PLUSH = { butdol: '붓돌이 인형', bulssi: '불씨 인형', iseul: '이슬이 인형', kkaebi: '깨비 인형', bau: '바우 인형', hwiri: '휘리 인형', turtle: '느릿 할배 인형', inkblob: '먹방울 인형' };
+  Object.assign(PLUSH,{peachbun:'딸기 토끼 인형',panda:'대나무 판다 인형',maple:'단풍 레서판다 인형',calico:'방울 삼색이 인형',
+    snowpeng:'목도리 펭귄 인형',sprout:'새싹 개구리 인형',honeybear:'꿀꽃 곰 인형',milkseal:'보라 물범 인형'});
   const MACHINES = {
+    forest:{name:'숲속 봉제 공방',cost:2,set:['peachbun','panda','maple','calico'],col:'#64bba0'},
+    polar:{name:'포근한 친구들',cost:2,set:['snowpeng','sprout','honeybear','milkseal'],col:'#729cf3'},
     m1: { name: '친구 인형 뽑기', cost: 2, set: ['butdol', 'bulssi', 'iseul', 'kkaebi'], col: '#ff5a8a' },
     m2: { name: '친구 인형 뽑기 2', cost: 2, set: ['bau', 'hwiri', 'turtle', 'butdol'], col: '#3fa8ff' },
     m3: { name: '먹방울 인형 뽑기', cost: 3, set: ['inkblob', 'butdol', 'kkaebi', 'bulssi'], col: '#9a5cff' }
@@ -168,12 +174,16 @@
       AR_WALLS.forEach(([x, z, len, r]) => L.push(['hwall', x, z, r, { len, col: '#3a2a6a', h: 1.6 }]));
       L.push(['neonsign', 0, -7.1, 0, { text: '캐치팡팡', y: 2.6 }]);
       L.push(['clawm', -5, -5.4, 0, { col: MACHINES.m1.col, label: '친구 인형', set: MACHINES.m1.set, ph: 0 }], ['clawm', -1.6, -5.4, 0, { col: MACHINES.m2.col, label: '친구 인형 2', set: MACHINES.m2.set, ph: 1.7 }], ['clawm', 1.8, -5.4, 0, { col: MACHINES.m3.col, label: '먹방울 인형', set: MACHINES.m3.set, ph: 3.1 }]);
-      L.push(['arcadecab', 6.2, -5.6, 0, { col: '#3fa8ff', label: '달려라!', scr: '#7cf0ff' }], ['arcadecab', 8.2, -5.6, 0, { col: '#ff7a3a', label: '두더지', scr: '#ffd23f' }], ['coinbox', -8.6, -1.5, Math.PI / 2], ['plant', 8.8, 5.6, 0, { pot: '#ff5a8a' }]);
+      for(const [id,x] of [['forest',-7.9],['polar',4.25]]){
+        const mc=MACHINES[id];L.push(['clawm',x,-5.4,0,{col:mc.col,label:mc.name,set:mc.set,ph:1.1}]);
+      }
+      L.push(['arcadecab', 6.9, -5.6, 0, { col: '#3fa8ff', label: '달려라!', scr: '#7cf0ff' }], ['arcadecab', 8.8, -5.6, 0, { col: '#ff7a3a', label: '두더지', scr: '#ffd23f' }], ['coinbox', -8.6, -1.5, Math.PI / 2], ['plant', 8.8, 5.6, 0, { pot: '#ff5a8a' }]);
       return L;
     },
     npcs: [{ id: 'owner', model: 'arcade', x: 6.0, z: 1.2, rot: -0.6, talk: [{ s: 'owner_talk' }] }],
     spots: [
       { id: 'exit', type: 'exit', to: 'gp', spawn: 'arcade', x: 0, z: 6.6, r: 1.8, free: false, label: '밖으로 나가기' },
+      ...[['forest',-7.9],['polar',4.25]].map(([machine,x])=>({id:machine,type:'claw',machine,x,z:-3.9,r:1.5,free:false,label:MACHINES[machine].name+' (동전 2)'})),
       { id: 'm1', type: 'claw', machine: 'm1', x: -5, z: -3.9, r: 1.5, free: false, label: '친구 인형 뽑기 (동전 2)' },
       { id: 'm2', type: 'claw', machine: 'm2', x: -1.6, z: -3.9, r: 1.5, free: false, label: '친구 인형 뽑기 2 (동전 2)' },
       { id: 'm3', type: 'claw', machine: 'm3', x: 1.8, z: -3.9, r: 1.5, free: false, label: '먹방울 인형 뽑기 (동전 3)' }
@@ -240,7 +250,7 @@
     dad_rod: [
       ['say', 'dad', '오, 우리 모험가 왔구나! 이건 아빠가 어릴 때 쓰던 낚싯대란다.', 'happy'],
       ['flag', 'got_rod'], ['life', 'gotItem', '낚싯대를'],
-      ['say', 'dad', '관평천 물가에서 물결이 동글동글 퍼지는 곳을 찾아 봐. 느낌표가 보이면 꾹 눌러서 줄을 감아 봐!'],
+      ['say', 'dad', '관평천 물가에서 물결이 동글동글 퍼지는 곳을 찾아 봐. 느낌표가 뜨면 꾹 누르고, 줄이 빨개지면 잠시 손을 떼렴.'],
       ['say', 'dad', '잡은 물고기는 거실 어항에 넣어 주마. 어항이 텅 비어서 쓸쓸하거든.']
     ],
     dad_talk: [['life', 'talk', 'dad']],
@@ -254,7 +264,7 @@
     arcade_first: [
       ['flag', 'arcade_visit'],
       ['say', 'owner', '어서 와! 여기는 캐치팡팡 오락실이야. 인형뽑기 성공하면 동전 두 개, 먹방울 기계는 세 개야!', 'happy'],
-      ['say', 'owner', '동전은 반짝이 잎을 줍거나 먹물 괴물을 물리치면 생기지. 뽑은 인형은 가방에 넣어 가렴.'],
+      ['say', 'owner', '손잡이나 화면을 끌어서 집게를 옮겨 봐. 위에서 보면 앞뒤 거리도 보여. 실패하면 동전은 그대로야!'],
       ['say', 'butdol', '우와, 내 인형도 있잖아! 꼭 뽑아 보자!', 'happy']
     ],
     owner_talk: [['say', 'owner', '{ownerline}']]
@@ -262,9 +272,9 @@
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const lines = {
     momline: S => S.energy < 60 ? '얼굴이 피곤해 보이네. 소파에서 좀 쉬었다 가렴.' : S.flags.done ? `우리 ${S.name} 덕분에 동네가 다 밝아졌대. 엄마는 네가 정말 자랑스러워.` : S.flags.c4done ? '요즘 동네 간판 글씨가 하나씩 돌아온대. 혹시 너희가 한 일이니?' : S.flags.c2done ? '관평천에 물이 다시 흐른대! 동네 사람들이 다들 좋아하더라.' : S.flags.c1done ? '빵집 화덕에 불이 다시 붙었대. 이따 빵 사 올까?' : pick(['다치지 말고 조심히 다녀오렴.', '배고프면 언제든 들어와.', '붓돌이도 밥을 먹니?']),
-    dadline: S => { const n = ((S.home || {}).fish || []).length; return !S.flags.caught_fish ? '느낌표가 뜨면 꾹 눌러 봐. 놓쳐도 물고기가 또 올 거야.' : n === 0 ? '물고기를 잡았구나! 거실 어항 앞에서 넣어 주렴.' : n < 4 ? `어항에 물고기가 ${n}마리! 조금 더 북적북적하면 좋겠다.` : `어항에 물고기가 ${n}마리나 있네. 아빠 어릴 때보다 낚시를 더 잘하는구나!`; },
+    dadline: S => { const n = ((S.home || {}).fish || []).length; return !S.flags.caught_fish ? '느낌표가 뜨면 꾹 눌러 봐. 줄이 팽팽해지면 잠깐 놓아 줘.' : n === 0 ? '물고기를 잡았구나! 거실 어항 앞에서 넣어 주렴.' : n < 4 ? `어항에 물고기가 ${n}마리! 조금 더 북적북적하면 좋겠다.` : `어항에 물고기가 ${n}마리나 있네. 아빠 어릴 때보다 낚시를 더 잘하는구나!`; },
     babyline: S => pick(['까꿍!', '붓돌이 또 말해 봐!', '아빠, 물고기!', '나도 갈래, 나도!', '헤헤, 인형 좋아!', S.name + ' 최고!']),
-    ownerline: S => (S.coins || 0) < 2 ? '동전이 모자라는구나. 반짝이 잎을 모으거나 먹물 괴물을 물리치고 와!' : pick(['마음에 드는 인형을 톡 누르면 집게가 찾아가 줄 거야.', '먹방울 인형은 동전 세 개지만 엄청 귀엽단다.', '오늘 운이 좋아 보이는데?'])
+    ownerline: S => (S.coins || 0) < 2 ? '동전이 모자라는구나. 반짝이 잎을 모으거나 먹물 괴물을 물리치고 와!' : pick(['위에서 보면 집게랑 인형의 중심을 맞추기 좋아.', '먹방울 인형은 동전 세 개지만 엄청 귀엽단다.', '오늘 운이 좋아 보이는데?'])
   };
 
   // ---------- 곁가지 이야기 ----------

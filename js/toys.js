@@ -28,11 +28,37 @@
     }
     return cache.get(id);
   }
+  const [library,sewn]=SOFT_TOYS;
+  const descriptions={
+    peachbun:'길게 늘어진 귀를 흔들며 딸기를 꼭 안았어요.',panda:'볼 옆에 대나무 잎을 간질간질!',
+    maple:'꼬리에 따뜻한 가을 줄무늬가 있어요.',calico:'살짝 흔들면 목에 단 방울이 딸랑!',
+    snowpeng:'뜨개 모자와 빨강 목도리를 두른 펭귄이에요.',sprout:'작은 새싹이 머리 위로 쏙 올라왔어요.',
+    honeybear:'한쪽 귀에 꿀 향기 나는 꽃을 달았어요.',milkseal:'별빛처럼 은은한 보랏빛 털에 꽃 한 송이!'
+  };
+  // 읽어 온 블렌더 메시를 자세별로 한 번만 합쳐 기계와 선반, 도감에서 공유한다.
+  function stuffed(id){
+    const toy=new T.Group();toy.name='plush_'+id;
+    M.batchDollParts(toy,toy.name,root=>{
+      for(const [key,color,m] of sewn[id]){
+        const geo=M.geo('fabric-'+key,()=>{
+          const [verts,faces]=library[key],g=new T.BufferGeometry();
+          g.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+          g.setIndex(faces);g.computeVertexNormals();return g;
+        });
+        const part=new T.Mesh(geo,M.mat('#'+color));
+        part.matrix.set(...m,0,0,0,1);part.matrixAutoUpdate=false;root.add(part);
+      }
+    });
+    return toy;
+  }
+  for(const id in sewn)M.B['plush_'+id]=()=>stuffed(id);
   function icon(id) {
+    if(sewn[id])return ENGINE.icon('plush_'+id,{rot:.21});
     const im=sprite(id);
     return im ? (im.url ||= im.cv.toDataURL('image/png')) : ENGINE.icon(id);
   }
   function doll(id) {
+    if(sewn[id])return stuffed(id);
     const toy=new T.Group();
     toy.name='plush_'+id;
     const color=({butdol:'#ffcc44',bulssi:'#fb7936',iseul:'#ffe0c5',kkaebi:'#a29bf4',bau:'#b4a39a',hwiri:'#fff5ed',turtle:'#b2d66c',inkblob:'#443370',otter:'#b46842'})[id];
@@ -105,5 +131,5 @@
     });
     return toy;
   }
-  window.TOYS={icon,sprite,doll,sheet,description:id=>parts[id]?.[4]};
+  window.TOYS={icon,sprite,doll,sheet,description:id=>descriptions[id]||parts[id]?.[4]};
 })();

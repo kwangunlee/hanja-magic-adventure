@@ -1,82 +1,7 @@
 // 작은 생물의 눈높이에서 나무껍질과 다리, 더듬이, 뿔과 큰턱을 관찰한다.
 (() => {
   const T=THREE,M=MODELS,{put,mat,geo}=M;
-  Object.assign(LIFE_DATA.BUGS,{
-    sawstag:{name:'톱사슴벌레',rare:3,desc:'수컷의 큰턱은 안쪽에 톱니가 줄지어 있어요.'},
-    flatstag:{name:'넓적사슴벌레',rare:3,desc:'넓고 납작한 몸으로 나무껍질 틈에 숨어요.'}
-  });
-  const beetles=['beetle','stag','sawstag','flatstag'];
-  // 머리는 +Z, 등은 +Y. 발은 세 쌍이 서로 엇갈려 디딘다.
-  function specimen(id){
-    const stag=id!=='beetle',root=new T.Group(),body=new T.Group(),legs=[],jaws=[];
-    root.add(body);
-    if(id==='flatstag')body.scale.set(1.24,.76,1);
-    const dark='#221524',wing=id==='flatstag'?'#20232e':id==='sawstag'?'#86351f':stag?'#412634':'#823d21',bronze=stag?'#8c5941':'#b8672b';
-    const sphere=geo('shell',()=>new T.SphereGeometry(1,24,16));
-    function shell(p,col,x,y,z,w,h,d){
-      return put(p,new T.Mesh(sphere,mat(col,{roughness:.23,metalness:.14})),[x,y,z],[w,h,d]);
-    }
-    const link=(p,c,a,b,r,end=r)=>{
-      const v=new T.Vector3(...a),w=new T.Vector3(...b);
-      const m=put(p,M.CYL(end,r,v.distanceTo(w),c,{roughness:.28}),v.clone().lerp(w,.5).toArray());
-      m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),w.sub(v).normalize());return m;
-    };
-    shell(body,dark,0,.32,-.31,.49,.295,.731);
-    shell(body,wing,0,.38,.27,.473,.324,.412);
-    shell(body,dark,0,.38,.64,stag ? .406:.318,.236,.281);
-    for(const side of [-1,1]){
-      shell(body,wing,.204*side,.389,-.432,.29,.285,.598);
-      shell(body,bronze,.402*side,.431,-.44,.085,.17,.466);
-      shell(body,'#141120',side*(stag ? .368:.29),.447,.709,.086,.079,.074);
-      shell(body,'#fff8e2',side*(stag ? .411:.338),.49,.73,.021,.024,.019);
-      link(body,dark,[.201*side,.38,.735],[.54*side,.403,.962],.023,.016);
-      link(body,dark,[.54*side,.403,.962],[.613*side,.51,1.13],.016,.027);
-      for(let i=0;i<3;i++){
-        const leg=put(body,new T.Group(),[.32*side,.314,.433-i*.4]);
-        legs.push({leg,offset:(side>0?1:0)+i});
-        const a=(1-i)*.228;
-        link(leg,dark,[0,0,0],[.29*side,.034,a],.069,.064);
-        link(leg,dark,[.29*side,.034,a],[.464*side,-.25,a*1.81],.056,.034);
-        link(leg,dark,[.464*side,-.25,a*1.81],[.583*side,-.288,a*2.18],.034,.014);
-      }
-      if(stag){
-        const jaw=put(body,new T.Group(),[.18*side,.42,.77]);jaws.push({jaw,side});
-        const pts=[[0,0,0],[side*.16,.012,.23],[side*.18,.034,.51],[side*.107,.043,.71],[-.061*side,.085,.83]];
-        for(let i=1;i<pts.length;i++)link(jaw,wing,pts[i-1],pts[i],.124-.018*i,i===4 ? .012:.099-.013*i);
-        if(id==='sawstag'){
-          jaw.scale.set(.87,.85,1.32);
-          for(let j=0;j<6;j++)link(jaw,bronze,[side*.15,.04,.22+.068*j],[side*.02,.047,.27+.068*j],.038,.004);
-        }
-        if(id==='flatstag')jaw.scale.set(1.17,1,.78);
-        link(jaw,bronze,pts[1],[-.046*side,.024,.39],.08,.01);
-        link(jaw,wing,pts[2],[.012*side,.05,.6],.072,.008);
-      }else{
-        link(body,wing,[0,.976,1.237],[.199*side,1.109,1.32],.086,.052);
-        for(const k of [-1,1])link(body,wing,[.199*side,1.109,1.32],[(.22+k*.092)*side,1.235,1.428],.052,.014);
-      }
-    }
-    if(!stag){
-      link(body,wing,[0,.49,.763],[0,.727,1.052],.136,.095);
-      link(body,wing,[0,.727,1.052],[0,.976,1.237],.101,.075);
-      link(body,wing,[0,.565,.34],[0,.912,.67],.129,.047);
-    }
-    link(body,dark,[0,.657,-.04],[0,.684,-.64],.012);
-    root.userData.scuttle=t=>{
-      body.position.y=.012*Math.cos(t*2);
-      for(const {leg,offset} of legs){const v=t+Math.PI*offset;leg.rotation.y=.18*Math.sin(v);leg.position.y=.314+.063*Math.max(0,Math.cos(v))}
-      for(const {jaw,side} of jaws)jaw.rotation.y=side*.13*Math.sin(t*.44);
-    };
-    return root;
-  }
-  // 게임 월드와 도감에도 같은 표본을 쓴다.
-  for(const id of beetles){
-    const original=M.B['bug_'+id]||M.B.bug_stag;
-    M.B['bug_'+id]=()=>{
-      const m=original(),b=m.userData.body;b.clear();
-      const o=specimen(id);o.scale.setScalar(.212);b.add(o);
-      m.userData.scuttle=o.userData.scuttle;return m;
-    };
-  }
+  const {specimen,beetles}=PLAY;
   // 표본에서도 날개 무늬를 확인할 수 있게 앞·뒤 날개의 윤곽과 시맥을 따로 그린다.
   const wingMats={};
   function wingMaterial(tiger){
@@ -143,10 +68,7 @@
       return o;
     };
   }
-  const notes={
-    beetle:'머리 위로 솟은 뿔이 끝에서 갈라져요. 수컷 장수풍뎅이예요.',
-    stag:'머리 앞에 큰턱이 한 쌍 있어요. 수컷 사슴벌레예요.'
-  };
+  const notes=Object.fromEntries(beetles.map(id=>[id,LIFE_DATA.BUGS[id].desc]));
   async function collect(id,fly,demo=false){
     if(!PLAY.habitats.naturalWidth)await PLAY.habitats.decode();
     const title=LIFE_DATA.BUGS[id].name;
@@ -195,25 +117,31 @@
       // 꽃잎 세 장이 차면 그물을 덮는다. 잠깐 놓쳐도 이미 얻은 꽃잎은 남는다.
       cv.insertAdjacentHTML('afterend','<div class="petalMeter" hidden><i></i><i></i><i></i></div>');
       const meter=cv.parentElement.querySelector('.petalMeter');
-      const stag=id.endsWith('stag');
+      const stag=id.includes('stag');
       let state=macro?'lure':'track',age=0,px=-1.82,py=-.51,dropX=0,reach=0;
-      let active=null,hand=null,lastX=px,progress=0,stars=0,assist=false,walking=0,heading=1;
+      let active=null,hand=null,lastX=px,progress=0,stars=0,walking=0,heading=1;
+      let centered=false,tapAt=-1,flash=0;
+      const species=id.split('_')[0];
+      const rhythms={beetle:[1.92,1.52],stag:[2.19,1.6],flatstag:[1.55,1.79],sawstag:[2.36,1.74]};
+      const [speed,range]=rhythms[species]||[1.64,1.94];
       const change=s=>{cv.dataset.state=state=s;age=0};
       change(state);
       function instructions(){
         if(state==='lure')message('나무를 톡 눌러 수액을 놓아요.','수액 놓기');
-        if(state==='track')message('곤충을 따라 원을 끌어 봐요!','함께 잡기');
+        if(state==='track')message('곤충을 따라 끌거나 초록 원일 때 눌러요.','기다려요');
       }
       instructions();
       function begin(pos){
         if(state==='lure'){
           dropX=pos?clamp((pos[0]-500)/122,-1.28,1.7):.65;
           lastX=px;reach=.91+Math.abs(dropX-px)*.23;change('sniff');
-          message(stag?'더듬이를 쫑긋! 수액을 찾았어요.':'뿔을 들고 성큼성큼 다가와요.','기다려요');
+          message(stag||id==='beetle_f'?'더듬이를 쫑긋! 수액을 찾았어요.':'뿔을 들고 성큼성큼 다가와요.','기다려요');
           g.AU.play('water');
         }else if(state==='track'){
-          assist=!pos;hand=pos||null;
-          if(assist)message('같이 따라가요!','잡는 중',true);
+          if(pos)hand=pos;
+          else if(centered&&age-tapAt>.48){
+            tapAt=age;progress=Math.min(3,stars+1);
+          }else if(!centered)flash=.6;
         }
       }
       listen(cv,'pointerdown',e=>{
@@ -221,7 +149,7 @@
         e.preventDefault();active=e.pointerId;cv.setPointerCapture(active);begin(point(e));
       });
       listen(cv,'pointermove',e=>{if(e.pointerId===active&&state==='track')hand=point(e)});
-      const release=()=>{active=null};
+      const release=()=>{active=null;hand=null};
       for(const ev of ['pointerup','pointercancel','lostpointercapture'])listen(cv,ev,release);
       btn.onclick=()=>begin();
       return {
@@ -230,7 +158,7 @@
         frame(dt,t){
           age+=dt;
           const prev=px;
-          cam.position.set(.86*Math.sin(t*.55),2.61,5.45);cam.lookAt(0,.025,0);cam.updateMatrixWorld();
+          cam.position.set(.46*Math.sin(t*.55),macro?3.61:2.61,macro?4.98:5.45);cam.lookAt(0,.025,0);cam.updateMatrixWorld();
           if(state==='lure')px=-1.78+.31*Math.sin(t*2.25);
           if(state==='sniff'){
             const k=ease(clamp(age/reach));
@@ -238,15 +166,15 @@
             if(k===1){change('track');instructions();g.AU.play('buff')}
           }
           if(state==='track'){
-            const motion=stag?Math.sin(age*2.13)*.96+Math.sin(age*4.26)*.26:
-              macro?Math.sin(age*1.85)*1.46:Math.sin(age*1.64)*1.94;
+            const phase=age*speed*(id.endsWith('_f')?.92:1);
+            const motion=Math.sin(phase)*range+(stag?.28*Math.sin(phase*2):.17*Math.sin(phase*3));
             px=dropX*Math.exp(-age*.84)+motion;
             py=fly?-.94+.25*Math.sin(age*3):-.514;
           }
           if(Math.abs(px-prev)>.002)heading+=((px>prev?1:-1)-heading)*(1-Math.exp(-dt*6));
           walking+=Math.min(dt*13,Math.abs(px-prev)*9+dt*1.75);
           bug.position.set(px,py,0);
-          bug.rotation.y=heading*(stag ? .62:1.19)+.09*Math.sin(t*4);
+          bug.rotation.y=heading*(stag ? .99:1.19)+.09*Math.sin(t*4);
           bug.rotation.x=macro&&state==='sniff'?-.19*Math.sin(age/reach*Math.PI):0;
           if(macro)bug.userData.scuttle(walking);else M.tick(bug,t,true,{dt});
           shade.position.x=px;
@@ -260,15 +188,23 @@
           if(state==='track'){
             const [x,y]=project(center);
             meter.hidden=false;
-            if(assist)hand=[x,y];
             const [u,v]=hand||[500,281];
             const dist=Math.hypot(u-x,v-y);
-            const near=hand&&dist<(window.SKY?.weekday().ch==='木'?194:158);
+            const radius=(window.SKY?.weekday().ch==='木'?146:g.S.diff==='easy'?124:106);
+            centered=dist<radius;
+            const near=hand&&centered;
+            flash=Math.max(0,flash-dt);
+            btn.disabled=age-tapAt<.48;
+            if(hand)message(near?'좋아요! 계속 따라가요.':'초록색이 되도록 원을 옮겨요.','따라가기',!!near);
+            else if(flash>0&&!centered)message('살짝 빗나갔어요. 원이 초록색이 될 때!','기다려요');
+            else if(centered&&!btn.disabled)message('지금! 잎사귀를 모아요.','잡기!',true);
+            else message('곤충을 따라 끌거나 초록 원일 때 눌러요.','기다려요');
             // 원근 카메라에서 터치한 지점을 곤충과 같은 깊이에 투영한다.
             const p=vec(u/500-1,1-v/270,center.clone().project(cam).z).unproject(cam);
             rim.position.copy(p);rim.quaternion.copy(cam.quaternion);
-            rim.material.color.set(near?'#85ffbf':'#fff4ab');
-            if(near)progress+=dt*(assist?1.53:2.17);
+            rim.material.color.set(centered?'#4bff9a':'#fff4ab');
+            rim.scale.setScalar((radius/135)*(centered?1+.044*Math.sin(t*8):1));
+            if(near)progress+=dt*1.72;
             if(Math.floor(progress)>stars){
               stars++;meter.children[stars-1].classList.add('earned');g.AU.play('stroke',stars);
               if(stars===3){
@@ -286,10 +222,18 @@
       };
     });
   }
-  async function inspect(id){
+  async function inspect(first){
+    let id=first;
+    while(id)id=await inspectOne(id);
+  }
+  async function inspectOne(id){
     if(!PLAY.habitats.naturalWidth)await PLAY.habitats.decode();
     const info=LIFE_DATA.BUGS[id];
-    return PLAY.open({three:true,kind:'woodland studyBug',title:info.name,sub:'손으로 돌려 관찰해요',action:'위에서'},({stage,btn,cv,listen,message,point})=>{
+    const other=id.endsWith('_f')?id.slice(0,-2):id+'_f';
+    const compare=beetles.includes(id)&&GAME_API.S.flags['oak_'+other];
+    const controls=compare?'<button data-pair>'+(other.endsWith('_f')?'암컷':'수컷')+' 보기</button>':'';
+    return PLAY.open({three:true,kind:'woodland studyBug',title:info.name,sub:'손으로 돌려 관찰해요',action:'위에서',controls},({stage,btn,cv,listen,message,point,finish,find})=>{
+      if(compare)find('[data-pair]').onclick=()=>finish(other);
       const {scene,cam,group,shadow,backdrop,light,cylinder,ring}=stage;
       light('#fff2dc','#c6ede3');
       const bg=backdrop(scene,false);bg.position.y=-1.4;bg.scale.set(1.8,2,1);
@@ -304,7 +248,7 @@
       cylinder(stand,'#ffe0a2',0,y-.028,0,2.11,.05);
       for(const r of [1.76,1.9])ring(stand,'#d39452',0,y+.004,0,r,.012).rotation.x=Math.PI/2;
       shadow(stand,0,y+.01,0,3.37,2.71);
-      let angle=.78,up=false,tilt=.48,drag=null,speed=.34;
+      let angle=.66,up=false,tilt=.74,drag=null,speed=.27;
       const prompt=()=>message(notes[id]||info.desc,up?'옆에서':'위에서');
       function flip(){up=!up;prompt()}
       btn.onclick=flip;prompt();
@@ -317,7 +261,7 @@
         if(k==='ArrowLeft'||k==='ArrowRight'){angle+=k==='ArrowRight'?.51:-.51;speed=0}else flip();
       },frame(dt,t){
         angle+=speed*dt;g.rotation.y=angle;
-        tilt+=((up?1.33:.48)-tilt)*(1-Math.exp(-dt*6));
+        tilt+=((up?1.53:.73)-tilt)*(1-Math.exp(-dt*6));
         stand.rotation.x=g.rotation.x=tilt-.48;
         cam.position.set(0,2.68,5.21);cam.lookAt(0,0,0);
         if(macro)bug.userData.scuttle(t*1.74);

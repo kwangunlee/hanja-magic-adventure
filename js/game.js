@@ -446,6 +446,7 @@
     if (!ov.hidden) return;
     if ((e.key === 'Enter' || e.key === ' ') && !dlg.hidden) { e.preventDefault(); dlgClick && dlgClick(); return; }
     if (EN.mode !== 'explore' || depth || e.target.closest?.('input')) return;
+    if (e.target.closest?.('#quest summary') && (e.key === 'Enter' || e.key === ' ')) return;
     if (e.key === ' ' || e.key === 'Enter' || e.code === 'KeyE') { const n = EN.nearest(); if (n) { e.preventDefault(); interact(n); } }
     if (e.code === 'KeyC' && !e.repeat) $('#hZoom').click();
     if (e.code === 'KeyM') openMap();

@@ -62,13 +62,17 @@
   }
   function makeWriter(el, ch, size, outline) {
     el.innerHTML = '';
+    const h = window.DATA.HANJA[ch];
+    const padding = Math.round(size * 0.07);
+    // 쓰는 동안의 먹선만 약 2.5px 굵게. 일반 쓰기는 1024 좌표, 자유 쓰기는 패드 크기를 기준으로 그린다.
+    const width = Math.max(10, Math.round(size / 20));
+    const extra = h?.free ? 2.5 * (1 + 2 * padding / size) : 2.5 * 1024 / (size - 2 * padding);
     const opts = {
-      width: size, height: size, padding: Math.round(size * 0.07), showCharacter: false, showOutline: outline,
-      strokeColor: window.BRUSH_COL || '#1d1714', outlineColor: 'rgba(140,100,50,.25)', radicalColor: null, highlightColor: '#f2b630', drawingColor: window.BRUSH_COL || '#2b1d16', drawingWidth: Math.max(10, Math.round(size / 20)),
+      width: size, height: size, padding, showCharacter: false, showOutline: outline,
+      strokeColor: window.BRUSH_COL || '#1d1714', outlineColor: 'rgba(140,100,50,.25)', radicalColor: null, highlightColor: '#f2b630', drawingColor: window.BRUSH_COL || '#2b1d16', drawingWidth: width + extra,
       strokeAnimationSpeed: 1, delayBetweenStrokes: 200, strokeHighlightSpeed: 2, drawingFadeDuration: 250,
       charDataLoader: (c, ok, bad) => { const d = window.HANJA_STROKES[c]; d ? ok(d) : bad(new Error('no data')); }
     };
-    const h = window.DATA.HANJA[ch];
     if (h && h.free) return new FreeWriter(el, ch, opts);
     return HanziWriter.create(el, ch, opts);
   }

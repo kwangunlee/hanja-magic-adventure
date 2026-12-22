@@ -35,8 +35,8 @@
 .seg input:checked+span{background:linear-gradient(#fff3c3,#ffd67b);border-color:#ac5428;color:#552822;box-shadow:inset 0 -3px #e29542}
 .seg .av{display:block;margin:0 auto 4px;width:clamp(52px,11vh,104px);aspect-ratio:1;border-radius:50%;background:url(images/stream.png) 14.3% 29%/525% auto;box-shadow:0 0 0 2px #fff7d7,0 2px 6px #683e29a3}
 .seg .girl{background-position:84% 36%}
-.qbox{padding:10px 16px}
-.qbox .lab,.dname{background:linear-gradient(#207369,#104744);border-color:#f7c777}
+.qbox{box-shadow:inset 0 0 0 2px #fff7da,inset 0 0 0 3px #d5a35c,0 3px 8px #27152845}
+.dname{background:linear-gradient(#207369,#104744);border-color:#f7c777}
 .dlg.narr .dbox{background:linear-gradient(120deg,#173b42,#172439);box-shadow:inset 0 0 0 4px #162638,inset 0 0 0 5px #d6b579,var(--lift)}
 .card{border:2px solid #7b492b;background:linear-gradient(#fffef5,#fff0c8);box-shadow:0 3px #82542f,inset 0 0 0 2px #efc981}
 .card.weak{border-color:#ffc944;box-shadow:0 0 8px #ffc944}

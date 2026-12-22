@@ -35,7 +35,8 @@
 
   // ---------- 모델 ----------
   const shiny = { roughness: 0.15 };
-  function otterModel() {
+  function otterModel(original = new URLSearchParams(location.search).has('original')) {
+    if (!original && M.otterArt) return M.otterArt.build();
     const g = new T.Group(), b = new T.Group(); g.add(b); const fur = '#6b4a2e', pale = '#b8946a';
     put(b, SPH(0.3, fur), [0, 0.12, 0], [0.82, 0.7, 1.8]);
     put(b, SPH(0.3, pale), [0, 0.06, 0.18], [0.62, 0.48, 1.0]);
@@ -231,6 +232,7 @@
         w.st = 'look'; w.t = rnd(1.4, 2.2); w.look = w.t; w.flee = false;
       }
     }
+    if (u.eyes && u.tip) M.otterArt.animate(u, pose, dt, t);
     nightLook(en);
   }
   function nightLook(en) {

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>수달이 관찰 일지 · 한자 마법 대모험</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf6eb;color:#173e41;font:17px Jua,system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:4vh 4vw}
+header,nav,footer,label{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:2vh}
+h1{margin:0;font-size:clamp(24px,4vw,43px);letter-spacing:-1px}
+small{color:#9b502f;letter-spacing:2px}
+article{height:clamp(250px,59vh,660px);position:relative;overflow:hidden;border-radius:26px;background:linear-gradient(#b4dedd,#ecf5d5 56%,#aadfd2)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+aside{position:absolute;top:5%;width:100%;display:flex;pointer-events:none}
+b{width:50%;text-align:center;letter-spacing:2px}
+article:after{content:'';position:absolute;left:50%;top:5%;bottom:5%;border-left:1px dashed #22696966;pointer-events:none}
+button{font:inherit;padding:10px 16px;border:1px solid #c3d0c6;background:white;border-radius:20px;color:inherit;cursor:pointer}
+button.on,#pause{background:#175b56;color:white}
+nav,footer{margin-top:2vh}
+input{accent-color:#ae522b;width:clamp(100px,15vw,220px)}
+@media(max-height:540px),(max-width:700px){main{padding:9px}article{height:54vh;min-height:190px}nav,footer,header,label{gap:5px;font-size:14px}button{padding:7px 10px}small{display:none}}
+</style>
+<main>
+<header><div><small>한자 마법 대모험  ·  관평천</small><h1>수달이 관찰 일지</h1></div><button id="pause">잠깐 멈춤</button></header>
+<article><canvas></canvas><aside><b>기존 모습</b><b>새 모습</b></aside></article>
+<nav><button data-pose="look" class="on">두리번</button><button data-pose="swim">헤엄치기</button><button data-pose="dive">잠수</button><button data-pose="walk">따라오기</button><button data-pose="sit">앉기</button><button data-pose="eat">물고기 먹기</button><button data-pose="roll">뒹굴기</button></nav>
+<footer><label>회전<input id="angle" type="range" min="0" max="360" value="22"></label><label>확대<input id="zoom" type="range" min="65" max="190" value="100"></label><button id="front">정면</button><button id="side">옆면</button></footer>
+</main>
+<script src="dev/three.min.js"></script>
+<script src="js/models.js"></script>
+<script src="js/hero-art.js"></script>
+<script src="js/otter-art.js"></script>
+<script src="v2/js/gpmap.js"></script>
+<script src="js/wild.js"></script>
+<script>
+const T=THREE,$=s=>document.querySelector(s),canvas=$('canvas');
+T.ColorManagement.legacyMode=false;
+const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+r.outputEncoding=T.sRGBEncoding;r.toneMapping=T.ACESFilmicToneMapping;
+r.setPixelRatio(Math.min(2,devicePixelRatio));
+const cam=new T.OrthographicCamera(-1,1,1,-1,.01,20);
+cam.position.set(0,2.3,5);cam.lookAt(0,.25,0);
+const views=[true,false].map(old=>{
+  const scene=new T.Scene(), model=WILD.otterModel(old);
+  const light=new T.DirectionalLight(0xffebcf,1.4);
+  light.position.set(-3,5,3);
+  scene.add(model,light,new T.HemisphereLight(0xfffaff,0xffddb2,.93));
+  const floor=new T.Mesh(new T.PlaneGeometry(12,12),new T.MeshBasicMaterial({color:0x8bd1cf,transparent:true,opacity:.79}));
+  floor.rotation.x=-Math.PI/2;scene.add(floor);
+  const rings=[0,1,2].map(()=>{
+    const ring=new T.Mesh(new T.RingGeometry(.98,1,64),new T.MeshBasicMaterial({color:0xffffff,transparent:true}));
+    ring.rotation.x=-Math.PI/2;ring.position.y=.006;scene.add(ring);return ring;
+  });
+  const shade=MODELS.blobShadow(.75);shade.position.y=.01;scene.add(shade);
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const rock=MODELS.put(scene,MODELS.SPH(.19,i%2?'#889a82':'#adb393'),[side*(.77+.2*i),.01,-.98+.16*i],[1,.6,1.1]);
+      for(let j=-1;j<=1;j++)MODELS.put(rock,MODELS.CONE(.055,.55+.22*Math.cos(i),j?'#498d63':'#85b44c'),[j*.08,.32,0],1,[0,0,-j*.38]);
+    }
+  }
+  return {scene,model,old,floor,rings,shade};
+});
+let pose='look',t=0,last=0,paused=false,dirty=true,x0,base;
+document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>{
+  $('nav .on').classList.remove('on');btn.classList.add('on');pose=btn.dataset.pose;t=0;
+  $('#angle').value=['walk','swim','dive'].includes(pose)?68:22;
+  views.forEach(({model})=>{model.userData.pitch=undefined;model.userData.phase=0});
+});
+$('#pause').onclick=()=>{$('#pause').textContent=(paused=!paused)?'계속 보기':'잠깐 멈춤'};
+$('#front').onclick=()=>$('#angle').value=0;
+$('#side').onclick=()=>$('#angle').value=90;
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);x0=e.clientX;base=+$('#angle').value};
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){dirty=true;$('#angle').value=((base+e.clientX-x0)%360+360)%360}};
+for(const ev of ['input','click'])document.addEventListener(ev,()=>dirty=true);
+new ResizeObserver(()=>{r.setSize(canvas.clientWidth,canvas.clientHeight,false);dirty=true}).observe(canvas);
+function draw(now){
+  requestAnimationFrame(draw);
+  const dt=paused?0:Math.min(.08,(now-last)/1000);last=now;
+  if(paused&&!dirty)return;
+  dirty=false;t+=dt;
+  const w=canvas.clientWidth/2,h=canvas.clientHeight,aspect=w/h;
+  const half=Math.max(.76,1.16/aspect)*100/$('#zoom').value;
+  Object.assign(cam,{left:-aspect*half,right:aspect*half,top:half,bottom:-half});cam.updateProjectionMatrix();
+  const water=['look','swim','dive'].includes(pose);
+  const dive=pose==='dive'?Math.max(0,Math.min(1,(t%4-.6)*1.7,(3-t%4)*1.7)):0;
+  r.setScissorTest(true);
+  views.forEach(({scene,model,old,floor,rings,shade},j)=>{
+    floor.material.color.set(water?0x77c7c6:0xc9d79a);
+    rings.forEach((ring,i)=>{const f=(t*.48+i/3)%1;ring.visible=water;ring.scale.setScalar(.38+f*.86);ring.material.opacity=(1-f)*.72});
+    shade.material.opacity=water?.33:.75;
+    const u=model.userData;
+    model.rotation.y=$('#angle').value*Math.PI/180;
+    model.position.y=water?(pose==='look'?0:-.08)-dive*.69:.1;
+    model.visible=dive<.99;
+    u.b.rotation.set(({look:-.42,swim:-.14,walk:0,sit:-.55,eat:-1,roll:-.1,dive:.9*dive})[pose],0,pose==='roll'?Math.sin(t*2.6)*1.4:0);
+    u.head.rotation.set(pose==='eat'?.55+Math.sin(t*9)*.12:pose==='swim'?-.28:-.2,pose==='sit'?Math.sin(t*.9)*.4:0,0);
+    u.fish.visible=pose==='eat';
+    if(old){
+      u.tail.rotation.y=Math.sin(t*(pose==='swim'?5:1.5))*(pose==='swim'?.35:.12);
+      u.paws.forEach((p,i)=>{p.visible=!water;p.position.z=(i<2?.32:-.3)+(pose==='walk'?.08*Math.sin(t*13)*(i===0||i===3?1:-1):0)});
+    }else MODELS.otterArt.animate(u,pose,dt,t);
+    r.setScissor(j*w,0,w,h);r.setViewport(j*w,0,w,h);r.render(scene,cam);
+  });
+}
+requestAnimationFrame(draw);
+</script>
+</html>

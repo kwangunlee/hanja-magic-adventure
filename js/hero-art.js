@@ -31,6 +31,7 @@
     });
     return put(p,new T.Mesh(shape,mat('#ffffff',{vertexColors:true})));
   }
+  M.batchDollParts = batch;
   // 회전체의 세로 주름과 곡선, 붓끝의 먹 번짐
   function lathe(p,key,rows,folds,depth) {
     const shape=geo('silk-'+key,()=>{

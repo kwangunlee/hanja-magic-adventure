@@ -126,5 +126,26 @@
   }
   function start() { if (init() && st.track && !st.timer) { const tr = st.track; st.track = null; music(tr); } }
 
-  window.AU = { init, start, music, play, setOn, st };
+  // 주변 소리: 빗소리(이어지는 소리) · 밤 귀뚜라미 · 비 올 때 개구리 · 아침 새소리 (효과음 크기를 따른다)
+  const amb = { rain: 0, night: 0, frog: 0, bird: 0, node: null, gain: null, nextChirp: 0, timer: null };
+  function ambient(o) {
+    Object.assign(amb, o || {});
+    if (!ctx) return;
+    if (!amb.node) {
+      const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter(), g = ctx.createGain();
+      const len = ctx.sampleRate * 2, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0); let last = 0;
+      for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = last * 0.6 + w * 0.4; d[i] = last + (Math.random() < 0.0009 ? (Math.random() - 0.5) * 3 : 0); }
+      s.buffer = b; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 2600; hp.type = 'highpass'; hp.frequency.value = 380; g.gain.value = 0;
+      s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(sfx); s.start(); amb.node = s; amb.gain = g;
+    }
+    amb.gain.gain.setTargetAtTime(Math.min(1, amb.rain) * 0.22, ctx.currentTime, 0.8);
+    if (!amb.timer) amb.timer = setInterval(() => {
+      if (!ctx || !st.sfx || document.hidden) return; const t = ctx.currentTime + 0.05;
+      if (amb.night > 0.3 && Math.random() < amb.night * 0.55) { const n = 100 + Math.floor(Math.random() * 3); for (let i = 0; i < 3; i++) tone(n, t + i * 0.07, 0.05, 'sine', 0.025 * amb.night, sfx); }
+      if (amb.frog > 0.3 && Math.random() < 0.25) { const n = 50 + Math.floor(Math.random() * 4); tone(n, t, 0.12, 'square', 0.03, sfx, 3); tone(n, t + 0.16, 0.12, 'square', 0.025, sfx, 3); }
+      if (amb.bird > 0.3 && Math.random() < amb.bird * 0.3) { const n = 88 + Math.floor(Math.random() * 6); tone(n, t, 0.09, 'sine', 0.035, sfx, 4); tone(n + 3, t + 0.12, 0.12, 'sine', 0.03, sfx, -5); }
+    }, 700);
+  }
+
+  window.AU = { init, start, music, play, setOn, st, ambient };
 })();

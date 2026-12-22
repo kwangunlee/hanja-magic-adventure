@@ -796,5 +796,5 @@
     return m;
   }
 
-  window.MODELS = { setHeroGender: g => { HERO_G = g === 'girl' ? 'girl' : 'boy'; }, build, buildRide, setMood, tick, mat, textTex, geo, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
+  window.MODELS = { setHeroGender: g => { HERO_G = g === 'girl' ? 'girl' : 'boy'; }, build, buildRide, setMood, tick, mat, textTex, geo, person, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
 })();

@@ -19,6 +19,8 @@
 - **지도 자료** `v2/js/gpmap.js`는 생성된 파일입니다. 손으로 고치지 않습니다. OpenStreetMap(ODbL) 출처 표기를 지우지 않습니다.
 - **아이에게 안전하게**: 무섭거나 어른스러운 내용, 개인 정보를 묻는 대사를 넣지 않습니다.
 - **주인공 성별**: 남자아이·여자아이 모두 고를 수 있습니다. 동생이 주인공을 부를 때 형·오빠·누나·언니 대신 이름(`{N}`)을 씁니다. 대사의 조사는 `{N이}` `{N가}` `{N아}` 같은 표시로 맞춥니다.
+- **새 기능은 팩으로**: 새 종류의 자리·물건은 `window.SPOT_FN[type]`, `window.ENT_FN[kind]` / `ENT_LABEL[kind]`에 등록하고, 매 장면 할 일은 `ENGINE.E.ticks`, 지역을 불러온 뒤 할 일은 `ENGINE.E.sceneHooks`에 넣습니다 (`js/sky.js`, `js/wild.js`, `js/town.js` 참고).
+- **생물 보호**: 수달은 천연기념물이라 잡지 않고 사진으로만 남깁니다. 다른 생물 설명도 사실을 확인하고 씁니다.
 - 화면 글은 한국어, 글꼴은 Jua(본문)·Gaegu(해설)·Noto Serif KR(한자)입니다.
 
 ## 실행과 시험
@@ -28,6 +30,10 @@ python -m http.server 8765          # 게임 폴더에서
 node tests/lint.js .                # 한자·대사 연결 점검
 node tests/full-playthrough.js out  # 처음부터 엔딩까지 + 곁가지 + 비석 58개 자동 진행 (Playwright 필요)
 node tests/side-quests.js           # 우리 집·탈것·낚시·곤충·오락실 곁가지 따라가기
+node tests/otter-story.js           # 하천 지킴이 → 발자국 → 수달 사진 → 보고 (화면 사진은 OT/에)
+node tests/town-requests.js         # 동네 부탁 여섯 가지를 받고 끝내기
+node tests/sky-day-night.js         # 새벽·낮·노을·밤·비·무지개 화면 사진 (SK/에)
+node tests/players.js               # 플레이어 세 칸과 남녀 주인공
 ```
 
 `?autotest`는 대사와 쓰기를 건너뛰는 시험 모드, `?lowgfx`는 그래픽 낮춤입니다. 고친 뒤에는 세 시험이 모두 오류 없이 끝나야 합니다.

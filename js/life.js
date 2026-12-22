@@ -110,7 +110,7 @@
         c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; for (let i = 0; i < 7; i++) { const y = 70 + i * 34, o = (tt * 30 + i * 60) % 120; c.beginPath(); c.moveTo(180 + o, y); c.quadraticCurveTo(220 + o, y - 6, 260 + o, y); c.stroke(); }
         // 물고기 그림자
         if (st === 'wait' || st === 'bite' || st === 'reel') { c.fillStyle = 'rgba(20,40,70,.35)'; const fx = bx + Math.sin(tt * (st === 'reel' ? 6 : 1.2)) * (st === 'reel' ? 30 : 60), fy = by + 30; c.beginPath(); c.ellipse(fx, fy, 34, 12, 0, 0, 7); c.fill(); }
-        if (st === 'cast') { const k = Math.min(1, (now - t0) / 550); if (k >= 1) { st = 'wait'; waitT = now + rnd(1500, 3800); nib = now + rnd(500, 1200); } }
+        if (st === 'cast') { const k = Math.min(1, (now - t0) / 550); if (k >= 1) { st = 'wait'; waitT = now + rnd(1500, 3800) * (window.SKY && window.SKY.wet() > 0.5 ? 0.6 : 1); nib = now + rnd(500, 1200); } }
         if (st === 'wait' && now > waitT) { st = 'bite'; biteT = now; g.AU.play('crit'); msg.textContent = '지금이야! 눌러요!'; setBtn('당겨요!!', 'gold'); }
         if (st === 'bite' && now - biteT > (ensure().flags.gold_float ? 1900 : 1250)) { st = 'idle'; g.AU.play('miss'); msg.textContent = '물고기가 미끼만 먹고 달아났어요. 다시 해 봐요!'; setBtn('다시 던지기!'); }
         if (st === 'reel') { prog -= dt * 0.24; if (prog >= 1) { const f = D().FISH[fish], cm = Math.round(rnd(f.cm[0], f.cm[1])); g.AU.play('win'); finish({ id: fish, cm }); return; } if (prog <= 0 || now - t0 > 8000) { st = 'idle'; g.AU.play('miss'); msg.textContent = '줄이 느슨해져서 놓쳤어요. 더 빨리 눌러 봐요!'; setBtn('다시 던지기!'); } }
@@ -297,13 +297,14 @@
     const dex = (title, obj, pre, mk) => `<h3>${title} <small>${Object.keys(obj).filter(id => s.caught[pre + id]).length}/${Object.keys(obj).length}</small></h3><div class="igrid">${Object.entries(obj).map(([id, v]) => { const got = s.caught[pre + id]; return `<div class="icell ${got ? '' : 'unk'}"><img src="${g.EN.icon(mk(id))}" alt=""><b>${got ? (v.name || v) : '???'}</b><small>${got ? (pre === 'f:' ? '최고 ' + got + 'cm' : got + '번') : stars(v.rare || 1)}</small></div>`; }).join('')}</div>`;
     const m = g.modal(`<div class="mcard bag" role="dialog" aria-label="가방" style="width:min(760px,calc(100vw - 24px))"><button class="btn sm mclose" type="button" data-x>닫기</button>
       <h2>${tab === 'bag' ? '내 가방' : '수집 도감'}</h2>
-      <div class="tabs"><button class="btn sm ${tab === 'bag' ? 'gold' : ''}" type="button" data-t="bag">가방</button><button class="btn sm ${tab === 'dex' ? 'gold' : ''}" type="button" data-t="dex">수집 도감</button></div>
+      <div class="tabs"><button class="btn sm ${tab === 'bag' ? 'gold' : ''}" type="button" data-t="bag">가방</button><button class="btn sm ${tab === 'dex' ? 'gold' : ''}" type="button" data-t="dex">수집 도감</button>${window.WILD ? `<button class="btn sm" type="button" data-album>관찰 사진첩</button>` : ''}</div>
       <p class="bstat2">동전 <b>${s.coins}</b>개 · 기운 <b>${s.energy}</b>/100${s.inkBoost ? ` · 먹물 가득 ${s.inkBoost}번` : ''}${s.rides.length ? ' · 탈것 ' + s.rides.map(r => g.EN.RIDE_NAME[r]).join(', ') : ''}</p>
       ${tab === 'bag' ? `<div class="igrid">${s.bag.map(cell).join('')}${Array.from({ length: BAG_MAX - s.bag.length }, () => '<div class="icell empty"></div>').join('')}</div>
         <p class="note">${atHome ? '집에서는 어항·채집통·내 방 꾸미기에서 꺼내 둘 수 있어요.' : '가방이 차면 5단지 우리 집에 두고 와요. 물건을 누르면 놓아줄 수 있어요.'}</p>`
         : dex('물고기', L.FISH, 'f:', id => 'fish_' + id) + dex('곤충', L.BUGS, 'b:', id => 'bug_' + id) + dex('인형', Object.fromEntries(Object.entries(L.PLUSH).map(([k, v]) => [k, { name: v }])), 'p:', id => id)}</div>`);
     m.querySelector('[data-x]').onclick = () => { g.AU.play('click'); g.closeModal(m); };
     m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { g.AU.play('click'); g.closeModal(m); openBag(b.dataset.t); });
+    const ab = m.querySelector('[data-album]'); if (ab) ab.onclick = () => { g.AU.play('click'); g.closeModal(m); window.WILD.openAlbum(); };
     m.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => {
       const it = s.bag[+b.dataset.i]; if (!it) return; g.AU.play('click');
       const v = await g.ask(`<img class="cicon" src="${iconOf(it)}" alt=""><h2>${itemName(it)}</h2><p>${it.k === 'plush' ? '집에 가져가 내 방을 꾸며 봐요.' : '집에 가져가 키울 수도 있고, 여기서 놓아줄 수도 있어요.'}</p>`, [{ t: '그대로 두기', v: 0 }, ...(it.k !== 'plush' ? [{ t: '놓아주기', v: 1, c: 'red' }] : [])]);
@@ -330,6 +331,7 @@
     if (a === 'gotItem') { g.AU.play('level'); g.notify('hBag'); await g.banner(b + ' 얻었다!', '', 1500); }
     else if (a === 'snack') { if (s.energy < 100 && !snackToday) { snackToday = true; s.energy = Math.min(100, s.energy + 30); g.save(); g.updateHud(); await say([['say', 'mom', '배고프지? 엄마표 주먹밥 먹고 가렴. 기운이 날 거야!', 'happy']]); g.banner('기운 +30', '', 1100); } }
     else if (a === 'sibTalk') await sibTalk();
+    else if (a === 'coins') { s.coins = (s.coins || 0) + (+b || 0); g.save(); g.updateHud(); g.AU.play('leaf'); await g.banner(`동전 ${b}개를 받았다!`, '', 1300); }
     else if (a === 'talk') { if (window.FAM) await window.FAM.talk(b); }
   }
 
@@ -350,6 +352,7 @@
   function interact(en) {
     if (en.kind === 'ride') return getRide(en);
     if (en.kind === 'bug') return catchBug(en);
+    if (window.ENT_FN && window.ENT_FN[en.kind]) return window.ENT_FN[en.kind](en);
     if (en.kind !== 'spot') return null;
     const d = en.data, g = G();
     if (d.type === 'enter' || d.type === 'exit') { snackToday = false; return g.enterArea(d.to, d.spawn || 'start'); }
@@ -360,6 +363,7 @@
     if (d.type === 'tank') return tankMenu('fish');
     if (d.type === 'bugbox') return tankMenu('bug');
     if (d.type === 'deco') return decoMenu();
+    if (window.SPOT_FN && window.SPOT_FN[d.type]) return window.SPOT_FN[d.type](en);
     if (d.type === 'claw') return claw(d.machine);
     if (d.type === 'desk') { g.openBook(); return Promise.resolve(); }
     return null;
@@ -368,6 +372,7 @@
     if (en.kind === 'ride') return `${G().EN.RIDE_NAME[en.id]} 줍기`;
     if (en.kind === 'bug') return `${D().BUGS[en.id].name} 잡기`;
     if (en.kind === 'spot') return en.data.label || '';
+    if (window.ENT_LABEL && window.ENT_LABEL[en.kind]) return window.ENT_LABEL[en.kind](en);
     return '';
   }
   window.LIFE = { interact, label, step, battleStart, victory, openBag, cycleRide, ensure, BAG_MAX };

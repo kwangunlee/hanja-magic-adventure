@@ -429,7 +429,7 @@
     if (depth) return;
     E.target = null;
     if (en.obj && en.kind === 'npc') { const h = E.hero.position; en.obj.rotation.y = Math.atan2(h.x - en.x, h.z - en.z); E.hero.rotation.y = Math.atan2(en.x - h.x, en.z - h.z); }
-    if (en.kind === 'npc') { const tl = en.data.talk || [], t = tl.find(x => reqOk(x.req)); if (t && !t.q && t === tl[tl.length - 1] && window.FAM && await window.FAM.chat(en, t.s)) return; if (t) await run([['focus', en.x, en.z], ...(PK.scripts[t.s] || [['say', en.id, '…']])]); return; }
+    if (en.kind === 'npc') { const tl = en.data.talk || [], t = tl.find(x => reqOk(x.req)); if (window.TOWN_REQ && await window.TOWN_REQ.deliverTo(en)) { updateHud(); updateQuest(); return; } const crit = t && (t.q || (PK.scripts[t.s] || []).some(op => !['say', 'narr', 'focus'].includes(op[0]))); if (!crit && window.TOWN_REQ && await window.TOWN_REQ.talk(en)) { updateHud(); updateQuest(); return; } if (t && !t.q && t === tl[tl.length - 1] && window.FAM && await window.FAM.chat(en, t.s)) return; if (t) await run([['focus', en.x, en.z], ...(PK.scripts[t.s] || [['say', en.id, '…']])]); return; }
     if (en.kind === 'portal') { const p = en.data; AU.play('leaf'); await enterArea(p.to, p.to === 'gp' ? S.area : 'start'); return; }
     { const h = window.LIFE && window.LIFE.interact(en); if (h) { await h; updateHud(); updateQuest(); return; } }
     if (en.kind === 'stele') {
@@ -497,7 +497,7 @@
     el.querySelector('b').textContent = fmt(txt);
     if (EN.mode === 'explore' && E.marker) EN.setMarker(at ? at[0] : null, at ? at[1] : null);
   }
-  function updateHud() { const n = $('#hudStats'); if (n) n.textContent = `Lv ${S.lv} · 한자 ${S.learned.length}/${D.ORDER.length} · 잎 ${Object.values(S.leaves || {}).reduce((a, b) => a + b.length, 0)} · 기운 ${typeof S.energy === 'number' ? Math.round(S.energy) : 100}${S.cond && S.cond.well > 0 ? ' · 컨디션 최고' : S.cond && S.cond.full > 0 ? ' · 든든' : ''}${S.area === 'home' && window.FAM ? ' · ' + window.FAM.clockText(S) : ''}`; }
+  function updateHud() { const n = $('#hudStats'); if (n) n.textContent = `Lv ${S.lv} · 한자 ${S.learned.length}/${D.ORDER.length} · 잎 ${Object.values(S.leaves || {}).reduce((a, b) => a + b.length, 0)} · 기운 ${typeof S.energy === 'number' ? Math.round(S.energy) : 100}${S.cond && S.cond.well > 0 ? ' · 컨디션 최고' : S.cond && S.cond.full > 0 ? ' · 든든' : ''}${window.FAM && S.flags.p_done ? ' · ' + (window.SKY && S.area !== 'home' && S.area !== 'arcade' ? window.SKY.icon() + ' ' : '') + window.FAM.clockText(S) : ''}`; }
   const actBtn = $('#act');
   EN.onOverlay(() => {
     if (EN.mode === 'explore') {
@@ -865,7 +865,7 @@
   }
   function openQuests() {
     const rows = PK.quests.filter(q => q.main || reqOk(q.req)).map(q => { const cur = q.steps.find(s => !S.flags[s.done] && (!s.req || reqOk(s.req))); const doneAll = q.steps.every(s => S.flags[s.done] || s.done === 'never'); return `<div class="qrow ${doneAll ? 'done' : ''}"><b>${q.main ? '이야기 · ' : ''}${esc(q.title)}</b>${q.giver ? ` <small>${esc(q.giver)}</small>` : ''}<p>${doneAll ? '완료!' : esc(cur ? cur.t : '조건을 만족하면 이어져요')}</p></div>`; }).join('');
-    const m = modal(`<div class="mcard" role="dialog" aria-label="퀘스트 수첩"><button class="btn sm mclose" type="button" id="qX">닫기</button><h2>퀘스트 수첩</h2>${rows}<p class="note">남은 글자 비석: ${steleLeft()}개 · 찢어진 일기장: ${S.diary.length}/${D.DIARY.length}쪽</p></div>`);
+    const m = modal(`<div class="mcard" role="dialog" aria-label="퀘스트 수첩"><button class="btn sm mclose" type="button" id="qX">닫기</button><h2>퀘스트 수첩</h2>${rows}${window.TOWN_REQ ? window.TOWN_REQ.questRows() : ''}<p class="note">남은 글자 비석: ${steleLeft()}개 · 찢어진 일기장: ${S.diary.length}/${D.DIARY.length}쪽</p></div>`);
     $('#qX', m).onclick = () => { AU.play('click'); closeModal(m); };
   }
   function openMap() {

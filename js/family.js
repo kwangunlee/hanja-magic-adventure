@@ -444,6 +444,16 @@ ${g.nameOf(id)}의 다음 대사:`;
     owner: { chat: s => ['집게는 인형 한가운데! 그게 비결이야.', '먹방울 인형이 생각보다 인기가 많아.', (s.coins || 0) < 2 ? '동전이 모자라는구나. 반짝이 잎을 모아 오렴!' : '오늘 운이 좋아 보이는데? 한 판 해 볼래?', '아저씨도 어릴 땐 하루 종일 오락실에서 살았단다. 숙제는 하고!'] }
   };
   const townState = new Map();
+  // 때와 날씨에 맞는 인사
+  function moodBarks(s) {
+    const SK = window.SKY; if (!SK) return null; const w = SK.weather(), h = hour(s);
+    if (w === 'rain') return ['비 온다~ 우산 챙겼니?', '빗소리 좋구나.', '비 오는 날엔 물고기가 잘 문단다.', '미끄러우니 천천히 다니렴!'];
+    if (w === 'rainbow') return ['우와, 저기 무지개 좀 봐!', '비 그치고 무지개가 떴네!', '무지개 끝에 보물이 있대~'];
+    if (h >= 20 || h < 5) return ['밤이 늦었구나. 집에 가야지~', '밤하늘 별이 참 많네.', '어두우니 조심해서 다니렴.', '쉿, 귀뚜라미 소리 들리니?'];
+    if (h < 8) return ['일찍 일어났구나! 좋은 아침~', '아침 공기가 상쾌하지?', '새들이 노래하네.'];
+    if (h >= 17) return ['노을이 참 곱다~', '저녁 먹을 시간이네!', '해가 지고 있어.'];
+    return null;
+  }
   function townTick(dt, t, s) {
     const g = G(), E = g.E, h = E.hero.position, now = performance.now();
     if (AUTO || g.depth || E.frozen) { E.ents.forEach(en => { if (en.ai) en.ai.moving = false; }); return; }
@@ -454,7 +464,7 @@ ${g.nameOf(id)}의 다음 대사:`;
       const T = TOWN[en.id] || {}, dh = Math.hypot(h.x - en.x, h.z - en.z);
       if (dh < 3.2) { // 주인공이 다가오면 멈추고 돌아본다
         en.ai.moving = false; en.ai.pose = null; const want = Math.atan2(h.x - en.x, h.z - en.z) + (en.obj.userData.turn || 0); en.obj.rotation.y += Math.atan2(Math.sin(want - en.obj.rotation.y), Math.cos(want - en.obj.rotation.y)) * Math.min(1, dt * 5);
-        if (!st.waved) { st.waved = true; en.ai.wave = true; } if (T.bark && now > (st.barkAt || 0)) { st.barkAt = now + rnd(25000, 45000); bark(en, pick(T.bark)); }
+        if (!st.waved) { st.waved = true; en.ai.wave = true; } if (T.bark && now > (st.barkAt || 0)) { st.barkAt = now + rnd(25000, 45000); const sk = moodBarks(s); bark(en, pick(sk && Math.random() < 0.6 ? sk : T.bark)); }
         continue;
       }
       if (dh > 9) st.waved = false;
@@ -479,7 +489,7 @@ ${g.nameOf(id)}의 다음 대사:`;
   function onTick(dt, t) {
     const g = G(); if (!g || !g.E.hero) return; const s = ensure();
     if (g.E.area && g.E.area.id !== lastArea) { lastArea = g.E.area.id; homeReady = false; clearBubbles(); townState.clear(); }
-    if (!g.depth && !g.E.frozen) { s.time += dt * MIN_PER_SEC; if (s.time >= 1440) { s.time -= 1440; newDay(s); } }
+    if (!g.depth && !g.E.frozen) { s.time += dt * (window.SKY ? window.SKY.rate(s.time) : MIN_PER_SEC); if (s.time >= 1440) { s.time -= 1440; newDay(s); } }
     if (s.area === 'home') homeTick(dt, t, s); else townTick(dt, t, s);
     updateBubbles();
     if ((hudT -= dt) < 0) { hudT = 2; g.updateHud(); }
@@ -490,5 +500,7 @@ ${g.nameOf(id)}의 다음 대사:`;
   // 시험용: 식구 상태 보기, 사건 일으키기
   const dbg = () => Object.fromEntries(Object.values(fam).map(p => [p.id, { act: p.act, phase: p.phase, evt: p.evt && p.evt.k, x: +p.en.x.toFixed(1), z: +p.en.z.toFixed(1), pose: p.en.ai.pose }]));
   const force = k => { const now = performance.now(), s = ensure(); if (k === 'fight' && fam.sib) fam.sib.evt = { k: 'fight', giveUp: now + 15000 }; if (k === 'cry' && fam.baby) { fam.baby.evt = { k: 'cry', until: s.time + 40 }; const h = fam.mom || fam.dad; if (h) setTimeout(() => { if (fam.baby.evt) h.evt = { k: 'soothe' }; }, 3000); } };
-  window.FAM = { ensure, clockText, sit, lie, eat, talk, chat, isNight, hour, dbg, force, onPractice: () => { ensure().today.practiced = 1; } };
+  // 시간 건너뛰기 (벤치에서 기다리기 등): 지정한 시각까지
+  function advanceTo(min) { const s = ensure(); let add = min - s.time; if (add <= 0) add += 1440; s.time += add; while (s.time >= 1440) { s.time -= 1440; newDay(s); } return add; }
+  window.FAM = { barkAt: (en, text) => bark(en, text), ensure, clockText, sit, lie, eat, talk, chat, isNight, hour, dbg, force, advanceTo, onPractice: () => { ensure().today.practiced = 1; } };
 })();

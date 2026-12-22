@@ -245,6 +245,8 @@
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, 64, 64); c.fillStyle = win; c.fillRect(14, 16, 36, 30); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(16, 18, 10, 26);
     const t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return (winTexCache[win] = t);
   }
+  let winGlow = null;
+  function winGlowTex() { if (winGlow) return winGlow; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#fff'; c.fillRect(14, 16, 36, 30); winGlow = new T.CanvasTexture(cv); winGlow.wrapS = winGlow.wrapT = T.RepeatWrapping; return winGlow; }
   function buildDecor(scene, rows) {
     const bySty = {}; rows.forEach(r => (bySty[r[0]] = bySty[r[0]] || []).push(r));
     const box = new T.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
@@ -252,8 +254,8 @@
     E.decor = [];
     Object.entries(bySty).forEach(([k, list]) => {
       const st = BSTY[k] || BSTY.villa;
-      const mt = new T.MeshStandardMaterial({ map: decorTex(st.win), roughness: 0.85 });
-      mt.onBeforeCompile = sh => { sh.uniforms.uCell = { value: new T.Vector2(st.cell[0], st.cell[1]) }; sh.vertexShader = 'uniform vec2 uCell;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  { vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vec2 rep = abs(normal.z) > 0.5 ? sc.xy : abs(normal.x) > 0.5 ? sc.zy : vec2(0.0); vUv = uv * max(floor(rep / uCell + 0.5), vec2(rep.x > 0.0 ? 1.0 : 0.0)); }'); };
+      const mt = new T.MeshStandardMaterial({ map: decorTex(st.win), roughness: 0.85, emissiveMap: winGlowTex(), emissive: '#ffc878', emissiveIntensity: 0 }); E.decorMats.push(mt);
+      mt.onBeforeCompile = sh => { sh.uniforms.uCell = { value: new T.Vector2(st.cell[0], st.cell[1]) }; sh.fragmentShader = 'varying float vSeed;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n  { vec4 ec = texture2D(emissiveMap, vUv); float lit = step(0.45, fract(sin(dot(floor(vUv), vec2(12.9898, 78.233)) + vSeed * 91.7) * 43758.5453)); totalEmissiveRadiance *= ec.rgb * lit; }\n#endif'); sh.vertexShader = 'uniform vec2 uCell;\nvarying float vSeed;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vSeed = fract(sin(instanceMatrix[3].x * 12.9898 + instanceMatrix[3].z * 78.233) * 43758.5453);\n  { vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vec2 rep = abs(normal.z) > 0.5 ? sc.xy : abs(normal.x) > 0.5 ? sc.zy : vec2(0.0); vUv = uv * max(floor(rep / uCell + 0.5), vec2(rep.x > 0.0 ? 1.0 : 0.0)); }'); };
       mt.customProgramCacheKey = () => 'decor';
       const pitched = k === 'villa';
       const body = new T.InstancedMesh(box, mt, list.length), roof = new T.InstancedMesh(pitched ? gable() : box, M.mat('#ffffff', { roughness: 0.8 }), list.length);
@@ -295,7 +297,7 @@
   }
 
   // ---------- 탐험 ----------
-  const E = { scene: null, area: null, hero: null, party: [], ents: [], cols: [], boxes: [], water: [], bridges: [], polys: [], decor: [], obbGrid: {}, tall: [], tick: [], trail: [], target: null, keys: {}, frozen: false, onEncounter: null, onTrigger: null, focus: null, marker: null, mini: null, shrink: false, speed: 7 };
+  const E = { ticks: [], sceneHooks: [], decorMats: [], sunOff: [16, 30, 12], scene: null, area: null, hero: null, party: [], ents: [], cols: [], boxes: [], water: [], bridges: [], polys: [], decor: [], obbGrid: {}, tall: [], tick: [], trail: [], target: null, keys: {}, frozen: false, onEncounter: null, onTrigger: null, focus: null, marker: null, mini: null, shrink: false, speed: 7 };
   const keyMap = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   addEventListener('keydown', e => { if (keyMap[e.code] && mode === 'explore' && !E.frozen && !e.target.closest?.('input,textarea')) { E.keys[keyMap[e.code]] = 1; E.target = null; e.preventDefault(); } });
   addEventListener('keyup', e => { if (keyMap[e.code]) E.keys[keyMap[e.code]] = 0; });
@@ -348,7 +350,7 @@
   }
 
   function loadArea(area, S, spawnKey) {
-    mode = 'explore'; E.area = area; E.S = S; E.ents = []; E.cols = []; E.boxes = []; E.water = []; E.bridges = []; E.polys = []; E.decor = []; E.obbGrid = {}; E.tall = []; E.tick = []; E.trail = []; E.target = null; E.focus = null; E.shrink = false;
+    mode = 'explore'; E.area = area; E.S = S; E.decorMats = []; E.sunOff = [16, 30, 12]; E.ents = []; E.cols = []; E.boxes = []; E.water = []; E.bridges = []; E.polys = []; E.decor = []; E.obbGrid = {}; E.tall = []; E.tick = []; E.trail = []; E.target = null; E.focus = null; E.shrink = false;
     const th = val(area.theme, S);
     const s = makeScene(th); E.scene = s;
     const gm = groundMat(th.ground || '#8fc96a', (area.w + 120) / 9); gm.vertexColors = true; gm.polygonOffset = true; gm.polygonOffsetFactor = gm.polygonOffsetUnits = 10;
@@ -426,6 +428,7 @@
     E.tapRing = new T.Mesh(new T.RingGeometry(0.4, 0.55, 24), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 })); E.tapRing.rotation.x = -Math.PI / 2; E.tapRing.position.y = 0.05; s.add(E.tapRing);
     scene = s; cam.position.set(E.hero.position.x, CAM_Y, E.hero.position.z + CAM_Z); cam.lookAt(E.hero.position.x, 1, E.hero.position.z);
     buildMini(area, S);
+    (E.sceneHooks || []).forEach(f => { try { f(s, area, S); } catch (e) { console.warn(e); } });
     return E;
   }
   function reqOk(req, S) { if (!req) return true; const f = S.flags || {}; return (Array.isArray(req) ? req : [req]).every(r => r[0] === '!' ? !f[r.slice(1)] : !!f[r]); }
@@ -443,12 +446,13 @@
     if (E.target) { E.tapRing.position.set(E.target.x, 0.05, E.target.z); E.tapRing.material.opacity = 0.9; E.tapRing.scale.setScalar(1); }
   });
 
-  function nearest() { const h = E.hero.position; let best = null, bd = 1e9; for (const en of E.ents) { if (en.kind === 'foe' || en.kind === 'trigger') continue; const d = Math.hypot(h.x - en.x, h.z - en.z); if (d < en.r && d < bd) { bd = d; best = en; } } return best; }
+  function nearest() { const h = E.hero.position; let best = null, bd = 1e9; for (const en of E.ents) { if (en.kind === 'foe' || en.kind === 'trigger' || en.hidden) continue; const d = Math.hypot(h.x - en.x, h.z - en.z); if (d < en.r && d < bd) { bd = d; best = en; } } return best; }
 
   const tmpV = new T.Vector3();
   function updateExplore(dt, t) {
     const h = E.hero; if (!h) return;
     if (E.onTick) { try { E.onTick(dt, t); } catch (e) { console.warn(e); } }
+    for (const f of E.ticks) { try { f(dt, t); } catch (e) { console.warn(e); } }
     let mx = 0, mz = 0;
     if (!E.frozen) {
       mx = (E.keys.r || 0) - (E.keys.l || 0); mz = (E.keys.d || 0) - (E.keys.u || 0);
@@ -459,7 +463,7 @@
     const wantMove = wantMove0 && !E.heroPose;
     if (E.rideObj) E.rideObj.visible = !!ride;
     // 원하는 속도까지 부드럽게 빨라지고, 멈출 때도 살짝 미끄러지듯 선다 (탈것은 더 미끄럽다)
-    const far = E.target && Math.hypot(E.target.x - h.position.x, E.target.z - h.position.z) > 7; E.running = !ride && (E.keys.run || far) && !E.shrink;
+    const far = E.target && Math.hypot(E.target.x - h.position.x, E.target.z - h.position.z) > 7; E.running = !ride && (E.keys.run || (far && !E.sneak)) && !E.shrink;
     const top = E.speed * (E.shrink ? 0.7 : 1) * (ride ? RIDE_SPEED[ride] : E.running ? 1.55 : 1);
     const tvx = wantMove ? mx / L * top : 0, tvz = wantMove ? mz / L * top : 0, acc = wantMove ? (ride ? 4.5 : 11) : (ride ? 3 : 14);
     E.vx += (tvx - E.vx) * Math.min(1, dt * acc); E.vz += (tvz - E.vz) * Math.min(1, dt * acc);
@@ -511,6 +515,7 @@
       } else if (en.kind === 'trigger') {
         if (!E.frozen && Math.hypot(h.position.x - en.x, h.position.z - en.z) < en.r && E.onTrigger && reqOk(en.data.req, E.S)) { E.onTrigger(en); break; }
       } else if (en.kind === 'bug') {
+        if (en.hidden) { en.obj.visible = false; continue; } en.obj.visible = true;
         const q = t * (en.data.fly ? 0.55 : 0.25) + en.ph, nx = en.cx + Math.cos(q) * en.R + Math.sin(q * 2.3) * en.R * 0.35, nz = en.cz + Math.sin(q * 1.3) * en.R * 0.8;
         if (!blocked(nx, nz)) { const dxb = nx - en.x, dzb = nz - en.z; if (dxb || dzb) en.obj.rotation.y = Math.atan2(dxb, dzb); en.x = nx; en.z = nz; }
         en.obj.position.set(en.x, en.data.fly ? 0.5 + Math.sin(t * 2.1 + en.ph) * 0.35 : 0, en.z); M.tick(en.obj, t, true, { dt });
@@ -534,7 +539,8 @@
     cam.position.lerp(tmpV, Math.min(1, dt * 3.2));
     cam.lookAt(cam.position.x, 0.9, cam.position.z - CAM_Z * dist);
     if (E.camOverride) { const o = E.camOverride, hp = h.position; cam.position.set(hp.x + o[0], o[1], hp.z + o[2]); cam.lookAt(hp.x, 0.8, hp.z); }   // 시험용 가까이 보기
-    const sun = E.scene.userData.sun; sun.position.set(h.position.x + 16, 30, h.position.z + 12); sun.target.position.set(h.position.x, 0, h.position.z);
+    if (E.camLook) { const c = E.camLook; cam.position.set(c.from[0], c.from[1], c.from[2]); cam.lookAt(c.at[0], c.at[1], c.at[2]); const f = c.fov || 40; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } } else if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); }   // 사진기로 보기
+    const sun = E.scene.userData.sun, so = E.sunOff; sun.position.set(h.position.x + so[0], so[1], h.position.z + so[2]); sun.target.position.set(h.position.x, 0, h.position.z);
     // 가리는 건물은 흐리게
     if (E.decor.length) squashDecor(h.position.x, h.position.z);
     for (const b of E.tall) { const dz = b.position.z - h.position.z, dx = Math.abs(b.position.x - h.position.x); const hide = dz > 0 && dz < (b.userData.tall || 6) * 1.1 + 4 && dx < (b.userData.box ? b.userData.box[0] / 2 + 1.5 : 4); if (b.userData.hid !== hide) { b.userData.hid = hide; b.traverse(o => { if (o.isMesh && !o.userData.foot) { o.material = o.material.clone(); o.material.transparent = hide; o.material.opacity = hide ? 0.28 : 1; o.castShadow = !hide; } }); } }
@@ -795,7 +801,7 @@
   requestAnimationFrame(loop);
 
   window.ENGINE = {
-    E, BT, TT, cam, R, removeEnt, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked,
+    E, BT, TT, cam, R, removeEnt, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked,
     get mode() { return mode; }, lowGfx, setMode(m) { mode = m; }, onOverlay(f) { overlayCb = f; }, lowEnd,
     clear() { scene = null; mode = 'none'; },
     resumeExplore() { if (E.scene) { scene = E.scene; mode = 'explore'; E.keys = {}; } },

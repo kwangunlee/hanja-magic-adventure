@@ -44,7 +44,7 @@
   P.hwall = (o = {}) => { const g = new T.Group(), L = o.len || 4, h = o.h || 1.35, col = o.col || '#f4ecd8'; put(g, SBOX(L, h, 0.3, col), [0, h / 2, 0]); put(g, SBOX(L + 0.02, 0.16, 0.34, '#8a6a4a'), [0, 0.08, 0]); put(g, SBOX(L + 0.04, 0.08, 0.36, '#fffaf0'), [0, h, 0]); g.userData.box = [L, 0.3]; return g; };
   P.hwindow = (o = {}) => { const g = new T.Group(); const gl = put(g, SBOX(2.2, 0.9, 0.06, '#bfe6ff', { emissive: '#bfe6ff', emissiveIntensity: 0.35 }), [0, 0.95, 0.17]); gl.userData.win = 1; put(g, SBOX(2.3, 0.08, 0.1, '#ffffff'), [0, 1.42, 0.17]); put(g, SBOX(0.06, 0.9, 0.08, '#ffffff'), [0, 0.95, 0.19]); put(g, SBOX(2.3, 0.1, 0.18, '#ffffff'), [0, 0.48, 0.2]); g.userData.walk = true; return g; };
   // 천장 전등: 밤에 켜진다 (빛의 세기는 엔진이 낮밤에 맞춰 바꾼다)
-  P.lamp = (o = {}) => { const g = new T.Group(); put(g, CYL(0.01, 0.01, 0.6, '#3a3a3a'), [0, 2.75, 0]); put(g, CONE(0.32, 0.26, o.col || '#fff2c8', null, 18), [0, 2.38, 0]);
+  P.hlamp = (o = {}) => { const g = new T.Group(); put(g, CYL(0.01, 0.01, 0.6, '#3a3a3a'), [0, 2.75, 0]); put(g, CONE(0.32, 0.26, o.col || '#fff2c8', null, 18), [0, 2.38, 0]);
     const bulb = new T.Mesh(new T.SphereGeometry(0.1, 12, 8), new T.MeshStandardMaterial({ color: '#fff6d8', emissive: '#ffe8a8', emissiveIntensity: 0.05 })); bulb.position.y = 2.25; bulb.userData.lampMesh = 1; g.add(bulb);
     const L = new T.PointLight('#ffd9a0', 0, o.dist || 9, 1.6); L.position.y = 2.1; L.userData.lamp = o.power || 1.3; g.add(L); g.userData.walk = true; return g; };
   P.rug = (o = {}) => { const g = new T.Group(); const m = new T.Mesh(new T.CircleGeometry(1, 40), mat(o.col || '#e88a7a', { roughness: 1 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; m.scale.set(o.w || 2.4, o.d || 1.6, 1); m.receiveShadow = true; g.add(m); const r2 = new T.Mesh(new T.RingGeometry(0.86, 0.92, 40), mat('#ffffff', { roughness: 1 })); r2.rotation.x = -Math.PI / 2; r2.position.y = 0.035; r2.scale.set(o.w || 2.4, o.d || 1.6, 1); g.add(r2); g.userData.walk = true; return g; };
@@ -116,6 +116,7 @@
   const HOME_WALLS = [[0, -10, 30, 0], [-15, 0, 20, Math.PI / 2], [15, 0, 20, Math.PI / 2], [-8.1, 10, 13.8, 0], [8.1, 10, 13.8, 0], [-13.1, -3, 3.8, 0], [-5, -3, 7.6, 0], [5, -3, 7.6, 0], [13.1, -3, 3.8, 0], [-5, -6.5, 7, Math.PI / 2], [5, -6.5, 7, Math.PI / 2]];
   const home = {
     id: 'home', name: '5단지 우리 집', sub: '관평동', group: 'house', w: 30, d: 20, edge: false, leafCount: 0, noRide: true, music: 'village',
+    indoor: true,
     theme: { sky: '#3a302a', fog: '#3a302a', fogNear: 80, fogFar: 160, ground: '#4a3e36', sun: 0.95, hemi: 1.05, skyLight: '#fff4e0', groundLight: '#8a6a4a', tufts: false, flowers: false, clouds: false, arena: '#e8cfa0', deco: ['plant'] },
     spawns: { start: [0, 7.2, Math.PI] },
     props: S => {
@@ -126,7 +127,7 @@
       L.push(['rug', -11.5, 3.5, 0, { col: '#f2a07a', w: 2.6, d: 1.9 }], ['tv', -14.3, 3.5, 0], ['sofa', -8.6, 3.5, 0], ['ctable', -11.4, 3.5, 0], ['plant', -14.2, 8.8, 0], ['plant', -1.8, 8.9, 0, { pot: '#7a9ad0' }]);
       L.push(['aquarium', -3.4, -2.25, 0, { fish: (S.home || {}).fish || [] }], ['bugbox', 3.3, -2.25, 0, { bugs: (S.home || {}).bugs || [] }]);
       L.push(['frame', -12.5, -2.85, 0, { text: '우리 가족' }]);
-      L.push(['lamp', -7.5, 3.6, 0, { power: 1.5 }], ['lamp', 10.5, 3.6, 0, { col: '#ffe0b0' }], ['lamp', -10, -6.6, 0, { power: 1.0 }]);
+      L.push(['hlamp', -7.5, 3.6, 0, { power: 1.5 }], ['hlamp', 10.5, 3.6, 0, { col: '#ffe0b0' }], ['hlamp', -10, -6.6, 0, { power: 1.0 }]);
       // 부엌
       L.push(['counter', 14.3, 3.2, 0, { len: 4.4 }], ['fridge', 14.2, -1.8, -Math.PI / 2], ['dtable', 9.8, 5.2, 0], ['chair', 9.3, 6.2, Math.PI], ['chair', 10.3, 6.2, Math.PI], ['chair', 9.3, 4.2, 0], ['chair', 10.3, 4.2, 0], ['chair', 11.3, 5.2, -Math.PI / 2, { col: '#3fa8ff' }]);
       // 내 방, 엄마 아빠 방, 동생 방
@@ -159,6 +160,7 @@
   const AR_WALLS = [[0, -7, 20, 0], [-10, 0, 14, Math.PI / 2], [10, 0, 14, Math.PI / 2], [-5.6, 7, 8.8, 0], [5.6, 7, 8.8, 0]];
   const arcade = {
     id: 'arcade', name: '캐치팡팡 오락실', sub: '관평동 상가 거리', group: 'house', w: 20, d: 14, edge: false, leafCount: 0, noRide: true, music: 'title',
+    indoor: true,
     theme: { sky: '#1a1030', fog: '#1a1030', fogNear: 60, fogFar: 140, ground: '#2a1a40', sun: 0.6, hemi: 1.1, skyLight: '#d8c8ff', groundLight: '#3a2a5a', tufts: false, flowers: false, clouds: false, arena: '#3a2a6a', deco: ['plant'] },
     spawns: { start: [0, 4.6, Math.PI] },
     props: () => {

@@ -3,7 +3,13 @@
 한자를 직접 써서 주문을 걸며 모험하는 3D 한자 학습 RPG입니다.
 먹물 비에 글자를 잃어 가는 관평동과, 먹물 웅덩이 너머 글월나라 여섯 지역을 오가며 악당을 물리치고 친구를 만납니다.
 
-## 바로 하기
+## 시험 브랜치 실행
+
+`python3 dev/standalone.py hanja-adventure-95.html`로 그림·글꼴·획순을 한 HTML에 묶을 수 있습니다. 묶음은 시험 전용 저장 칸을 사용합니다. WebGL이 없는 환경에서는 캐릭터와 읽기 퀴즈가 열립니다. 전체 모험은 WebGL이 필요합니다. 탐험 중 **가까이** 단추나 C 키로 시점을 바꿉니다.
+
+[변경 내용과 검증 기록](ADVENTURE-95.md)
+
+## 기존 메인 버전
 
 GitHub Pages를 켜면 아래 주소에서 브라우저로 바로 할 수 있습니다.
 
@@ -20,7 +26,7 @@ python -m http.server 8000
 # 브라우저에서 http://localhost:8000
 ```
 
-인터넷이 없으면 3D 엔진과 한자 쓰기 라이브러리는 함께 들어 있는 복사본(`dev/three.min.js`, `lib/hanzi-writer.min.js`)을 씁니다. 글꼴은 기본 글꼴로 바뀝니다.
+3D 엔진과 한자 쓰기 라이브러리, 주아체와 한자 글꼴을 폴더에서 읽습니다.
 
 ## 들어 있는 것
 
@@ -105,5 +111,5 @@ v2/js/gpmap.js      관평동 실제 지도 자료 (자동 생성)
 - [Hanzi Writer](https://hanziwriter.org) 3.7.3, MIT 라이선스
 - 한자 획 자료: [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) / hanzi-writer-data. Arphic 글꼴에서 나온 자료로 Arphic Public License를 따릅니다 (`lib/ARPHIC-LICENSE.txt`).
 - 관평동 지도 자료(`v2/js/gpmap.js`): Overture Maps 자료로 만들었고 대부분 © OpenStreetMap contributors, ODbL(Open Database License)을 따릅니다.
-- 글꼴: Google Fonts의 Jua, Gaegu, Gowun Dodum, Nanum Brush Script, Noto Serif KR (SIL Open Font License)
+- 글꼴: Jua와 Noto Serif CJK KR 게임용 부분 글꼴 (SIL Open Font License)
 - 인물, 이야기, 그림은 이 게임을 위해 새로 만든 것입니다.

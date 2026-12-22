@@ -34,7 +34,7 @@ const OUT = process.argv[2]; fs.mkdirSync(OUT, { recursive: true });
       const todo = [];
       const talk = (id, flag) => { const n = E.ents.find(e => e.kind === 'npc' && e.id === id); if (n && !S.flags[flag]) todo.push(['npc ' + id, n.x + 1.2, n.z + 1.2]); };
       E.ents.filter(e => e.kind === 'foe' && e.data.once).forEach(f => todo.push(['foe ' + f.id, f.x + 0.4, f.z]));
-      talk('kong', 'q_kong'); talk('grandma', 'q_gm2'); talk('guard', 'q_guard'); talk('coach', 'q_coach');
+      talk('elder', 'teach_kyo'); talk('kong', 'q_kong'); talk('grandma', 'q_gm2'); talk('guard', 'q_guard'); talk('coach', 'q_coach');
       E.ents.filter(e => e.kind === 'obstacle' && !(e.data.kind === 'hole' && window.__usedHole)).forEach(o => { if (o.data.kind === 'hole') window.__usedHole = 1; todo.push(['ob ' + o.id, o.x + 1.5, o.z]); });
       E.ents.filter(e => e.kind === 'stele' && !e.found).forEach(st => todo.push(['stele ' + st.data.ch, st.x + 0.5, st.z + 1.4]));
       if (!todo.length) { // 글월나라 비석도 확인
@@ -67,10 +67,11 @@ const OUT = process.argv[2]; fs.mkdirSync(OUT, { recursive: true });
     await p.waitForTimeout(500);
   }
   await snap('end');
-  const res = await p.evaluate(() => ({ S: window.__game.S, log: window.__log }));
+  const res = await p.evaluate(() => ({ S: window.__game.S, log: window.__log, missing: DATA.ORDER.filter(c => !__game.S.learned.includes(c)) }));
   fs.writeFileSync(OUT + '/transcript.txt', res.log.join('\n'));
   console.log('AREA', res.S.area, 'LV', res.S.lv, 'LEARNED', res.S.learned.length, res.S.learned.join(''), 'PARTY', res.S.party.join(','));
   console.log('FLAGS', Object.keys(res.S.flags).filter(f => /^c\ddone|done$|_done$/.test(f)).join(' '));
   console.log('ERRORS', errs.length ? [...new Set(errs)].slice(0, 15).join('\n') : 'none');
   await b.close();
+  if (errs.length || !res.S.flags.done || res.missing.length) throw new Error('미완료 · 남은 글자 ' + res.missing.join(''));
 })();

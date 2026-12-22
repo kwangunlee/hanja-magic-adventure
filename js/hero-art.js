@@ -21,7 +21,8 @@
         pos.push(...g.attributes.position.array);
         norm.push(...g.attributes.normal.array);
         for(let i=0;i<g.attributes.position.count;i++) m.material.color.toArray(colors,colors.length);
-        for(const i of g.index.array) indices.push(offset+i);
+        if(g.index) for(const i of g.index.array) indices.push(offset+i);
+        else for(let i=0;i<g.attributes.position.count;i++) indices.push(offset+i);
         g.dispose();
       });
       const out=new T.BufferGeometry();
@@ -81,6 +82,16 @@
     f.mouth.position.y+=r*.07;
     f.mouth.position.z+=r*.045;
   }
+  // 꽃잎과 씨앗은 옷과 함께 묶어서 그린다.
+  function blossom(p,x,y,z,size) {
+    const flower=group(p,x,y,z);
+    for(let j=0;j<5;j++){
+      const a=j*Math.PI*2/5;
+      bead(flower,ivory,.6*Math.sin(a),.6*Math.cos(a),0,.32,.45,.14,-a,8);
+    }
+    bead(flower,gold,0,0,.1,.34,.34,.18,0,8);
+    flower.scale.setScalar(size);
+  }
   function child(girl) {
     const root=M.rig({h:1.78}),u=root.userData,b=u.body,head=u.head=group(b,0,1.23);
     const top=girl?pink:blue, trim=girl?'#cb3367':navy, tag=girl?'girl':'boy';
@@ -119,6 +130,14 @@
         bead(p,hair,0,-.541,0,.076,.111,.073);
       });
       u.skirt=group(b,0,.592);
+      batch(u.skirt,'skirt-flowers',p=>{
+        for(let i=0;i<11;i++){
+          const a=i*2*Math.PI/11, g=group(p);
+          g.rotation.y=a;
+          blossom(g,0,-.26,.414,.043);
+          blossom(g,.058,-.204,.398,.021);
+        }
+      });
       lathe(u.skirt,'skirt',[[0,-.392,navy],[.4,-.392,navy],[.419,-.37,gold],[.422,-.355,ivory],[.424,-.34,blue],[.378,-.154,blue],[.266,0,navy],[0,0,blue]],16,.031);
     }
     batch(b,tag+'-jacket',p=>{
@@ -154,12 +173,51 @@
         put(p,M.CYL(.106,.137,.16,top),[0,-.18,0]);
         put(p,M.CYL(.138,.138,.035,trim),[0,-.247,0]);
         put(p,M.CYL(.137,.131,.037,ivory),[0,-.281,0]);
+        if(girl) blossom(p,0,-.15,.135,.042);
+        else for(let j=-1;j<=1;j++) bead(p,gold,.047*j,-.18+.025*(1-Math.abs(j)),.13,.015,.026,.008,.72,8);
         bead(p,skin,0,-.335,0,.085,.085,.088);
       });
     }
     return finish(root);
   }
+  function sculptedBrush(){
+    const root=M.rig({h:1.77,float:true}),u=root.userData,b=u.body;
+    function joint(name) {
+      const [pivot,count,bytes]=window.BRUSH_PARTS[name];
+      const g=geo('butdol-'+name,()=>{
+        const raw=Uint8Array.from(atob(bytes),s=>s.charCodeAt(0)), view=new DataView(raw.buffer);
+        const pos=[], normals=[], colors=[], indices=[];
+        for(let i=0;i<count*12;i+=12) for(let j=0;j<3;j++){
+          pos.push(view.getInt16(i+2*j,true)/30000);
+          normals.push(view.getInt8(i+6+j)/127);
+          colors.push((raw[i+9+j]/255)**2);
+        }
+        for(let i=count*12;i<raw.length;i+=2) indices.push(view.getUint16(i,true));
+        const out=new T.BufferGeometry();
+        for(const [attr,values] of Object.entries({position:pos,normal:normals,color:colors}))
+          out.setAttribute(attr,new T.Float32BufferAttribute(values,3));
+        return out.setIndex(indices);
+      });
+      const anchor=group(b,...pivot);
+      put(anchor,new T.Mesh(g,mat('#ffffff',{vertexColors:true,roughness:.46})));
+      return anchor;
+    }
+    u.sculpt=joint('Body');
+    u.tip=joint('Tip');
+    u.knot=joint('Top');
+    u.arms.push(joint('Left'),joint('Right'));
+    expression(u,group(b,0,1.113,.004),.274);
+    u.face.mouth.position.z=.285;
+    for(const brow of u.face.brows) brow.position.z+=.014;
+    u.sparks=group(b);
+    for(const s of [-1,1]){
+      bead(b,'#ff9279',s*.169,1.007,.203,.043,.022,.012);
+      put(u.sparks,new T.Mesh(geo('spark',()=>new T.OctahedronGeometry(.035)),mat(gold,M.GLOW(gold,.65))),[s*.43,.48+s*.12,0],[.8,1.8,.8]);
+    }
+    return finish(root);
+  }
   function brush(){
+    if(window.BRUSH_PARTS) return sculptedBrush();
     const root=M.rig({h:1.63,float:true}),u=root.userData,b=u.body;
     lathe(b,'bamboo',[[0,.54,ink],[.253,.54,ink],[.28,.573,gold],[.28,.6,ivory],[.273,.62,red],[.273,.683,red],[.284,.69,gold],[.284,.728,gold],[.262,.74,'#d88134'],[.281,.95,'#ffcd74'],[.279,1.2,'#ffe4a3'],[.261,1.292,'#d88134'],[.278,1.31,gold],[.278,1.35,gold],[.249,1.36,ink],[.22,1.427,ink],[0,1.431,ink]],13,.004);
     expression(u,group(b,0,1.048,.006),.287);
@@ -209,10 +267,16 @@
         u.knot.rotation.x=-.33*u.mv;
         u.sparks.rotation.y=t*1.5;
         u.sparks.position.y=.085*Math.sin(3*t);
-        u.arms[0].position.y=1+.055*drift;
-        u.arms[1].position.y=1-.055*drift+(move==='wave'?.16:0);
+        if(u.sculpt){
+          const lift=(u.mood==='happy'||u.mood==='surprised') ? .12 : .88;
+          u.arms[0].rotation.z=lift+.24*drift;
+          u.arms[1].rotation.z=-lift+.24*drift;
+        }else{
+          u.arms[0].position.y=1+.055*drift;
+          u.arms[1].position.y=1-.055*drift+(move==='wave'?.16:0);
+        }
       }
-      if(move==='wave') u.arms[1].rotation.z=2.1+.32*Math.sin(t*9);
+      if(move==='wave') u.arms[1].rotation.z=(u.sculpt ? .26 : 2.1)+.32*Math.sin(t*9);
       if(move==='cast'||move==='attack'){
         u.arms[1].rotation.x-=pulse*(move==='cast'?2.22:1.57);
         u.body.rotation.y-=.45*pulse;

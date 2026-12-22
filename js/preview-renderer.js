@@ -1,7 +1,7 @@
 // 비교 화면의 직교 카메라 전용. WebGL이 차단된 브라우저에서도 같은 모델과 관절을 그린다.
-function previewRenderer(canvas) {
+function previewRenderer(canvas, forceCanvas = false) {
   const T = THREE;
-  if (!new URLSearchParams(location.search).has('lite')) {
+  if (!forceCanvas && !new URLSearchParams(location.search).has('lite')) {
     const options = { alpha: true, antialias: true };
     const context = canvas.getContext('webgl2', options) || canvas.getContext('webgl', options);
     if (context) {

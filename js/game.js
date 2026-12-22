@@ -35,12 +35,13 @@
 
   // ---------- 상태와 저장 ----------
   // 플레이어 세 칸. 1번 칸은 예전 저장 자리를 그대로 쓴다
-  const BASEKEY = 'hanja-adventure-2', SLOTS = 3;
+  const BASEKEY = window.ADVENTURE_PREVIEW ? 'hanja-preview-95' : 'hanja-adventure-2', SLOTS = 3;
   let slot = 1; try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
   const keyOf = n => n === 1 ? BASEKEY : BASEKEY + ':p' + n, docOf = n => n === 1 ? 'save2' : 'save2_p' + n;
   let KEY = keyOf(slot), dbApi = null, userId = null;
   const fresh = () => ({ v: 2, ver: VERSION, name: '하람', diff: 'easy', bgm: true, sfx: true, voice: false, flags: {}, learned: [], party: [], lv: 1, xp: 0, gifts: [], met: [], foes: [], diary: [], deck: [], area: 'gp', pos: null, saved: 0, best: 0, packs: [], rides: [], ride: null, bag: [], coins: 0, energy: 100, inkBoost: 0, caught: {}, home: { fish: [], bugs: [], plush: [], slots: {}, wall: 'cream', floor: 'oak' }, time: 540, day: 1, fam: {}, cond: {}, today: {}, aiChat: true });
-  let S = fresh(), dbDoc = null, saveT = 0;
+  let S = fresh(), dbDoc = null;
+  const pendingWrites = new Map();
   function readSlot(n) { try { return migrate(JSON.parse(localStorage.getItem(keyOf(n)) || 'null')); } catch (e) { return null; } }
   function applyGender() { M.setHeroGender && M.setHeroGender(S.gender || 'boy'); EN.clearPortrait && EN.clearPortrait('hero'); }
   async function useSlot(n) {
@@ -60,8 +61,21 @@
   function save() {
     S.saved = Date.now(); S.ver = VERSION; S.packs = PK.packs;
     if (EN.mode === 'explore' && EN.E.hero) S.pos = [EN.E.hero.position.x, EN.E.hero.position.z];
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
-    clearTimeout(saveT); saveT = setTimeout(async () => { if (dbDoc) try { await dbDoc.set(JSON.parse(JSON.stringify(S))); } catch (e) { } }, 1500);
+    const serialized = JSON.stringify(S);
+    try {
+      localStorage.setItem(KEY, serialized);
+      $('#saveWarning').hidden = true;
+    } catch (e) { $('#saveWarning').hidden = false; }
+    // 저장 예약 뒤 플레이어를 바꿔도 처음 선택한 문서에만 쓴다.
+    const destination = dbDoc;
+    if (destination) {
+      const n = slot;
+      clearTimeout(pendingWrites.get(n));
+      pendingWrites.set(n, setTimeout(async () => {
+        pendingWrites.delete(n);
+        try { await destination.set(JSON.parse(serialized)); } catch (e) { }
+      }, 1500));
+    }
   }
   const hasSave = () => S.learned.length > 0 || Object.keys(S.flags).length > 0;
   function reqOk(r) { return EN.reqOk(r, S); }
@@ -199,7 +213,7 @@
   function writeSession(w, ch, ui) {
     return new Promise(resolve => {
       const d = DIFF[S.diff] || DIFF.easy; let total = 0, hinted = false, over = false; const n = strokesOf(ch);
-      const start = () => w.quiz({ leniency: d.len, showHintAfterMisses: d.hint, markStrokeCorrectAfterMisses: d.auto, onMistake: () => { total++; ui.miss?.(total); }, onCorrectStroke: x => ui.ok?.(x.strokeNum + 1, n), onComplete: () => { if (!over) { over = true; resolve({ mistakes: total, hinted }); } } });
+      const start = () => w.quiz({ leniency: d.len, showHintAfterMisses: d.hint, markStrokeCorrectAfterMisses: d.auto, onMistake: () => { total++; ui.miss?.(total); }, onCorrectStroke: x => ui.ok?.(x.strokeNum + 1, n), onComplete: () => { if (!over) { over = true; window.LeafBook.record(S, ch, total, hinted); save(); resolve({ mistakes: total, hinted }); } } });
       ui.hint = () => { if (over) return; hinted = true; w.cancelQuiz(); w.animateCharacter({ onComplete: () => setTimeout(() => { if (over) return; w.hideCharacter(); ui.ok?.(0, n); start(); }, 350) }); };
       ui.cancel = () => { if (over) return; over = true; w.cancelQuiz(); resolve({ cancel: true }); };
       ui.ok?.(0, n); start();
@@ -248,6 +262,7 @@
     const m = modal(`<div class="wcard"><div class="whead"><small>${esc(opt.title || '읽기 카드')}</small></div><div class="bigglyph">${ch}</div><p class="wmsg">이 한자의 훈(뜻)과 음(소리)은?</p><div class="qopts">${ops.map((o, i) => `<button class="btn" type="button" data-i="${i}">${esc(o)}</button>`).join('')}</div></div>`);
     let miss = 0;
     await new Promise(res => $$('[data-i]', m).forEach(b => b.onclick = () => { if (ops[+b.dataset.i] === hunEum(ch)) { AU.play('learn'); b.classList.add('gold'); res(); } else { miss++; AU.play('miss'); b.disabled = true; } }));
+    window.LeafBook.record(S, ch, miss); save();
     const g = miss ? { t: '좋아요!', m: 1 } : { t: '척척박사!', m: 1.3, gold: 1 };
     const rect = $('.bigglyph', m).getBoundingClientRect(); await wait(500); closeModal(m);
     return { mistakes: miss, g, from: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } };
@@ -284,14 +299,14 @@
       const r = await p; const g = grade(ch, r.mistakes, r.hinted);
       const st = document.createElement('div'); st.className = 'stamp g'; st.textContent = g.gold ? '명필!' : '배웠다!'; padw.appendChild(st);
       AU.play('level'); const rect = padw.getBoundingClientRect(); FX.sparkle(rect.left + rect.width / 2, rect.top + rect.height / 2, '#ffe58a', 30);
-      msg.textContent = isNew ? `새 주문 「${h.name}」을(를) 얻었어요!` : '잘 기억하고 있네요!';
+      msg.textContent = isNew ? `새 주문 「${h.name}」 획득!` : '잘 기억하고 있네요!';
       $('#lbtns', m).innerHTML = `<button class="btn red" type="button" id="lOk">좋아요!</button>`; $('#lOk', m).focus();
       await new Promise(res => { $('#lOk', m).onclick = () => { AU.play('click'); res(); }; }); closeModal(m);
     }
     if (isNew) { S.learned.push(ch); addDeck(ch); save(); updateHud(); notify('hBook'); }
   }
   const DECK_MAX = 10;
-  function addDeck(ch) { if (S.deck.includes(ch)) return; S.deck.push(ch); while (S.deck.length > DECK_MAX) { const i = S.deck.findIndex(c => c !== '一' && c !== ch); S.deck.splice(i >= 0 ? i : 0, 1); } }
+  function addDeck(ch) { if (S.deck.includes(ch) || (S.deckEdited && S.deck.length >= DECK_MAX)) return; S.deck.push(ch); while (S.deck.length > DECK_MAX) { const i = S.deck.findIndex(c => c !== '一' && c !== ch); S.deck.splice(i >= 0 ? i : 0, 1); } }
 
   // ---------- 이야기 진행 ----------
   let depth = 0;
@@ -376,9 +391,12 @@
   async function enterArea(id, spawn, pos) {
     const A = PK.areas[id]; if (!A) return;
     await fade(true);
+    // 일회성 시작 지점을 이미 지나간 저장도 마지막 학습 지점에서 복구한다.
+    const resume = id === 'gp' && S.flags['tr:intro'] && !S.flags.p_done && !depth;
     S.area = id;
     EN.loadArea(A, S, spawn || 'start');
-    if (pos && !EN.blocked(pos[0], pos[1])) { E.hero.position.set(pos[0], 0, pos[1]); E.party.forEach((m, i) => m.position.set(pos[0] - 1 - i * 0.6, 0, pos[1] + 1)); E.trail.forEach(t => { t[0] = pos[0]; t[1] = pos[1]; }); }
+    if (pos && !EN.blocked(pos[0], pos[1])) { E.hero.position.set(pos[0], 0, pos[1]); EN.placeParty(); }
+    if (resume) E.frozen = true;
     bindExplore();
     show('title', false); show('hud', true);
     AU.music(A.music || 'village');
@@ -386,13 +404,22 @@
     updateQuest(); updateHud(); save();
     enterCooldown = performance.now() + 1500;
     await fade(false);
+    if (resume) {
+      const steps = PK.scripts.prologue;
+      const checkpoint = S.learned.includes('大') ? ['learn', '大'] :
+        S.flags.p_win ? ['battle', 'p1'] : S.flags.p_rain ? ['refresh'] :
+        S.learned.includes('一') ? ['learn', '一'] : null;
+      const last = checkpoint ? steps.findIndex(([type, arg]) =>
+        type === checkpoint[0] && (arg?.id || arg) === checkpoint[1]) : -1;
+      await run(steps.slice(last + 1), { retry: true });
+      return;
+    }
     if (!pos) banner(A.name, A.sub || (A.group === 'home' ? '대전 유성구 관평동' : '글월나라'), 1500);
     for (const oe of A.onEnter || []) { if (S.flags['en:' + oe.id] || !reqOk(oe.req)) continue; S.flags['en:' + oe.id] = 1; await wait(400); await run(PK.scripts[oe.s]); break; }
   }
   function refreshArea() {
     const p = [E.hero.position.x, E.hero.position.z], r = E.hero.rotation.y, foc = E.focus, mk = E.mark;
-    EN.loadArea(PK.areas[S.area], S, 'start'); E.hero.position.set(p[0], 0, p[1]); E.hero.rotation.y = r; E.trail.forEach(t => { t[0] = p[0]; t[1] = p[1]; });
-    E.party.forEach((m, i) => m.position.set(p[0] - 1 - i * 0.6, 0, p[1] + 1)); E.focus = foc; E.frozen = depth > 0; bindExplore(); updateQuest(); void mk;
+    EN.loadArea(PK.areas[S.area], S, 'start'); E.hero.position.set(p[0], 0, p[1]); E.hero.rotation.y = r; EN.placeParty(); E.focus = foc; E.frozen = depth > 0; bindExplore(); updateQuest(); void mk;
   }
   // 잎을 모으면 새 붓 색이 생긴다
   const BRUSHES = [{ id: 'ink', name: '먹빛', col: '#1d1714', need: 0 }, { id: 'blue', name: '쪽빛', col: '#2a5fc4', need: 15 }, { id: 'red', name: '주홍빛', col: '#d6402a', need: 35 }, { id: 'green', name: '풀빛', col: '#25904a', need: 60 }, { id: 'gold', name: '금빛', col: '#b8860b', need: 100 }];
@@ -420,9 +447,15 @@
     if ((e.key === 'Enter' || e.key === ' ') && !dlg.hidden) { e.preventDefault(); dlgClick && dlgClick(); return; }
     if (EN.mode !== 'explore' || depth || e.target.closest?.('input')) return;
     if (e.key === ' ' || e.key === 'Enter' || e.code === 'KeyE') { const n = EN.nearest(); if (n) { e.preventDefault(); interact(n); } }
+    if (e.code === 'KeyC' && !e.repeat) $('#hZoom').click();
     if (e.code === 'KeyM') openMap();
     if (e.code === 'KeyB') openBook();
   });
+  $('#hZoom').onclick = () => {
+    E.closeView = !E.closeView;
+    $('#hZoom').setAttribute('aria-pressed', String(E.closeView));
+    $('#hZoom span').textContent = E.closeView ? '멀리' : '가까이';
+  };
   $('#act').onclick = () => { const n = EN.nearest(); if (n && !depth) interact(n); };
 
   async function interact(en) {
@@ -598,9 +631,16 @@
   function renderCards() {
     const t = target();
     const list = D.ORDER.filter(c => S.deck.includes(c) && S.learned.includes(c));
+    // 선택한 붓통은 보존하고 이 턴에 필요한 기본 주문만 빌려 준다.
+    const usable = c => {
+      const h = D.HANJA[c];
+      return h.cost <= B.ink && !B.cds[c] && !(h.once && B.used.has(c));
+    };
+    if (t?.veilKey && !t.veilOff && S.learned.includes(t.veilKey) && !list.includes(t.veilKey)) list.push(t.veilKey);
+    if (!list.some(c => usable(c) && D.HANJA[c].k === 'atk') && !list.includes('一')) list.unshift('一');
     $('#cards').innerHTML = list.map(c => {
       const h = D.HANJA[c], cd = B.cds[c] || 0, col = h.el ? D.EL_COL[h.el] : KIND_COL[h.k] || '#6b4426';
-      const off = B.ink < h.cost || cd > 0 || (h.once && B.used.has(c));
+      const off = !usable(c);
       const weak = !!t && ((t.veilKey && !t.veilOff) ? (c === t.veilKey || !!h.pierce) : (h.k === 'atk' && !!h.el && elMult(h.el, t.el) > 1));
       return `<button class="card${weak ? ' weak' : ''}${h.readOnly ? ' read' : ''}" type="button" data-c="${c}" style="--c:${col}" ${off ? 'disabled' : ''} aria-label="${esc(h.hun + ' ' + h.eum + ', ' + h.name + ', 먹물 ' + h.cost)}"><span class="top"></span><span class="hz">${c}</span><span class="hn">${esc(h.hun)} ${esc(h.eum)}</span><span class="cost">${Array.from({ length: Math.min(h.cost, 10) }, () => '<i></i>').join('')}</span>${cd > 0 ? `<span class="cd">${cd}</span>` : ''}</button>`;
     }).join('');
@@ -641,6 +681,7 @@
         const to = h.all ? EN.worldToScreen(3, 1.2, 0.3) : pos(ts[0].obj, 0.55);
         EN.camPush(1.3, 0.8);
         await glyphFly(ch, r.from, to);
+        if (!AUTO) window.LeafBook.seal(ch, to);
         if (h.pow * mult > 40 || h.all) EN.camShake(h.el === '雷' ? 0.5 : 0.25);
         if (h.el === '光' || h.el === '日' || h.el === '白') { FX.rays(to.x, to.y); flash('#fff8d0', 400); }
         if (h.el === '風') FX.wind(ts.map(t => pos(t.obj).x), to.y);
@@ -773,6 +814,7 @@
     for (let i = 0; i < 5; i++) FX.burst(innerWidth * (0.2 + i * 0.15), innerHeight * 0.35, ['#ff7a6a', '#ffd23f', '#7cc25e', '#5fb8ff', '#ff7ab8'][i]);
     const xp = Math.round(B.en.reduce((s, e) => s + e.xp, 0) * B.xpMul);
     const lv0 = S.lv; S.xp += xp; while (S.xp >= need(S.lv)) { S.xp -= need(S.lv); S.lv++; }
+    if (B.def.id === 'p1') S.flags.p_win = 1;
     save(); EN.BT.party.forEach(o => { M.setMood(o, 'happy'); EN.act.hop(o, 0.5); });
     const up = S.lv > lv0;
     await ask(`<div class="result"><div class="big">승리!</div><ul><li>경험치 +${xp}${B.xpMul > 1 ? ' (學 2배!)' : ''}</li>${up ? `<li><b>레벨 업! Lv ${S.lv}</b> · 최대 체력과 주문의 힘이 올랐어요</li>` : `<li>다음 레벨까지 ${need(S.lv) - S.xp}</li>`}</ul></div>`, [{ t: '계속하기', v: 1, c: 'red' }]);
@@ -795,6 +837,7 @@
   function openBook() {
     const m = modal(`<div class="mcard" role="dialog" aria-label="한자 도감"><button class="btn sm mclose" type="button" id="bkX">닫기</button><h2>한자 도감 <small>${S.learned.length}/${D.ORDER.length}</small></h2>
 <div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="btn sm gold" type="button" id="bkTest">모의 8급 시험</button>${window.EXAM ? `<button class="btn sm red" type="button" id="bkExam">실전 모의고사 50문항${S.examBest ? ` · 최고 ${S.examBest}점` : ''}</button>${S.flags.exam_pass ? '<button class="btn sm" type="button" id="bkCert">합격증</button>' : ''}` : ''}<span class="note">★ 글자가 전투 붓통에 들어가요 (최대 ${DECK_MAX}개). 글자를 누르면 연습, 별을 누르면 넣고 빼기.</span></div>
+${window.LeafBook.strip(S)}
 <div class="hgrid">${D.ORDER.map(c => { const l = S.learned.includes(c), h = D.HANJA[c], g = D.GRADE[c]; return `<div class="hcell ${l ? '' : 'no'}"><button class="hmain" type="button" data-c="${c}" ${l ? '' : 'disabled'}><span class="hz">${l ? c : '?'}</span><span class="hn">${l ? esc(h.hun + ' ' + h.eum) : '???'}</span>${g ? `<span class="gr">${g}</span>` : ''}</button>${l ? `<button class="star ${S.deck.includes(c) ? 'on' : ''}" type="button" data-s="${c}" aria-label="${c} 붓통에 넣기">★</button>` : ''}</div>`; }).join('')}</div>
 <div class="wheel">${wheelSVG()}<p><b>오행 상성</b> — 화살표 방향으로 이겨요. 물(水)은 불(火)을, 불은 쇠(金)를, 쇠는 나무(木)를, 나무는 흙(土)을, 흙은 물을 이겨요. 빛(光)·흰빛(白)·햇빛(日)은 먹물(墨) 괴물에게 강해요. 방위 글자도 오행을 따라요: 東=木, 西=金, 南=火, 北=水, 中=土.</p></div>
 <p class="note">급수는 한국어문회 전국한자능력검정시험 배정 급수예요. 山(메 산)은 ‘뫼 산’, 長(긴 장)은 ‘길 장’이라고도 해요. 雷(우레 뢰)는 8급보다 높은 급수의 글자예요.</p></div>`);
@@ -802,8 +845,9 @@
     $('#bkTest', m).onclick = () => { AU.play('click'); closeModal(m); mockTest(); };
     if ($('#bkExam', m)) $('#bkExam', m).onclick = async () => { AU.play('click'); closeModal(m); await window.EXAM.run(); updateHud(); };
     if ($('#bkCert', m)) $('#bkCert', m).onclick = () => { AU.play('click'); closeModal(m); window.EXAM.cert(S.certScore); };
+    $$('[data-review]', m).forEach(b => b.onclick = () => { AU.play('click'); closeModal(m); practice(b.dataset.review); });
     $$('.hmain:not([disabled])', m).forEach(b => b.onclick = () => { AU.play('click'); closeModal(m); practice(b.dataset.c); });
-    $$('.star', m).forEach(b => b.onclick = () => { const c = b.dataset.s; if (S.deck.includes(c)) { if (S.deck.length <= 1) return; S.deck = S.deck.filter(x => x !== c); b.classList.remove('on'); } else { if (S.deck.length >= DECK_MAX) { b.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], 300); return; } S.deck.push(c); b.classList.add('on'); } AU.play('click'); save(); });
+    $$('.star', m).forEach(b => b.onclick = () => { const c = b.dataset.s; if (S.deck.includes(c)) { if (S.deck.length <= 1) return; S.deck = S.deck.filter(x => x !== c); b.classList.remove('on'); } else { if (S.deck.length >= DECK_MAX) { b.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], 300); return; } S.deck.push(c); b.classList.add('on'); } S.deckEdited = true; AU.play('click'); save(); });
   }
   async function practice(ch, po = {}) {
     const h = D.HANJA[ch]; let done; const fin = new Promise(r => { done = r; });
@@ -813,30 +857,31 @@
 <div class="lright"><p class="lhun"><span class="hz">${ch}</span>${esc(h.hun)} <b>${esc(h.eum)}</b>${D.GRADE[ch] ? `<span class="grade">${D.GRADE[ch]}</span>` : ''}</p><p class="lorg">${esc(h.origin)}</p><div class="lwords">${h.words.map(w => `<span>${esc(w)}</span>`).join('')}</div><div class="lspell"><b>주문 · ${esc(h.name)}</b><br>${esc(h.desc)}${h.cost ? ` (먹물 ${h.cost})` : ''}</div>${freeNote(ch)}
 <div class="wbtns"><button class="btn sm" type="button" id="pAnim">${h.free ? '참고 획순' : '획순 보기'}</button><button class="btn red sm" type="button" id="pWrite">써 보기</button><button class="btn sm" type="button" id="pX">도감으로</button></div></div></div>`);
     const w = WR.makeWriter($('#ppad', m), ch, size, true), msg = $('#pmsg', m), cnt = $('#pcount', m), padw = $('.padw', m); let ui = null;
-    const anim1 = () => { ui?.cancel?.(); $('.stamp', m)?.remove(); w.hideCharacter(); msg.textContent = '잘 보세요'; setTimeout(() => w.animateCharacter(), 200); };
+    let demoTimer;
+    const anim1 = () => { clearTimeout(demoTimer); ui?.cancel?.(); $('.stamp', m)?.remove(); w.hideCharacter(); msg.textContent = '잘 보세요'; demoTimer = setTimeout(() => w.animateCharacter(), 200); };
     anim1(); $('#pAnim', m).onclick = () => { AU.play('click'); anim1(); };
-    $('#pWrite', m).onclick = async () => { AU.play('click'); window.FAM && window.FAM.onPractice(); $('.stamp', m)?.remove(); w.hideCharacter(); msg.textContent = '따라 써 보세요!'; ui = { ok: (k, n) => { cnt.textContent = `${k}/${n}획`; if (k > 0) AU.play('stroke', k - 1); }, miss: () => { AU.play('miss'); padw.classList.remove('shk'); void padw.offsetWidth; padw.classList.add('shk'); } }; const r = await writeSession(w, ch, ui); if (r.cancel) return; const g = grade(ch, r.mistakes, r.hinted); const st = document.createElement('div'); st.className = 'stamp' + (g.gold ? ' g' : ''); st.textContent = g.t; padw.appendChild(st); AU.play(g.gold ? 'crit' : 'learn'); msg.textContent = `틀린 횟수 ${r.mistakes}번`; };
-    $('#pX', m).onclick = () => { AU.play('click'); ui?.cancel?.(); closeModal(m); if (!po.noBook) openBook(); done(); };
+    $('#pWrite', m).onclick = async () => { clearTimeout(demoTimer); ui?.cancel?.(); AU.play('click'); window.FAM && window.FAM.onPractice(); $('.stamp', m)?.remove(); w.hideCharacter(); msg.textContent = '따라 써 보세요!'; ui = { ok: (k, n) => { cnt.textContent = `${k}/${n}획`; if (k > 0) AU.play('stroke', k - 1); }, miss: () => { AU.play('miss'); padw.classList.remove('shk'); void padw.offsetWidth; padw.classList.add('shk'); } }; const r = await writeSession(w, ch, ui); if (r.cancel) return; const g = grade(ch, r.mistakes, r.hinted); const st = document.createElement('div'); st.className = 'stamp' + (g.gold ? ' g' : ''); st.textContent = g.t; padw.appendChild(st); AU.play(g.gold ? 'crit' : 'learn'); msg.textContent = `틀린 횟수 ${r.mistakes}번`; };
+    $('#pX', m).onclick = () => { clearTimeout(demoTimer); AU.play('click'); ui?.cancel?.(); closeModal(m); if (!po.noBook) openBook(); done(); };
     return fin;
   }
   // 모의 8급 시험: 훈음 · 독음 · 한자 찾기 · 필순
   function makeTest() {
     const pool = S.learned.filter(c => D.GRADE[c] === '8급'), qs = [];
-    const hq = ch => ({ q: '다음 한자의 훈(뜻)과 음(소리)은?', big: ch, a: hunEum(ch), ops: choicesFor(ch, 4) });
+    const hq = ch => ({ ch, q: '다음 한자의 훈(뜻)과 음(소리)은?', big: ch, a: hunEum(ch), ops: choicesFor(ch, 4) });
     for (let i = 0; i < 10; i++) {
       const ch = pick(pool), h = D.HANJA[ch], type = i === 9 ? 'order' : pick(['hun', 'hun', 'read', 'find']);
       if (type === 'hun') qs.push(hq(ch));
-      else if (type === 'find') qs.push({ q: `‘${hunEum(ch)}’에 알맞은 한자는?`, a: ch, ops: shuffle([ch, ...shuffle(D.ORDER.filter(c => c !== ch)).slice(0, 3)]), glyph: 1 });
+      else if (type === 'find') qs.push({ ch, q: `‘${hunEum(ch)}’에 알맞은 한자는?`, a: ch, ops: shuffle([ch, ...shuffle(D.ORDER.filter(c => c !== ch)).slice(0, 3)]), glyph: 1 });
       else if (type === 'read') {
         const mm = pick(h.words).match(/^(.+)\((.+)\)$/);
-        if (mm && /^[\u4e00-\u9fff]+$/.test(mm[2])) { const others = [...new Set(shuffle(D.ORDER.filter(c => c !== ch).flatMap(c => D.HANJA[c].words.map(x => x.replace(/\(.+\)/, '')))).filter(x => x !== mm[1] && x.length === mm[1].length))].slice(0, 3); qs.push({ q: '다음 한자어를 바르게 읽은 것은?', big: mm[2], a: mm[1], ops: shuffle([mm[1], ...others]) }); } else qs.push(hq(ch));
+        if (mm && /^[\u4e00-\u9fff]+$/.test(mm[2])) { const others = [...new Set(shuffle(D.ORDER.filter(c => c !== ch).flatMap(c => D.HANJA[c].words.map(x => x.replace(/\(.+\)/, '')))).filter(x => x !== mm[1] && x.length === mm[1].length))].slice(0, 3); qs.push({ ch, q: '다음 한자어를 바르게 읽은 것은?', big: mm[2], a: mm[1], ops: shuffle([mm[1], ...others]) }); } else qs.push(hq(ch));
       } else {
         const cands = pool.filter(c => !D.HANJA[c].free && !D.HANJA[c].readOnly && strokesOf(c) >= 3), c2 = cands.length ? pick(cands) : null, d = c2 && window.HANJA_STROKES[c2];
         if (!d) { qs.push(hq(ch)); continue; }
         const n = d.strokes.length, k = Math.floor(Math.random() * n);
         const svg = `<svg viewBox="0 0 1024 1024" class="ordsvg" aria-hidden="true"><g transform="translate(0,900) scale(1,-1)">${d.strokes.map((s, j) => `<path d="${s}" fill="${j === k ? '#d6302f' : '#c9bfa8'}"/>`).join('')}</g></svg>`;
         const opts = new Set([k + 1]); while (opts.size < Math.min(4, n)) opts.add(1 + Math.floor(Math.random() * n));
-        qs.push({ q: `${c2}(${hunEum(c2)})에서 빨간 획은 몇 번째로 쓸까요?`, svg, a: (k + 1) + '번째', ops: shuffle([...opts].map(x => x + '번째')) });
+        qs.push({ ch: c2, q: `${c2}(${hunEum(c2)})에서 빨간 획은 몇 번째로 쓸까요?`, svg, a: (k + 1) + '번째', ops: shuffle([...opts].map(x => x + '번째')) });
       }
     }
     return qs;
@@ -848,7 +893,7 @@
     for (let i = 0; i < qs.length; i++) {
       const q = qs[i];
       const ok = await new Promise(res => { const m = modal(`<div class="mcard test"><p class="tnum">모의 8급 시험 · ${i + 1}/10</p><p class="tq">${esc(q.q)}</p>${q.big ? `<div class="bigglyph">${esc(q.big)}</div>` : ''}${q.svg || ''}<div class="qopts">${q.ops.map((o, j) => `<button class="btn ${q.glyph ? 'glyphbtn' : ''}" type="button" data-j="${j}">${esc(o)}</button>`).join('')}</div></div>`); $$('[data-j]', m).forEach(b => b.onclick = async () => { const right = q.ops[+b.dataset.j] === q.a; AU.play(right ? 'learn' : 'miss'); b.classList.add(right ? 'gold' : 'wrong'); if (!right) { const rb = $$('[data-j]', m).find(x => q.ops[+x.dataset.j] === q.a); rb && rb.classList.add('gold'); } $$('[data-j]', m).forEach(x => x.disabled = true); await wait(right ? 600 : 1300); closeModal(m); res(right); }); });
-      if (ok) score++;
+      if (ok) score++; else window.LeafBook.exam(S, [q]);
     }
     S.best = Math.max(S.best || 0, score); save();
     const pass = score >= 7;
@@ -867,7 +912,8 @@
   }
   function openQuests() {
     const rows = PK.quests.filter(q => q.main || reqOk(q.req)).map(q => { const cur = q.steps.find(s => !S.flags[s.done] && (!s.req || reqOk(s.req))); const doneAll = q.steps.every(s => S.flags[s.done] || s.done === 'never'); return `<div class="qrow ${doneAll ? 'done' : ''}"><b>${q.main ? '이야기 · ' : ''}${esc(q.title)}</b>${q.giver ? ` <small>${esc(q.giver)}</small>` : ''}<p>${doneAll ? '완료!' : esc(cur ? cur.t : '조건을 만족하면 이어져요')}</p></div>`; }).join('');
-    const m = modal(`<div class="mcard" role="dialog" aria-label="퀘스트 수첩"><button class="btn sm mclose" type="button" id="qX">닫기</button><h2>퀘스트 수첩</h2>${rows}${window.TOWN_REQ ? window.TOWN_REQ.questRows() : ''}<p class="note">남은 글자 비석: ${steleLeft()}개 · 찢어진 일기장: ${S.diary.length}/${D.DIARY.length}쪽</p></div>`);
+    const m = modal(`<div class="mcard" role="dialog" aria-label="퀘스트 수첩"><button class="btn sm mclose" type="button" id="qX">닫기</button><h2>퀘스트 수첩</h2>${window.LeafBook.journal(S)}${rows}${window.TOWN_REQ ? window.TOWN_REQ.questRows() : ''}<p class="note">남은 글자 비석: ${steleLeft()}개 · 찢어진 일기장: ${S.diary.length}/${D.DIARY.length}쪽</p></div>`);
+    window.LeafBook.bind(m);
     $('#qX', m).onclick = () => { AU.play('click'); closeModal(m); };
   }
   function openMap() {
@@ -927,7 +973,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
 
   // ---------- 타이틀 ----------
   function openTitle() {
-    EN.loadTitle({ sky: '#ffd9a6', fog: '#ffe8c8', ground: '#9fd07a', fogNear: 30, fogFar: 90, sun: 1.3 });
+    EN.setMode('cover');
     show('hud', false); show('title', true); AU.music('title'); fade(false);
     $('#bCont').hidden = !hasSave(); $('#bNew').textContent = hasSave() ? '새로 시작' : '모험 시작';
     const who = $('#tWho'); if (who) who.textContent = hasSave() ? `${slot}번 플레이어 · ${S.name}` : `${slot}번 플레이어`;
@@ -942,7 +988,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
     m.querySelector('[data-x]').onclick = () => { AU.play('click'); closeModal(m); };
     m.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { AU.start(); AU.play('click'); closeModal(m); const n = +b.dataset.go; if (n !== slot) { save(); await useSlot(n); } enterArea(S.area || 'gp', 'start', S.pos); });
     m.querySelectorAll('[data-new]').forEach(b => b.onclick = async () => { AU.start(); AU.play('click'); closeModal(m); if (+b.dataset.new !== slot) { save(); await useSlot(+b.dataset.new); } openTitle(); openNewForm(false); });
-    m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const n = +b.dataset.del, d = slotInfo(n); const v = await ask(`<p><b>${esc(d.name)}</b>의 모험 기록을 지울까요? 지운 기록은 되돌릴 수 없어요.</p>`, [{ t: '그대로 두기', v: 0 }, { t: '지우기', v: 1, c: 'red' }]); if (v !== 1) return; try { localStorage.removeItem(keyOf(n)); } catch (e) { } if (dbApi && userId) try { await dbApi.doc('data/users/' + userId + '/' + docOf(n)).set({ deleted: Date.now() }); } catch (e) { } if (n === slot) { S = Object.assign(fresh(), { bgm: S.bgm, sfx: S.sfx }); applyGender(); } closeModal(m); openTitle(); openPlayers(); });
+    m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const n = +b.dataset.del, d = slotInfo(n); const v = await ask(`<p><b>${esc(d.name)}</b>의 모험 기록을 지울까요? 지운 기록은 되돌릴 수 없어요.</p>`, [{ t: '그대로 두기', v: 0 }, { t: '지우기', v: 1, c: 'red' }]); if (v !== 1) return; clearTimeout(pendingWrites.get(n)); pendingWrites.delete(n); try { localStorage.removeItem(keyOf(n)); } catch (e) { } if (dbApi && userId) try { await dbApi.doc('data/users/' + userId + '/' + docOf(n)).set({ deleted: Date.now() }); } catch (e) { } if (n === slot) { S = Object.assign(fresh(), { bgm: S.bgm, sfx: S.sfx }); applyGender(); } closeModal(m); openTitle(); openPlayers(); });
   }
   function openNewForm(warn) {
     $('#newWarn').hidden = !warn; $('#newForm').hidden = false; $('#nm').value = hasSave() ? S.name : '하람';
@@ -972,18 +1018,24 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
 
   // ---------- 시작 ----------
   async function boot(hot) {
-    try { const r = await fetch('chars.json'); window.HANJA_STROKES = await r.json(); } catch (e) { window.HANJA_STROKES = {}; }
+    if (!window.HANJA_STROKES) {
+      try { const r = await fetch('chars.json'); window.HANJA_STROKES = await r.json(); } catch (e) { window.HANJA_STROKES = {}; }
+    }
+    if (D.ORDER.some(ch => !D.HANJA[ch].readOnly && !window.HANJA_STROKES[ch]?.strokes?.length)) {
+      $('#loading').textContent = '획순 자료를 열지 못했어요. 한 파일로 만든 모험판이나 게임 주소를 열어 주세요.';
+      return;
+    }
     let local = null; try { local = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
     const h = migrate(hot && hot.v ? hot : null), l = migrate(local);
     S = h || l || fresh(); applyGender();
     AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx);
-    window.claude?.hot?.snapshot?.(() => { if (EN.mode === 'explore' && E.hero) S.pos = [E.hero.position.x, E.hero.position.z]; return S; });
+    if (!window.ADVENTURE_PREVIEW) window.claude?.hot?.snapshot?.(() => { if (EN.mode === 'explore' && E.hero) S.pos = [E.hero.position.x, E.hero.position.z]; return S; });
     $('#loading').hidden = true; checkRotate();
     let wantPlayers = false; try { wantPlayers = localStorage.getItem(BASEKEY + ':players') === '1'; localStorage.removeItem(BASEKEY + ':players'); } catch (e) { }
     if (h && hasSave() && !wantPlayers) enterArea(S.area || 'gp', 'start', S.pos); else { openTitle(); if (wantPlayers) openPlayers(); }
     (async () => {
       try {
-        if (!window.claude?.use) return;
+        if (window.ADVENTURE_PREVIEW || !window.claude?.use) return;
         const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!db || !user) return;
         const id = await user.id(); if (!id) return;
         dbApi = db; userId = id; dbDoc = db.doc('data/users/' + id + '/' + docOf(slot));
@@ -997,5 +1049,5 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   }
   // 자동 시험용 창구
   window.__game = { get S() { return S; }, interact, enterArea, run, get depth() { return depth; }, PK, refreshArea, mainStep, makeTest, lesson, writePad, mockTest, openBook, practice };
-  try { const hot = window.claude?.hot; if (hot?.ready) hot.ready(d => boot(d || {})); else boot(hot?.data ?? {}); } catch (e) { boot({}); }
+  try { const hot = !window.ADVENTURE_PREVIEW && window.claude?.hot; if (hot?.ready) hot.ready(d => boot(d || {})); else boot(hot?.data ?? {}); } catch (e) { boot({}); }
 }

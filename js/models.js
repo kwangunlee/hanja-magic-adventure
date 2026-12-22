@@ -171,7 +171,13 @@
     if (o.hat === 'chef') { put(head, CYL(0.3, 0.3, 0.2, '#ffffff'), [0, 1.62, 0]); put(head, SPH(0.34, '#ffffff'), [0, 1.82, 0], [1, 0.7, 1]); }
     if (o.hat === 'cap') { put(head, CAPSPH(0.44, 0.45, o.capCol || '#3a4a7a'), [0, 1.25, 0], 1, [-0.2, 0, 0]); put(head, CYL(0.26, 0.26, 0.03, o.capCol || '#3a4a7a', null, 24), [0, 1.43, 0.32], [1, 1, 0.8], [0.2, 0, 0]); }
     if (o.band) { put(head, TOR(0.425, 0.045, o.band), [0, 1.36, -0.01], [1, 1, 1], [Math.PI / 2 + 0.08, 0, 0]); }
-    if (o.gat) { put(head, CYL(0.66, 0.66, 0.025, '#1d1a22', { transparent: true, opacity: 0.88 }), [0, 1.58, 0]); put(head, CYL(0.24, 0.27, 0.36, '#1d1a22', { transparent: true, opacity: 0.94 }), [0, 1.78, 0]); }
+    if (o.gat) {
+      const gat = put(head, new T.Group(), [0, 1.59, -.04], 1, [-.25, 0, 0]);
+      put(gat, CYL(.64, .64, .025, '#201e30', { transparent: true, opacity: .82 }));
+      put(gat, CYL(.24, .27, .36, '#201e30', { transparent: true, opacity: .94 }), [0, .19, 0]);
+      put(gat, CYL(.274, .274, .048, '#75362d'), [0, .059, 0]);
+      put(gat, SPH(.042, '#ffcc66'), [0, .061, .269]);
+    }
     if (o.beard) { put(head, CONE(0.24, 0.6, '#f4f2ee'), [0, 0.86, 0.22], 1, [Math.PI + 0.25, 0, 0]); put(head, CAP(0.05, 0.16, '#ffffff'), [-0.1, 1.06, 0.38], 1, [0, 0, 1.2]); put(head, CAP(0.05, 0.16, '#ffffff'), [0.1, 1.06, 0.38], 1, [0, 0, -1.2]); }
     if (o.mustache) { put(head, CAP(0.055, 0.14, o.mustache), [-0.09, 1.07, 0.39], 1, [0, 0, 1.3]); put(head, CAP(0.055, 0.14, o.mustache), [0.09, 1.07, 0.39], 1, [0, 0, -1.3]); }
     R.userData.face = face(head, hd, { brow: o.browCol, blush: o.blush, mood: o.mood });

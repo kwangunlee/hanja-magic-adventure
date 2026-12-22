@@ -91,6 +91,7 @@
     const mins = Math.max(1, Math.round((Date.now() - t0) / 60000));
     const parts = { 독음: [0, 0], 훈음: [0, 0], 필순: [0, 0] }; let score = 0; const wrong = [];
     qs.forEach((q, i) => { const ok = ans[i] === q.a; parts[q.part][1]++; if (ok) { parts[q.part][0]++; score++; } else wrong.push({ q, got: ans[i] }); });
+    window.LeafBook.exam(S, wrong.map(w => w.q));
     const pass = score >= PASS, first = pass && !S.flags.exam_pass;
     S.exams = S.exams || []; S.exams.push({ day: S.day || 1, at: Date.now(), score, parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v[0]])), mins }); if (S.exams.length > 12) S.exams.shift();
     S.examBest = Math.max(S.examBest || 0, score);

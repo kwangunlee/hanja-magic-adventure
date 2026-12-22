@@ -70,6 +70,7 @@
   // 부드러운 빛: 하늘과 땅 색으로 만든 환경 빛을 모든 표면에 비춘다
   const envCache = new Map();
   function envFor(th) {
+    if (lowGfx) return null;
     const key = (th.sky || '') + (th.ground || '') + (th.sunCol || '');
     if (envCache.has(key)) return envCache.get(key);
     const pm = new T.PMREMGenerator(R), sc = new T.Scene();
@@ -166,7 +167,7 @@
     s.background = new T.Color(th.sky || '#9fd8ff');
     s.fog = new T.Fog(th.fog || th.sky || '#9fd8ff', th.fogNear ?? 45, th.fogFar ?? 130);
     try { s.environment = envFor(th); } catch (e) { }
-    const hemiL = new T.HemisphereLight(th.skyLight || '#e4f3ff', th.groundLight || '#6a5a40', (th.hemi ?? 0.8) * 0.45); s.add(hemiL); s.userData.hemi = hemiL;
+    const hemiL = new T.HemisphereLight(th.skyLight || '#e4f3ff', th.groundLight || '#6a5a40', (th.hemi ?? 0.8) * (lowGfx ? 1.55 : 0.45)); s.add(hemiL); s.userData.hemi = hemiL;
     const sun = new T.DirectionalLight(th.sunCol || '#fff2da', (th.sun ?? 1.3) * 0.85);
     sun.castShadow = true; const ms = lowEnd ? 1024 : 2048; sun.shadow.mapSize.set(ms, ms);
     const sc = sun.shadow.camera; sc.left = -26; sc.right = 26; sc.top = 26; sc.bottom = -26; sc.near = 1; sc.far = 100;
@@ -349,6 +350,28 @@
     return false;
   }
 
+  // 첫 걸음 전에도 동료들이 서로 겹치지 않게 이동 기록을 채운다.
+  function placeParty() {
+    const { x, z } = E.hero.position;
+    const points = [[x, z]];
+    E.party.forEach((m, i) => {
+      let point = points[i];
+      for (let j = 0; j < 36; j++) {
+        const a = (i % 2 ? 1 : -1) * (1.05 + (j % 12) * Math.PI / 6);
+        const r = 1.45 + Math.floor(j / 12) * 1.2;
+        const px = x + r * Math.sin(a), pz = z + r * Math.cos(a);
+        if (blocked(px, pz) || points.some(([u,v]) => Math.hypot(px-u, pz-v) < 1.15)) continue;
+        point = [px, pz]; break;
+      }
+      points.push(point);
+      m.position.set(point[0], 0, point[1]);
+    });
+    E.trail = Array.from({length: 80}, (_, i) => {
+      const k = Math.min(i / 5, points.length - 1), t = k % 1;
+      return points[Math.floor(k)].map((v, j) => v + t * (points[Math.ceil(k)][j] - v));
+    });
+  }
+
   function loadArea(area, S, spawnKey) {
     mode = 'explore'; E.area = area; E.S = S; E.decorMats = []; E.sunOff = [16, 30, 12]; E.ents = []; E.cols = []; E.boxes = []; E.water = []; E.bridges = []; E.polys = []; E.decor = []; E.obbGrid = {}; E.tall = []; E.tick = []; E.trail = []; E.target = null; E.focus = null; E.shrink = false;
     const th = val(area.theme, S);
@@ -411,7 +434,7 @@
     E.hero.position.set(sp[0], 0, sp[1]); E.hero.rotation.y = sp[2] ?? 0;
     E.party = [];
     ['butdol', ...(S.party || [])].forEach((id, i) => { const m = M.build(id); m.position.set(sp[0] - 1 - i * 0.8, 0, sp[1] + 1 + i * 0.3); if (id === 'bau') m.scale.multiplyScalar(0.8); s.add(m); E.party.push(m); });
-    for (let i = 0; i < 60; i++) E.trail.push([sp[0], sp[1]]);
+
     // 상호작용하는 것들
     const flags = S.flags || {};
     (area.npcs || []).forEach(n => { if (n.req && !reqOk(n.req, S)) return; if (n.hide && reqOk(n.hide, S)) return; const m = M.build(val(n.model, S) || n.id); m.position.set(n.x, 0, n.z); m.rotation.y = n.rot || 0; if (n.scale) m.scale.multiplyScalar(n.scale); s.add(m); if (!n.ai && !n.roam) addCollider(n.x, n.z, { r: 0.55 }); const first = (n.talk || []).find(x => reqOk(x.req, S)); let bang = null; if (first && first.q) { bang = W.sprite('!', { color: '#ffffff', strokeColor: '#d6302f', stroke: 26, size: 190, s: 1.0, font: 'Jua, sans-serif', weight: 400 }); bang.position.set(n.x, (m.userData.h || 1.7) * m.scale.y + 1.0, n.z); s.add(bang); } E.ents.push({ kind: 'npc', id: n.id, x: n.x, z: n.z, obj: m, data: n, r: 2.4, bang }); });
@@ -426,7 +449,9 @@
     E.puffs = [];
     E.marker = new T.Group(); const mk = M.put(E.marker, M.CONE(0.35, 0.7, '#ff3b3b', M.GLOW('#ff2020', 0.8)), [0, 0, 0], 1, [Math.PI, 0, 0]); mk.castShadow = false; E.marker.visible = false; s.add(E.marker);
     E.tapRing = new T.Mesh(new T.RingGeometry(0.4, 0.55, 24), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 })); E.tapRing.rotation.x = -Math.PI / 2; E.tapRing.position.y = 0.05; s.add(E.tapRing);
+    E.viewRange = CAM_Z;
     scene = s; cam.position.set(E.hero.position.x, CAM_Y, E.hero.position.z + CAM_Z); cam.lookAt(E.hero.position.x, 1, E.hero.position.z);
+    placeParty();
     buildMini(area, S);
     (E.sceneHooks || []).forEach(f => { try { f(s, area, S); } catch (e) { console.warn(e); } });
     return E;
@@ -533,11 +558,24 @@
     // 소품 움직임
     for (const o of E.tick) { const u = o.userData; if (u.anim) u.anim(t, dt); if (u.spin) { if (u.walk) u.spin.rotation.y += dt * 1.2; else if (u.spinOn !== false) u.spin.rotation.z += dt * 2.5; } if (u.bob) u.bob.position.y = 2.5 + Math.sin(t * 2) * 0.15; if (u.orbit) { u.orbit.rotation.y = t * 0.35; u.orbit.children.forEach((c, i) => { c.position.y = c.userData.y0 + Math.sin(t * 1.5 + i) * 0.25; }); } if (u.flicker) o.children.forEach((c, i) => { if (c.isMesh) c.scale.y = 1 + Math.sin(t * 9 + i) * 0.15; }); }
     // 카메라
-    const fx = E.focus ? E.focus.x : h.position.x, fz = E.focus ? E.focus.z : h.position.z;
-    const dist = E.focus?.near ? 0.78 : 1, lead = E.focus?.near ? 3.2 : 0;
-    tmpV.set(fx, CAM_Y * dist, fz + CAM_Z * dist + lead);
+    const opening = E.area.id === 'gp' && E.frozen && E.S.flags['tr:intro'] && !E.S.flags.p_done;
+    const fx = opening ? h.position.x+1.05 : E.focus ? E.focus.x : h.position.x;
+    const fz = opening ? h.position.z : E.focus ? E.focus.z : h.position.z;
+    const dist = E.focus?.near ? .78 : E.closeView ? .57 : 1;
+    const range = opening ? Math.max(7, 10 / cam.aspect) : CAM_Z * dist;
+    const height = opening ? 3.15 : CAM_Y * dist;
+    if (opening) {
+      // 서예 선생님과 아이의 얼굴이 함께 보이는 방향으로 몸을 돌린다.
+      const teacher = E.ents.find(e=>e.id==='elder');
+      if (teacher) teacher.obj.rotation.y=-.52;
+      h.rotation.y=.86;
+      E.party[0].rotation.y=.55;
+    }
+    tmpV.set(fx, height, fz + range + (!opening && E.focus?.near ? 3.2 : 0));
     cam.position.lerp(tmpV, Math.min(1, dt * 3.2));
-    cam.lookAt(cam.position.x, 0.9, cam.position.z - CAM_Z * dist);
+    const targetY = opening ? .47 : .9;
+    E.viewRange += (range - E.viewRange) * Math.min(1, dt * 3.2);
+    cam.lookAt(cam.position.x, targetY, cam.position.z - E.viewRange);
     if (E.camOverride) { const o = E.camOverride, hp = h.position; cam.position.set(hp.x + o[0], o[1], hp.z + o[2]); cam.lookAt(hp.x, 0.8, hp.z); }   // 시험용 가까이 보기
     if (E.camLook) { const c = E.camLook; cam.position.set(c.from[0], c.from[1], c.from[2]); cam.lookAt(c.at[0], c.at[1], c.at[2]); const f = c.fov || 40; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } } else if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); }   // 사진기로 보기
     const sun = E.scene.userData.sun, so = E.sunOff; sun.position.set(h.position.x + so[0], so[1], h.position.z + so[2]); sun.target.position.set(h.position.x, 0, h.position.z);
@@ -633,7 +671,9 @@
   let softEdge = null;
   function loadBattle(th, partyIds, foeIds, opts = {}) {
     mode = 'battle';
+    const town = E.area?.id === 'gp';
     const s = makeScene(Object.assign({}, th, { fogNear: 18, fogFar: 60 })); BT.scene = s;
+    if (town) th = Object.assign({}, th, {ground: '#b5bd58', arena:'#d6b581'});
     const gm = groundMat(th.ground || '#8fc96a', 7); gm.vertexColors = true;
     const g = new T.Mesh(tintGround(new T.CircleGeometry(30, 64), 3), gm); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; s.add(g);
     // 무대 둘레의 낮은 언덕과 풀포기
@@ -642,19 +682,21 @@
     // 싸움 마당: 가장자리가 풀밭으로 스르르 번진다
     if (!softEdge) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); const gr = c.createRadialGradient(64, 64, 20, 64, 64, 63); gr.addColorStop(0, '#fff'); gr.addColorStop(0.62, '#fff'); gr.addColorStop(1, '#000'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); softEdge = new T.CanvasTexture(cv); }
     const pm = new T.MeshStandardMaterial({ color: th.arena || th.path || '#d9c9a0', roughness: 1, alphaMap: softEdge, transparent: true, depthWrite: false });
-    const pad = new T.Mesh(new T.PlaneGeometry(19, 19), pm); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.012; pad.scale.set(1.45, 0.8, 1); pad.receiveShadow = true; s.add(pad);
+    const pad = new T.Mesh(new T.PlaneGeometry(19, 19), pm); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.012; pad.scale.set(1.45, town ? .63 : .8, 1); pad.receiveShadow = true; s.add(pad);
     const r = W.rng(opts.seed || 5), deco = th.deco || ['tree', 'bush', 'rock'];
     for (let i = 0; i < 16; i++) { const a = Math.PI * (0.95 + r() * 1.1), d = 12 + r() * 8; const o = W.build(deco[i % deco.length], { col: th.decoCol }); o.position.set(Math.cos(a) * d * 1.3, 0, Math.sin(a) * d * 0.7 - 4); o.scale.multiplyScalar(1 + r() * 0.6); s.add(o); }
     (th.backdrop || []).forEach(([k, x, z, sc, o]) => { const b = W.build(k, o); b.position.set(x, 0, z); b.scale.setScalar(sc || 1); s.add(b); });
+    pad.renderOrder = -2;
+    window.dressArena(s, town, E.S?.flags.p_rain && !E.S.flags.p_done);
     BT.party = []; BT.foes = [];
-    const ppos = [[-2.8, 0.8], [-4.0, -0.6], [-4.6, 1.8], [-5.4, 0.2], [-4.2, -2.0], [-6.2, 1.4], [-6.0, -1.4]];
+    const ppos = [[-2.8, 0.8], [-4.55, -0.45], [-4.0, 1.65], [-5.72, -0.7], [-3.4, -2.0], [-5.0, 1.3], [-5.1, -2.4]];
     partyIds.forEach((id, i) => { const m = M.build(id); const [x, z] = ppos[i] || [-6, 0]; m.position.set(x, 0, z); m.rotation.y = 1.0 + (m.userData.turn || 0); if (i > 1) m.scale.multiplyScalar(0.85); if (id === 'bau') m.scale.multiplyScalar(0.8); s.add(m); m.userData.home = [x, z]; BT.party.push(m); });
     const n = foeIds.length;
-    const fpos = n === 1 ? [[2.8, 0]] : n === 2 ? [[2.2, 1.3], [3.8, -0.9]] : [[1.8, 1.6], [3.1, -0.8], [4.4, 1.2]];
+    const fpos = n === 1 ? [[2.8, 0]] : n === 2 ? [[1.95, 1.05], [4.14, -0.65]] : [[1.35, 1.1], [3.05, -1.15], [4.44, 1.1]];
     foeIds.forEach((id, i) => { const m = M.build(id); const [x, z] = fpos[i]; m.position.set(x, 0, z); m.rotation.y = -1.0; const big = opts.boss ? 1.45 : 1; m.scale.multiplyScalar(big); s.add(m); m.userData.home = [x, z]; BT.foes.push(m); });
     scene = s;
-    const asp = innerWidth / innerHeight, back = asp < 1.3 ? 13 : 10.5;
-    cam.position.set(0.4, 4.2, back); cam.lookAt(0.4, 1.2, 0); BT.camBase = cam.position.clone(); BT.look = new T.Vector3(0.4, 1.2, 0);
+    const asp = innerWidth / innerHeight, back = Math.max(10.5, 16.5 / asp);
+    cam.position.set(0.4, 4.2, back); BT.look = new T.Vector3(0, innerHeight < 500 ? -0.18 : 0.36, 0); cam.lookAt(BT.look); BT.camBase = cam.position.clone();
     s.userData.sun.position.set(6, 16, 10); s.userData.sun.target.position.set(0, 0, 0);
     return BT;
   }
@@ -801,7 +843,7 @@
   requestAnimationFrame(loop);
 
   window.ENGINE = {
-    E, BT, TT, cam, R, removeEnt, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked,
+    E, BT, TT, cam, R, removeEnt, placeParty, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked,
     get mode() { return mode; }, lowGfx, setMode(m) { mode = m; }, onOverlay(f) { overlayCb = f; }, lowEnd,
     clear() { scene = null; mode = 'none'; },
     resumeExplore() { if (E.scene) { scene = E.scene; mode = 'explore'; E.keys = {}; } },

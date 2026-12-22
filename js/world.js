@@ -136,49 +136,7 @@
     const g = new T.Group(), w = o.w || 5, h = o.h || 4, d = 5;
     const side = new T.MeshStandardMaterial({ map: winTex(o.col || '#efe4d2', '#9ac4e0', 2, o.h > 5 ? 2 : 1), roughness: 0.85 });
     const b = mesh(geo('shop' + w + '_' + h, () => new T.BoxGeometry(w, h, d)), side); b.position.y = h / 2; g.add(b);
-    put(g, BOX(w + 0.2, 0.3, d + 0.2, '#6a5a50'), [0, h + 0.15, 0]);
-    put(g, BOX(w, 0.15, 1.4, o.awning || '#e8452b'), [0, 2.6, d / 2 + 0.6], 1, [0.25, 0, 0]);
-    put(g, BOX(w * 0.5, 2.2, 0.08, '#bfe6ff', { roughness: 0.1, metalness: 0.2 }), [0, 1.1, d / 2 + 0.04]);
-    // 창틀·손잡이·등롱은 한 묶음으로 그려 상가 거리의 그리기 횟수를 줄인다.
-    const academy = o.id === 'academy', wood = academy ? '#693521' : '#86573c';
-    M.batchDollParts(g, 'shop-' + w + '-' + (academy ? 'school' : 'street'), p => {
-      const z = d / 2;
-      for (const side of [-1, 1]) {
-        put(p, BOX(.12,2.4,.15,wood), [side*w*.253,1.2,z+.12]);
-        put(p, BOX(.07,.48,.09,'#c48637'), [side*.16,1.05,z+.19]);
-        put(p, BOX(.16,2.5,.21,wood), [side*(w/2-.14),1.25,z+.13]);
-        const x = side*(w/2-.62);
-        if(!academy){
-          put(p,M.SBOX(.92,.38,.32,'#99483b'),[x,.42,z+.224]);
-          put(p,M.SBOX(.98,.09,.35,'#d18954'),[x,.61,z+.23]);
-          put(p,M.SBOX(.92,.074,.24,'#a0704f'),[x,1.86,z+.22]);
-          for(let i=0;i<5;i++){
-            const sprig=(y,r,c)=>put(p,new T.Mesh(geo('pot-leaf',()=>new T.IcosahedronGeometry(1,1)),mat(c)),[x+(i-2)*.157,y,z+.255],r);
-            sprig(.72,.15,i%2?'#76a541':'#357548');sprig(.832,.074,i%2?'#ff5d5b':'#ffe972');
-          }
-        }
-        if (academy) {
-          put(p, CYL(.024,.024,.42,wood), [x,2.3,z+.82]);
-          put(p, SPH(.27,'#ff7040'), [x,1.96,z+.82], [1,1.22,1]);
-          for (const y of [1.66,2.26]) put(p, CYL(.155,.155,.08,'#ffbc44'), [x,y,z+.82]);
-          put(p, CYL(.028,.06,.21,'#b31d28'), [x,1.51,z+.82]);
-        }
-      }
-      put(p,M.SBOX(w*.49,.04,.61,'#78513e'),[0,.058,z+.37]);
-      for(const k of [-1,1])put(p,M.SBOX(.76,.058,.025,'#ffebba'),[k*.742,1.36,z+.1],1,[0,0,.71]);
-      put(p, BOX(.075,2.2,.11,wood), [0,1.1,z+.13]);
-      put(p, BOX(w*.5, .11,.13,wood), [0,1.8,z+.14]);
-      put(p, BOX(w,.055,.09,'#e4ac58'), [0,2.39,z+1.29]);
-      for(let j=-4;j<=4;j++) {
-        const x=j*w/9;
-        if(academy) put(p, CYL(.075,.075,1.42,'#454151'),[x,2.7,z+.61],1,[Math.PI/2+.25,0,0]);
-        else if(j%2===0) put(p,BOX(w/9,.032,1.4,'#ffefcb'),[x,2.69,z+.62],1,[.25,0,0]);
-      }
-    });
-    const signMat = new T.MeshStandardMaterial({ roughness: 0.7 });
-    const sign = new T.Mesh(geo('sgn' + w, () => new T.PlaneGeometry(w * 0.9, 0.9)), signMat); sign.position.set(0, h - 0.6, d / 2 + 0.06); g.add(sign);
-    g.userData.setSign = (erased) => { signMat.map = erased ? textTex('', { w: 512, h: 96, bg: '#f4efe4' }) : textTex(o.sign || '', { w: 512, h: 96, size: 62, font: 'Jua, sans-serif', weight: 400, color: '#fff', bg: o.signCol || '#2a6ad0' }); signMat.needsUpdate = true; if (erased) { if (!g.userData.smear) { const sm = new T.Group(); [[-0.8, 0.1, 0.16], [0.3, 0.05, 0.2], [1.1, 0.12, 0.13]].forEach(([x, y, r]) => { put(sm, SPH(r, '#1a1826', { roughness: 0.15 }), [x, y, 0], [1.3, 1, 0.3]); put(sm, M.LATHE('sdrip', [[0, 0], [0.05, 0.06], [0.03, 0.16], [0, 0.22]], '#1a1826', { roughness: 0.15 }), [x, y - 0.05, 0], [1, -1.2, 0.5]); }); sm.position.set(0, h - 0.6, d / 2 + 0.07); g.add(sm); g.userData.smear = sm; } g.userData.smear.visible = true; } else if (g.userData.smear) g.userData.smear.visible = false; };
-    g.userData.setSign(!!o.erased);
+    SHOPFRONT.front(g,o,w,h,d);
     g.userData.box = [w, d]; g.userData.tall = h; return g;
   };
   P.lab = (o = {}) => {

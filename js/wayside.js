@@ -245,5 +245,42 @@
     g.userData.box=[4,3.4];g.userData.tall=4.91;
     return g;
   }
-  window.WAYSIDE={canopy,adorn,pool,forge};
+  // 5단지의 창문에만 불을 켠다. 고정된 살과 커튼 뒤에 빛이 들어가고 문은 자유롭게 움직인다.
+  function porch(g){
+    const windows=geo('porch-windows',()=>{
+      const v=[];
+      function pane(x,y,z,w,h){
+        const l=x-w/2,r=x+w/2,a=y-h/2,b=y+h/2;
+        v.push(l,a,z,r,a,z,r,b,z, l,a,z,r,b,z,l,b,z);
+      }
+      for(const side of [-1,1]){
+        for(const y of [1.62,3.97])pane(side*2.43,y,2.058,1.345,1.347);
+        pane(side*.46,3.96,2.046,.688,1.487);
+        pane(side*1.18,1.93,2.486,.265,.358);
+      }
+      const out=new T.BufferGeometry();
+      out.setAttribute('position',new T.Float32BufferAttribute(v,3));out.computeVertexNormals();return out;
+    });
+    const lamp=new T.MeshStandardMaterial({color:0,roughness:1,envMapIntensity:0,emissive:'#ff982c',
+      emissiveIntensity:0,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+    const panes=new T.Mesh(windows,lamp);g.add(panes);
+    panes.userData.keepVisible=true;
+    g.userData.windowMats=[lamp];
+    // 현관과 잔디 사이의 디딤돌 아래에 흙과 가장자리 자갈을 이어 놓는다.
+    batch(g,'entry-path',p=>{
+      const r=WORLD.rng(965);
+      for(let i=0;i<8;i++){
+        const x=Math.sin(i*.79)*.19,z=4.52+i*.64;
+        piece(p,rock,'#957654',x,-.063,z,1.73,.111,.955,.0,.02*r());
+        for(const a of [-1,1]){
+          for(let j=0;j<7;j++){
+            const px=x+a*(1.28+.44*r()),pz=z+r()*.66-.33,w=.055+r()*.12;
+            if(j<3)piece(p,rock,j?'#c4a379':'#a88664',px,.035,pz,w,.032+w*.32,w*.8,.0,r()*3);
+            else piece(p,shard,j%2?'#659341':'#85ac4a',px,.076,pz,.091,.095+r()*.127,.086,r()-.5,r()*3);
+          }
+        }
+      }
+    }).userData.foot=true;
+  }
+  window.WAYSIDE={canopy,adorn,pool,forge,porch};
 })();

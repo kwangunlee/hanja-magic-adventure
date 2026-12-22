@@ -172,6 +172,7 @@
       block(0,3.76,2.74,2.53,.101,.11,teal);
     });
     // 현관 앞은 통행 가능한 작은 정원으로 열어 둔다.
+    WAYSIDE.porch(g);
     M.batchDollParts(g,'garden',p=>{
       const rng=W.rng(5332);
       const petal=(x,y,z,r,c,h)=>put(p,new T.Mesh(M.geo('gardenPetal',()=>new T.IcosahedronGeometry(1,0)),mat(c)),[x,y,z],[r,h||r,r]);
@@ -179,7 +180,7 @@
         const z=4.52+j*.64;
         for(let i=-1;i<=1;i++){
           const x=i*.76+Math.sin(j*.79)*.19;
-          put(p,CYL(.46,.49,.074,j%2?'#e3cbaa':'#d6bb90',null,8),[x,.013,z],[1,1,.75],[0,rng()*.31,0]);
+          put(p,CYL(.408,.43,.084,['#c9ac89','#debf93','#bc9f80'][(j+1+i)%3],null,8),[x,.027,z],[1,1,.75],[0,rng()*.31,0]);
         }
       }
       for(const side of [-1,1])for(let j=0;j<7;j++){

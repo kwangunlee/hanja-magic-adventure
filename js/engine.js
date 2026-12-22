@@ -73,7 +73,35 @@
   function gable() {
     if (gableGeo) return gableGeo;
     const v = [-.5, 0, .5, .5, 0, .5, .5, 1, 0, -.5, 0, .5, .5, 1, 0, -.5, 1, 0, .5, 0, -.5, -.5, 0, -.5, -.5, 1, 0, .5, 0, -.5, -.5, 1, 0, .5, 1, 0, -.5, 0, -.5, -.5, 0, .5, -.5, 1, 0, .5, 0, .5, .5, 0, -.5, .5, 1, 0];
-    gableGeo = new T.BufferGeometry(); gableGeo.setAttribute('position', new T.Float32BufferAttribute(v, 3)); gableGeo.computeVertexNormals(); return gableGeo;
+    const uv=[];
+    for(let i=0;i<v.length;i+=3){
+      // 양쪽 지붕은 용마루에서 끝난다. 삼각 벽에는 수평 줄눈만 넣는다.
+      uv.push(.5+(i<36?v[i]:v[i+2]),v[i+1]*(i<36?1:.52));
+    }
+    gableGeo=new T.BufferGeometry();
+    gableGeo.setAttribute('position',new T.Float32BufferAttribute(v,3));
+    gableGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    gableGeo.computeVertexNormals();return gableGeo;
+  }
+  let tileMat;
+  function tileRoof(){
+    if(tileMat)return tileMat;
+    const cv=document.createElement('canvas');cv.width=256;cv.height=128;
+    const c=cv.getContext('2d'),rng=W.rng(779);
+    c.fillStyle='#a89997';c.fillRect(0,0,256,128);
+    for(let row=0;row<5;row++){
+      const y=13+row*23;
+      for(let j=-1;j<9;j++){
+        const x=j*32+(row%2)*16,col=214+Math.floor(rng()*34);
+        c.fillStyle='rgb('+col+','+col+','+col+')';c.fillRect(x+1,y,30,20);
+        c.fillStyle='#ffffff5c';c.fillRect(x+1,y+2,5,17);
+        c.fillStyle='#51293725';c.fillRect(x+25,y+1,6,18);
+      }
+    }
+    c.fillStyle='#fbf7ed';c.fillRect(0,0,256,9);
+    c.fillStyle='#6e5752';c.fillRect(0,123,256,5);
+    const map=new T.CanvasTexture(cv);map.encoding=T.sRGBEncoding;map.anisotropy=4;
+    tileMat=new T.MeshStandardMaterial({map,roughness:.9});return tileMat;
   }
   const CAM_Y = 9.6, CAM_Z = 11.2;
   const tweens = [];
@@ -301,11 +329,27 @@
   function decorTex(win) {
     if (winTexCache[win]) return winTexCache[win];
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d');
-    c.fillStyle = '#ffffff'; c.fillRect(0, 0, 64, 64); c.fillStyle = win; c.fillRect(14, 16, 36, 30); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(16, 18, 10, 26);
+    c.fillStyle='#fff';c.fillRect(0,0,64,64);
+    c.fillStyle='#f2ece0';c.fillRect(0,0,64,2);c.fillRect(10,15,44,37);
+    c.fillStyle='#72695e';c.fillRect(12,13,40,35);
+    const glass=c.createLinearGradient(0,16,0,46);
+    glass.addColorStop(0,'#344964');glass.addColorStop(1,win);
+    c.fillStyle=glass;c.fillRect(14,16,36,30);
+    c.fillStyle='#fffbf25c';c.fillRect(16,18,5,26);c.fillRect(44,18,4,26);
+    c.fillStyle='#fbf1d5';c.fillRect(30,16,3,30);c.fillRect(14,24,36,2);
+    c.fillStyle='#b5a796';c.fillRect(10,47,44,4);
     const t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return (winTexCache[win] = t);
   }
   let winGlow = null;
-  function winGlowTex() { if (winGlow) return winGlow; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#fff'; c.fillRect(14, 16, 36, 30); winGlow = new T.CanvasTexture(cv); winGlow.wrapS = winGlow.wrapT = T.RepeatWrapping; return winGlow; }
+  function winGlowTex() {
+    if(winGlow)return winGlow;
+    const cv=document.createElement('canvas');cv.width=cv.height=64;
+    const c=cv.getContext('2d');
+    c.fillStyle='#000';c.fillRect(0,0,64,64);c.fillStyle='#fff';
+    for(const x of [14,33]){c.fillRect(x,16,16,8);c.fillRect(x,26,16,20)}
+    winGlow=new T.CanvasTexture(cv);winGlow.wrapS=winGlow.wrapT=T.RepeatWrapping;
+    return winGlow;
+  }
   function buildDecor(scene, rows) {
     const bySty = {}; rows.forEach(r => (bySty[r[0]] = bySty[r[0]] || []).push(r));
     const box = new T.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
@@ -314,10 +358,11 @@
     Object.entries(bySty).forEach(([k, list]) => {
       const st = BSTY[k] || BSTY.villa;
       const mt = new T.MeshStandardMaterial({ map: decorTex(st.win), roughness: 0.85, emissiveMap: winGlowTex(), emissive: '#ffc878', emissiveIntensity: 0 }); E.decorMats.push(mt);
-      mt.onBeforeCompile = sh => { sh.uniforms.uCell = { value: new T.Vector2(st.cell[0], st.cell[1]) }; sh.fragmentShader = 'varying float vSeed;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n  { vec4 ec = texture2D(emissiveMap, vUv); float lit = step(0.45, fract(sin(dot(floor(vUv), vec2(12.9898, 78.233)) + vSeed * 91.7) * 43758.5453)); totalEmissiveRadiance *= ec.rgb * lit; }\n#endif'); sh.vertexShader = 'uniform vec2 uCell;\nvarying float vSeed;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vSeed = fract(sin(instanceMatrix[3].x * 12.9898 + instanceMatrix[3].z * 78.233) * 43758.5453);\n  { vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vec2 rep = abs(normal.z) > 0.5 ? sc.xy : abs(normal.x) > 0.5 ? sc.zy : vec2(0.0); vUv = uv * max(floor(rep / uCell + 0.5), vec2(rep.x > 0.0 ? 1.0 : 0.0)); }'); };
+      // 보간 오차로 한 창문 안에서 불이 점처럼 깨지지 않게 건물 번호를 정수로 복원한다.
+      mt.onBeforeCompile = sh => { sh.uniforms.uCell = { value: new T.Vector2(st.cell[0], st.cell[1]) }; sh.fragmentShader = 'varying float vSeed;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n  { vec4 ec = texture2D(emissiveMap, vUv); float lit = step(0.45, fract(sin(dot(floor(vUv), vec2(12.9898, 78.233)) + floor(vSeed + 0.5) * 91.7) * 43758.5453)); totalEmissiveRadiance *= ec.rgb * lit; }\n#endif'); sh.vertexShader = 'uniform vec2 uCell;\nvarying float vSeed;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vSeed = floor(fract(sin(instanceMatrix[3].x * 12.9898 + instanceMatrix[3].z * 78.233) * 43758.5453) * 128.0);\n  { vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vec2 rep = abs(normal.z) > 0.5 ? sc.xy : abs(normal.x) > 0.5 ? sc.zy : vec2(0.0); vUv = uv * max(floor(rep / uCell + 0.5), vec2(rep.x > 0.0 ? 1.0 : 0.0)); }'); };
       mt.customProgramCacheKey = () => 'decor';
       const pitched = k === 'villa';
-      const body = new T.InstancedMesh(box, mt, list.length), roof = new T.InstancedMesh(pitched ? gable() : box, M.mat('#ffffff', { roughness: 0.8 }), list.length);
+      const body = new T.InstancedMesh(box, mt, list.length), roof = new T.InstancedMesh(pitched ? gable() : box, pitched ? tileRoof() : M.mat('#ffffff', { roughness: 0.8 }), list.length);
       const foot = new T.InstancedMesh(shadowPlane(), rectShadowMat(), list.length); foot.renderOrder = 1;
       body.castShadow = body.receiveShadow = roof.castShadow = roof.receiveShadow = true;
       list.forEach((r, i) => {
@@ -330,8 +375,10 @@
         roof.setColorAt(i, col.set(st.roof[ci % st.roof.length]));
         tmp.position.set(x, 0.036, z); tmp.rotation.set(0, -a, 0); tmp.scale.set(w * 1.25 + 2.2, 1, d * 1.25 + 2.2); tmp.updateMatrix(); foot.setMatrixAt(i, tmp.matrix);
         const c = Math.cos(a), s = Math.sin(a), ob = { x, z, c, s, hw: w / 2, hd: d / 2, h, body, roof, i, low: false, rh, rsx, rsz, rrot };
-        // 현관 바로 앞의 배경용 건물은 5단지 정원으로 쓴다. 원래 배치 간격은 유지한다.
-        if(E.area.id==='gp'&&x===33.4&&z===24.2){
+        // 현관 정원과 상가 보행로를 가리는 배경 주택은 뺀다.
+        // 수집물 배치용 obbGrid에는 그대로 남겨 예전 저장의 잎·곤충 번호를 지킨다.
+        const market=k==='villa'&&x>=5&&x<=54&&z>=0&&z<1.8;
+        if(E.area.id==='gp'&&(market||(x===33.4&&z===24.2))){
           const below=new T.Matrix4().makeTranslation(0,-30,0);
           for(const m of [body,roof,foot])m.setMatrixAt(i,below);
         }else E.decor.push(ob);
@@ -407,6 +454,7 @@
     E.scene.add(obj);
     obj.userData.col = (solid && !obj.userData.walk) ? addCollider(x, z, obj.userData, rot) : null;
     if (obj.userData.col) obj.userData.col.kind=kind;
+    if (obj.userData.windowMats) E.decorMats.push(...obj.userData.windowMats);
     if (obj.userData.tall) E.tall.push(obj);
     if (obj.userData.spin || obj.userData.bob || obj.userData.flicker || obj.userData.orbit || obj.userData.anim) E.tick.push(obj);
     return obj;
@@ -473,10 +521,7 @@
       if(area.id==='gp')road.material=WATERSIDE.paving(col);
       road.userData.floorY=p.y??.02;rb.push(road);
     }
-    if(area.id==='gp'){
-      const plaza=W.ribbon([[5,-4.53],[55,-4.53]],3.57,'#dfbb8e',.033);
-      plaza.material=WATERSIDE.paving('#dfbb8e');rb.push(plaza);
-    }
+    if(area.id==='gp')SHOPFRONT.square(s,surface,E.decorMats);
     (area.roads || []).forEach(p => { rb.push(W.ribbon(p.pts, p.w + 1.6, '#cfc9bd', 0.018)); rb.push(W.ribbon(p.pts, p.w, '#5e6270', 0.024)); if (p.line !== false) rb.push(W.ribbon(p.pts, 0.18, '#f2d24a', 0.03)); });
 
     for(const wt of val(area.water,S)||[]){
@@ -532,7 +577,7 @@
       if ((S.rides || []).includes(rd.id) || (rd.req && !reqOk(rd.req, S))) return;
       const [x, z] = freeSpot(rd.x, rd.z), o = M.buildRide(rd.id); o.position.set(x, 0, z); o.rotation.y = rd.rot || 0.6; s.add(o);
       const ring = new T.Mesh(M.geo('rideRing', () => new T.TorusGeometry(0.95, 0.06, 8, 40)), new T.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.05, z); s.add(ring);
-      const tag = W.label3d(RIDE_NAME[rd.id] || rd.id, { wd: 2.2, ht: 0.55, bg: '#ffd23f', color: '#1d1714' }); tag.position.set(x, 1.7, z); s.add(tag);
+      const tag = W.label3d(RIDE_NAME[rd.id] || rd.id, { wd: 2.2, ht: 0.55, bg: '#ffd23f', color: '#1d1714' }); tag.position.set(x, 1.7, z); tag.material=new T.MeshBasicMaterial({map:tag.material.map,toneMapped:false}); s.add(tag);
       E.ents.push({ kind: 'ride', id: rd.id, x, z, r: 2.2, obj: o, data: rd, ring, tag });
     });
     // 가장자리 언덕과 나무로 둘러싸기
@@ -540,10 +585,25 @@
     tufts(s, area, th, blocked);
     // 모으는 반짝이 잎
     E.leaves = [];
-    { const got = new Set(((S.leaves || {})[area.id]) || []), n = area.leafCount ?? (area.id === 'gp' ? 40 : 14), r = W.rng(area.id.length * 31 + 7); let made = 0, tries = 0;
-      while (made < n && tries++ < n * 60) { const x = Math.round((r() - 0.5) * (area.w - 8)), z = Math.round((r() - 0.5) * (area.d - 6)); if (blocked(x, z) || blocked(x + 0.8, z) || blocked(x - 0.8, z)) continue; const key = x + ',' + z; made++; if (got.has(key)) continue;
-        const lf = new T.Group(); const leaf = M.put(lf, M.SPH(0.28, '#ffd23f', M.GLOW('#ffb020', 0.9)), [0, 0, 0], [0.55, 0.12, 1]); leaf.castShadow = false; M.put(lf, M.CYL(0.02, 0.02, 0.25, '#b8860b'), [0, 0, -0.32], 1, [Math.PI / 2, 0, 0]);
-        lf.position.set(x, 0.9, z); lf.rotation.x = -0.5; s.add(lf); E.leaves.push({ x, z, key, obj: lf, ph: r() * 6 }); } }
+    {
+      const got=new Set(S.leaves?.[area.id]||[]),n=area.leafCount??(area.id==='gp'?40:14);
+      const r=W.rng(area.id.length*31+7),seen=new Set();
+      // 주운 자리를 건너뛰기 전에 반짝임의 난수도 소비한다. 그래야 뒤의 좌표가 밀리지 않는다.
+      // 과거에 달라진 자리에서 주운 잎도 총량에 포함하고 저장된 기록·보상은 그대로 둔다.
+      for(let tries=0;E.leaves.length<n-got.size&&tries<n*60;tries++){
+        const x=Math.round((r()-.5)*(area.w-8)),z=Math.round((r()-.5)*(area.d-6));
+        if(blocked(x,z)||blocked(x+.8,z)||blocked(x-.8,z))continue;
+        const key=x+','+z,ph=r()*6;
+        if(got.has(key)||seen.has(key))continue;
+        seen.add(key);
+        const lf=new T.Group();
+        const leaf=M.put(lf,M.SPH(.28,'#ffd23f',M.GLOW('#ffb020',.9)),[0,0,0],[.55,.12,1]);
+        leaf.castShadow=false;
+        M.put(lf,M.CYL(.02,.02,.25,'#b8860b'),[0,0,-.32],1,[Math.PI/2,0,0]);
+        lf.position.set(x,.9,z);lf.rotation.x=-.5;s.add(lf);
+        E.leaves.push({x,z,key,obj:lf,ph});
+      }
+    }
     // 다리 위로 지나는 길
     R.toneMappingExposure = 1.0;
     E.hero = M.build('hero'); s.add(E.hero); E.heroPose = null; E.heroPoseOpt = null; E.vx = E.vz = 0; E.turn = 0; E.rideObj = null; setRide(S.ride || null);
@@ -765,6 +825,8 @@
     if (E.camLook) { const c = E.camLook; c.follow?.(dt); cam.position.set(c.from[0], c.from[1], c.from[2]); cam.lookAt(c.at[0], c.at[1], c.at[2]); const f = c.fov || 40; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } } else if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); }   // 사진기로 보기
     const sun = E.scene.userData.sun, so = E.sunOff; sun.position.set(h.position.x + so[0], so[1]+groundY(h.position.z), h.position.z + so[2]); sun.target.position.set(h.position.x, groundY(h.position.z), h.position.z);
     // 가리는 건물은 흐리게
+    // 탈것 안내판은 카메라가 돌아가도 글자의 앞면을 보인다.
+    for(const e of E.ents)if(e.kind==='ride')e.tag.quaternion.copy(cam.quaternion);
     if (E.decor.length) squashDecor(h.position.x, h.position.z);
     const sight=sightline(h.position.x,h.position.z);
     for(const b of E.tall){

@@ -2,6 +2,39 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 네 차례 개선 중 1차 완료 · 관평동 보행로와 집
+
+[1차 수정판에서 놀기](https://kwangunlee.github.io/hanja-magic-adventure-preview/) · [이전 작업 기준](https://github.com/kwangunlee/hanja-magic-adventure/commit/a0b27558b41eb3335bbb44b18a7cfe2fc4029124)
+
+왼쪽과 오른쪽은 같은 위치와 카메라 각도에서 찍은 WebGL 화면이다. 844×390, 낮은 그래픽 옵션으로 비교했다. 일부 장면에서는 배경을 살펴보려고 화면에 고정된 조작부를 숨겼다.
+
+| 1차 전 | 1차 후 |
+| --- | --- |
+| ![이전 시작 지점](art/review/market/hud-before.png) | ![시작 위치에서 읽을 수 있는 서예 학원 간판](art/review/market/hud-after.png) |
+| ![이전 상점가](art/review/market/street-before.png) | ![카메라를 돌려 본 넓은 보행로](art/review/market/street-after.png) |
+| ![이전 빵집과 문방구](art/review/market/bakery-before.png) | ![바게트, 색연필과 공책이 보이는 진열창](art/review/market/bakery-after.png) |
+| ![이전 저녁 거리](art/review/market/evening-before.png) | ![꽃집, 서예 학원과 오락실의 야간 조명](art/review/market/evening-after.png) |
+| ![이전 5단지 야경](art/review/market/dusk-before.png) | ![현관등, 창살과 정원 디딤돌](art/review/market/dusk-after.png) |
+
+### 바뀐 점과 확인한 버그
+
+- 길 건너 배경 주택 15채가 앞을 가리고 골목에서 이동을 막았다. 상가 앞쪽을 벽돌 보행로로 바꾸고 골목이 이어지는 곳에는 꽃밭을 놓지 않았다. 배경 주택은 이전 저장의 수집물 위치를 계산할 때만 남긴다. 지도 원본과 건물 입구 좌표는 그대로다.
+- 일곱 상점에 입체 진열대와 가게별 상품, 차양, 야간 조명을 넣었다. 간판 글자가 지워지는 사건에서도 상품으로 가게를 찾을 수 있다. 실제로 지워지는 간판 여섯 개와 계속 보이는 오락실 간판을 확인했다. 탈것 이름표는 카메라가 돌아가도 정면을 보인다.
+- 창문에 점처럼 보이는 불빛은 건물별 조명 번호를 화면 픽셀마다 보간할 때 생겼다. 번호를 정수로 복원한 뒤 창문별 점등을 판정한다. 우리 집에는 두 층 창문과 현관등, 진입로 가장자리의 흙과 자갈을 더했다.
+- 잎 40개 중 앞의 4개를 저장한 뒤 재진입했을 때 37개가 나타났다. 이미 주운 위치에서 애니메이션용 난수를 하나 덜 쓰면서 뒤쪽 좌표가 밀렸다. 이제 같은 순서로 난수를 쓰고 중복 위치를 거른다. 이전판의 다른 좌표에서 얻은 잎도 수집 수에 포함한다. 기존 수집 기록과 보상은 지우지 않는다. 예전에 배치가 달라졌던 저장에서는 아직 줍지 않은 잎의 위치가 한 번 바뀔 수 있다.
+
+### 재현과 검수
+
+- 이전 배포본은 미리보기 커밋 `0ddb9d0`의 단일 HTML이다. `GAME_URL=http://127.0.0.1:8766 OLD_HTML=/경로/이전판.html node tests/market.js`로 같은 초기 상태의 잎 40개, 곤충 17마리, 탈것 3개 위치를 대조했다. 4개 수집 뒤 남은 36개 좌표, 전부 수집 뒤 0개, 과거 좌표 기록과 양방향 26개 이동 경로를 확인했다.
+- `walk`에서 133개 지점에서 집으로 이동하고 표식을 눌러 입장했다. `view`로 세 화면 크기에서 이동과 회전, 확대와 축소를 확인했다. `world-art`에서 10개 지역, NPC 모델 22종, 적 18종을 순회했다.
+- `full-playthrough`에서 엔딩과 한자 59자, `side-quests`와 `otter-story`에서 곁가지와 수달 사진 보고를 확인했다. `trail`로 이전판의 임시 저장 세 칸과 가족판 데이터 분리를 확인했고 `byways`로 샛길 여섯 곳의 진행과 중복 보상을 검사했다. 실제 가족 저장에는 접근하지 않았다.
+- 자동 진행 시험에서는 3D 장면을 매 프레임 그리는 작업을 생략했다. 화면 비교는 별도로 단일 HTML에서 실제 WebGL 프레임을 그려 진행했다. 같은 시작 구도의 그리기 요청은 179회에서 172회로 줄었고 삼각형은 228,197개에서 248,461개로 늘었다. 이 수치로 휴대폰의 초당 프레임이나 발열을 판단할 수 없다.
+
+### 다음 작업을 위한 메모
+
+- `js/engine.js`에서 gable, tileRoof, decorTex, winGlowTex, buildDecor, place, loadArea, updateExplore를 변경했다. `js/shopfront.js`를 `index.html`의 world.js 앞에 등록하고 `js/world.js`의 P.shop에서 호출한다. 집은 `js/home.js`의 P.aptdoor와 `js/wayside.js`의 porch를 사용한다.
+- 자체 평가는 96/100으로 유지한다. 야간 장면에서 인물의 표정이 어둡고, 낮은 각도에서는 화면 가장자리에 가까운 지붕이 동료나 작은 물건을 가릴 수 있다. 다음 2차에서는 같은 야경에서 주인공·주민 얼굴, 동물과 동료의 시선과 움직임을 먼저 본다. 3차는 전투·던전·미니게임, 4차는 전체 진행과 저장 복구를 점검한다.
+
 ## 두 손으로 탐험하기
 
 [수정판 플레이](https://kwangunlee.github.io/hanja-magic-adventure-preview/) · [낚시](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=fish) · [곤충](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=bugs) · [인형뽑기](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=claw)

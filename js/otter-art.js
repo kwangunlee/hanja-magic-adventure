@@ -109,6 +109,21 @@
         p.rotation.z=s*(.53+.23*Math.cos(step));
       }
     }
+    if(u.greeting>0){
+      u.greeting=Math.max(0,u.greeting-dt);
+      const a=Math.min(1,u.greeting*3,(2.2-u.greeting)*4);
+      if(!eating&&mode!=='dive'){
+        const wave=Math.sin(12*u.greeting);
+        head.rotation.z+=.28*a;
+        b.position.y+=.12*a;
+        for(const eye of eyes)eye.scale.y*=1-.55*a;
+        const hand=paws[1];
+        hand.position.x+=a*(.128+.062*wave);
+        hand.position.y+=a*(.295+.03*wave);
+        hand.position.z+=.076*a;
+        hand.rotation.z+=a*(1.95+.56*wave);
+      }
+    }
     fish.visible=eating;
     fish.rotation.z=eating?.12*beat:0;
   }

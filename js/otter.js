@@ -107,7 +107,9 @@
     const g = G(), td = today(); td.greet = 1; const w = en.w;
     if (w.st === 'swim' || w.st === 'look') { w.st = 'look'; w.t = 2.4; w.look = 2.4; }
     window.FAM && window.FAM.barkAt(en, pick(['끼익!', '꾸르륵~', '킁킁!', '끽끽!']));
-    await g.run([['narr', pick([`${name()}가 고개를 쏙 내밀고 반겨요!`, `${name()}가 수염을 씰룩씰룩 움직여요.`, `${name()}가 물 위에서 빙그르르 돌았어요!`])]]);
+    en.obj.userData.greeting=2.2;
+    W().spawnWake(en.x,en.z,1.2);
+    g.AU.play('leaf');
     gain(2);
   }
   async function feed(en) {

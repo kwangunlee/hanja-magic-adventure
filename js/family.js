@@ -75,9 +75,15 @@
   const MENU = { 아침: ['따끈한 미역국', '달걀말이', '고소한 누룽지', '김에 싼 밥'], 점심: ['짜장면', '김치볶음밥', '잔치국수', '유부초밥'], 저녁: ['된장찌개', '불고기', '카레라이스', '생선구이'] };
 
   // ---------- 말풍선 ----------
-  const bubbles = new Map();
+  const bubbles = new Map(), recentBarks=new Map();
+  let quietUntil=0;
+  addEventListener('pointerdown',clearBubbles,true);
   function bark(en, text, ms = 2600) {
-    if (!en || !text || AUTO) return; let b = bubbles.get(en);
+    if (!en || !text || AUTO || G().depth || G().E.frozen) return;
+    const now=performance.now();
+    if(now<quietUntil || now<(recentBarks.get(text)||0))return;
+    recentBarks.set(text,now+120000);quietUntil=now+5500;
+    let b = bubbles.get(en);
     if (!b) { b = document.createElement('div'); b.className = 'bark'; document.body.appendChild(b); bubbles.set(en, b); }
     b.textContent = G().fmt ? G().fmt(text) : text; b.style.opacity = 1; b.dataset.until = performance.now() + ms; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
   }

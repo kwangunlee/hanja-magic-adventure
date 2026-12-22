@@ -58,7 +58,7 @@
       <figure><img src="${iconOf(it)}" alt="${nm}"></figure><div>
       <small>${tag}</small>
       <h2>${nm}${fish?' · '+it.cm+'cm':''}</h2>
-      <p>${fish?D().FISH[it.id].desc:TOYS.description(it.id)}</p>
+      <p>${fish?D().FISH[it.id].desc:it.k==='bug'?PLAY.bugNotes[it.id]:TOYS.description(it.id)}</p>
       <p class="prizePlace">${detail}</p>
       <button type="button" class="btn" data-v="ok">돌아가기</button>
       ${againLabel?`<button type="button" class="btn red" data-again>${againLabel}</button>`:''}
@@ -79,6 +79,10 @@
     const record = it.k === 'fish' && !first && it.cm > s.caught[key];
     if (it.k === 'fish') { s.flags.caught_fish = 1; s.caught[key] = Math.max(s.caught[key] || 0, it.cm); }
     else { s.flags[it.k === 'bug' ? 'caught_bug' : 'won_plush'] = 1; s.caught[key] = (s.caught[key] || 0) + 1; }
+    if(it.k==='bug'){
+      GROVE.invite(s);
+      if(s.area==='grove')s.flags['oak_'+it.id]=1;
+    }
     const r = addToBag(it); g.AU.play(first ? 'level' : 'leaf'); g.updateQuest && g.updateQuest(); g.save();
     if (AUTO) { (window.__log || []).push(`[잡음] ${nm}${it.cm ? ' ' + it.cm + 'cm' : ''} → ${r}`); g.updateHud(); return; }
     if (replay && r === 'ok') {
@@ -92,7 +96,7 @@
     }
     const m = g.modal(`<div class="mcard catch" role="dialog" aria-label="${nm}"><div class="ctag">${it.k === 'fish' ? '물고기' : it.k === 'bug' ? '곤충' : '인형'}${first ? ' · 처음 만났어요!' : ''}</div>
       <img class="cicon" src="${iconOf(it)}" alt=""><h2>${nm}${it.cm ? ` <small>${it.cm}cm</small>` : ''}</h2><p class="cstar">${stars(rareOf(it))}</p>
-      <p>${it.k === 'fish' ? D().FISH[it.id].desc : it.k === 'bug' ? D().BUGS[it.id].desc : '푹신푹신한 인형이에요. 집에 가져가 꾸며 봐요.'}</p>
+      <p>${it.k === 'fish' ? D().FISH[it.id].desc : it.k === 'bug' ? (PLAY.bugNotes[it.id]||D().BUGS[it.id].desc) : '푹신푹신한 인형이에요. 집에 가져가 꾸며 봐요.'}</p>
       <p class="note">${r === 'ok' ? `가방에 넣었어요 (${s.bag.length}/${BAG_MAX})` : '가방이 꽉 찼어요! 집에 들러 정리하고 와요.'}</p>
       <div class="row" style="justify-content:center">${r === 'ok' ? '<button class="btn red" type="button" data-v="ok">좋아!</button>' : '<button class="btn" type="button" data-v="ok">놓아주기</button>'}</div></div>`);
     if (first) g.FX.burst(innerWidth / 2, innerHeight * 0.3, '#ffd23f');
@@ -111,7 +115,14 @@
   }
   // 한 파일 수정판의 체험 링크는 보상·결제·저장 경로를 호출하지 않는다.
   async function demo(kind){
-    if(!window.ADVENTURE_PREVIEW || !['fish','claw'].includes(kind) || !document.querySelector('#ov').hidden)return;
+    if(!window.ADVENTURE_PREVIEW || !['fish','claw','bugs'].includes(kind) || !document.querySelector('#ov').hidden)return;
+    if(kind==='bugs'){
+      for(let i=0;;i++){
+        const id=i%2?'stag':'beetle';
+        if(!await PLAY.bug(id,false,true))return;
+        if(!await showPrize({k:'bug',id},'숲의 두 장수','무료 체험 · 가방에는 저장되지 않아요.','다른 곤충'))return;
+      }
+    }
     const fish=kind==='fish',machines=Object.keys(D().MACHINES);
     let n=0;
     for(;;){
@@ -148,49 +159,12 @@
     if (!s.flags.got_net) return say([['say', 'butdol', `${D().BUGS[en.id].name}다! 잠자리채가 있으면 잡을 수 있을 텐데… 집에 가서 동생에게 빌려 보자!`]]);
     if (!s.flags.got_bag) return say([['say', 'butdol', '잡은 곤충을 넣을 가방이 없어. 집에 가서 엄마께 받아 오자!']]);
     if (s.bag.length >= BAG_MAX) return say([['say', 'butdol', '가방이 꽉 찼어. 집에 가서 곤충 채집통에 넣고 오자!']]);
-    freeze(true); const ok = await bugGame(en.id, !!en.data.fly); freeze(false);
+    freeze(true);
+    let ok;
+    try { ok=AUTO || await PLAY.bug(en.id,!!en.data.fly); }
+    finally { freeze(false); }
     if (ok) { const E = g.E; E.scene.remove(en.obj); const i = E.ents.indexOf(en); if (i >= 0) E.ents.splice(i, 1); await gotCatch({ k: 'bug', id: en.id }); }
   }
-  function bugGame(id, fly) {
-    const g = G(); if (AUTO) return Promise.resolve(true);
-    return new Promise(done => {
-      const m = g.modal(`<div class="mcard mini" role="dialog" aria-label="곤충 채집"><button class="btn sm mclose" type="button" data-x>그만하기</button><h2>${D().BUGS[id].name} 잡기</h2>
-        <canvas class="mcv" width="520" height="300"></canvas><p class="mmsg" aria-live="polite">곤충이 가운데 동그라미에 들어올 때 눌러요!</p>
-        <div class="row" style="justify-content:center"><button class="btn red big" type="button" data-b>잡아라!</button></div></div>`);
-      const cv = m.querySelector('canvas'), c = cv.getContext('2d'), msg = m.querySelector('.mmsg'), img = new Image(); img.src = g.EN.icon('bug_' + id);
-      let tries = 3, speed = fly ? 0.75 : 0.45, raf = 0, ended = false, bxy = [0, 0], swing = 0, phase = Math.random() * 6;
-      const finish = r => { if (ended) return; ended = true; cancelAnimationFrame(raf); removeEventListener('keydown', onK, true); setTimeout(() => { g.closeModal(m); done(r); }, r ? 500 : 0); };
-      const cx = 260, cy = 160, R = (window.SKY && window.SKY.weekday().ch) === '木' ? 75 : 60;
-      function press() {
-        if (ended) return; swing = performance.now();
-        const d = Math.hypot(bxy[0] - cx, bxy[1] - cy);
-        if (d < R) { g.AU.play('crit'); msg.textContent = '잡았다!'; finish(true); return; }
-        tries--; g.AU.play('miss'); speed *= 1.15;
-        if (tries <= 0) { msg.textContent = '휘익… 도망가 버렸어요. 다음에 다시 만나요!'; setTimeout(() => finish(false), 900); ended = true; cancelAnimationFrame(raf); removeEventListener('keydown', onK, true); setTimeout(() => { g.closeModal(m); done(false); }, 1100); return; }
-        msg.textContent = `아깝다! 기회가 ${tries}번 남았어요.`;
-      }
-      const onK = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); press(); } };
-      addEventListener('keydown', onK, true);
-      m.querySelector('[data-b]').addEventListener('pointerdown', e => { e.preventDefault(); press(); });
-      cv.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
-      m.querySelector('[data-x]').onclick = () => finish(false);
-      function frame(now) {
-        const W = cv.width, H = cv.height, tt = now / 1000 * speed + phase;
-        const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#d8f4ff'); gr.addColorStop(0.55, '#c8eab0'); gr.addColorStop(1, '#7cc25e'); c.fillStyle = gr; c.fillRect(0, 0, W, H);
-        for (let i = 0; i < 18; i++) { const x = (i * 71) % W, y = H - 30 - (i % 4) * 18; c.fillStyle = ['#ff9ec7', '#ffe066', '#ffffff', '#c7a6ff'][i % 4]; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); c.strokeStyle = '#4c9a3a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y + 6); c.lineTo(x, H); c.stroke(); }
-        const x = cx + Math.sin(tt * 1.3) * 190 + Math.sin(tt * 3.1) * 30, y = cy + Math.sin(tt * 1.9 + 1) * (fly ? 95 : 40) + Math.cos(tt * 4.2) * 12; bxy = [x, y]; cv._bxy = bxy;
-        const inside = Math.hypot(x - cx, y - cy) < R; if (inside) { c.fillStyle = 'rgba(255,230,120,.35)'; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill(); }
-        c.strokeStyle = inside ? '#ffd23f' : 'rgba(255,255,255,.95)'; c.lineWidth = inside ? 8 : 6; c.setLineDash([10, 8]); c.beginPath(); c.arc(cx, cy, R, 0, 7); c.stroke(); c.setLineDash([]);
-        c.strokeStyle = '#1d1714'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, R + 4, 0, 7); c.stroke();
-        if (img.complete) { const s2 = 96 + Math.sin(tt * 20) * (fly ? 6 : 1); c.drawImage(img, x - s2 / 2, y - s2 / 2, s2, s2); }
-        const k = Math.max(0, 1 - (now - swing) / 300); if (k > 0) { c.strokeStyle = 'rgba(255,255,255,' + k + ')'; c.lineWidth = 4; c.beginPath(); c.arc(cx, cy, R * (1.4 - k * 0.4), 0, 7); c.stroke(); }
-        c.fillStyle = '#e8302a'; c.font = '26px Jua, sans-serif'; c.textAlign = 'left'; c.fillText('♥'.repeat(tries), 14, 34);
-        raf = requestAnimationFrame(frame);
-      }
-      raf = requestAnimationFrame(frame);
-    });
-  }
-
   // ---------- 인형뽑기 ----------
   async function claw(mid) {
     const g = G(), s = ensure(), mc = D().MACHINES[mid];

@@ -160,10 +160,10 @@
   function flash(col = '#fff', ms = 260) { const f = $('#flash'); f.style.background = col; f.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: ms }); }
   function floatText(x, y, text, cls = '') { const d = document.createElement('div'); d.className = 'flt ' + cls; d.textContent = text; document.body.appendChild(d); const dx = (Math.random() - 0.5) * 40; d.animate([{ transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.3)`, opacity: 0 }, { transform: `translate(${x + dx * 0.4}px,${y - 46}px) translate(-50%,-50%) scale(1.4)`, opacity: 1, offset: 0.16 }, { transform: `translate(${x + dx * 0.6}px,${y - 38}px) translate(-50%,-50%) scale(.92)`, offset: 0.3 }, { transform: `translate(${x + dx * 0.8}px,${y - 52}px) translate(-50%,-50%) scale(1.05)`, opacity: 1, offset: 0.62 }, { transform: `translate(${x + dx}px,${y - 92}px) translate(-50%,-50%) scale(.9)`, opacity: 0 }], { duration: 1250, easing: 'ease-out' }).onfinish = () => d.remove(); }
   function glyphFly(ch, from, to) { if (AUTO) return Promise.resolve(); return new Promise(res => { const g = document.createElement('div'); g.className = 'glyph'; g.textContent = ch; document.body.appendChild(g); const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 110 }; g.animate([{ transform: `translate(${from.x}px,${from.y}px) translate(-50%,-50%) scale(1.5)`, opacity: 1 }, { transform: `translate(${mid.x}px,${mid.y}px) translate(-50%,-50%) scale(1.15) rotate(-12deg)`, opacity: 1, offset: 0.5 }, { transform: `translate(${to.x}px,${to.y}px) translate(-50%,-50%) scale(.55) rotate(8deg)`, opacity: 0.85 }], { duration: reduced ? 150 : 560, easing: 'cubic-bezier(.45,0,.6,1)' }).onfinish = () => { g.remove(); res(); }; }); }
-  function banner(text, sub, ms = 1700) { if (AUTO) { LOG.push('[알림] ' + text + (sub ? ' / ' + sub : '')); return Promise.resolve(); } const b = document.createElement('div'); b.className = 'banner'; b.innerHTML = `<div>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>`; document.body.appendChild(b); b.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.12 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = () => b.remove(); return wait(ms); }
+  function banner(text, sub, ms = 1700) { if (AUTO) { LOG.push('[알림] ' + text + (sub ? ' / ' + sub : '')); return Promise.resolve(); } if(!ov.hidden)return Promise.resolve(); document.querySelector('.banner')?.finish?.(); const b = document.createElement('div'); b.className = 'banner'; b.innerHTML = `<div>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>`; document.body.appendChild(b); const anim=b.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.12 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }); return new Promise(resolve=>{ b.finish=anim.onfinish=()=>{ b.remove();resolve(); }; }); }
 
   const ov = $('#ov');
-  function modal(html, cls = '') { const m = document.createElement('div'); m.className = 'modal ' + cls; m.innerHTML = html; ov.appendChild(m); ov.hidden = false; return m; }
+  function modal(html, cls = '') { document.querySelector('.banner')?.finish?.(); const m = document.createElement('div'); m.className = 'modal ' + cls; m.innerHTML = html; ov.appendChild(m); ov.hidden = false; return m; }
   function closeModal(m) { m.remove(); if (!ov.children.length) ov.hidden = true; }
   function ask(html, btns, cls = '') { if (AUTO) { LOG.push('[창] ' + html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()); return Promise.resolve(btns[0].v); } return new Promise(res => { const m = modal(`<div class="mcard ${cls}">${html}<div class="row" style="justify-content:center">${btns.map((b, i) => `<button class="btn ${b.c || ''}" type="button" data-i="${i}">${esc(b.t)}</button>`).join('')}</div></div>`); $$('button[data-i]', m).forEach(b => b.onclick = () => { AU.play('click'); closeModal(m); res(btns[+b.dataset.i].v); }); setTimeout(() => $('button[data-i]', m)?.focus(), 50); }); }
 
@@ -175,7 +175,13 @@
 
   // ---------- 대화 ----------
   const dlg = $('#dlg'); let dlgClick = null;
-  dlg.addEventListener('click', () => dlgClick && dlgClick());
+  // 상호작용을 시작한 클릭이 새 대사까지 넘기지 않도록 캡처 단계에서 처리한다.
+  const recentSpeech=new WeakMap(),battleHints=new Set();
+  addEventListener('click',e=>{
+    if(!ov.hidden||!$('#rotate').hidden)return;
+    if(dlgClick){e.preventDefault();e.stopPropagation();dlgClick()}
+    else document.querySelector('.banner')?.finish?.();
+  },true);
   function speakerObj(who) {
     const m = modelOf(who);
     if (EN.mode === 'battle') { const all = [...EN.BT.party, ...EN.BT.foes]; return all.find(o => o.userData.id === m || o.userData.id === who); }
@@ -187,6 +193,11 @@
   function say(who, text, mood) {
     text = fmt(text); const narr = who === 'narr';
     if (AUTO) { LOG.push((narr ? '[해설] ' : nameOf(who) + ': ') + text); return Promise.resolve(); }
+    let recent=recentSpeech.get(S);
+    if(!recent){recent=new Map();recentSpeech.set(S,recent)}
+    const line=who+' '+text,now=performance.now();
+    if(now-(recent.get(line)??-Infinity)<45000 && !narr && EN.mode==='explore')return Promise.resolve();
+    recent.set(line,now);
     dlg.hidden = false; dlg.classList.toggle('narr', narr);
     if (lastObj) { M.setMood(lastObj, null); lastObj = null; }
     if (!narr) {
@@ -196,13 +207,26 @@
       const o = speakerObj(who); if (o) { if (mood) M.setMood(o, mood); EN.act.hop(o, 0.25); lastObj = o; }
       meet(who);
     }
-    const el = $('#dtext'); el.textContent = ''; speak(narr ? 'narr' : who, text);
-    return new Promise(res => {
-      let i = 0, done = false; const chars = [...text]; let tm;
-      const tick = () => { if (done) return; i++; el.textContent = chars.slice(0, i).join(''); if (i % 3 === 0) AU.play('type'); if (i >= chars.length) { done = true; return; } tm = setTimeout(tick, reduced ? 0 : 20); };
-      tm = setTimeout(tick, 50);
-      dlgClick = () => { if (!done) { done = true; clearTimeout(tm); el.textContent = text; return; } dlgClick = null; AU.play('click'); hush(); res(); };
-      dlg.focus({ preventScroll: true });
+    $('#dtext').textContent=text;
+    speak(narr ? 'narr' : who,text);
+    return new Promise(resolve=>{
+      let left=Math.max(3100,1200+[...text].length*(S.voice?255:160)),last=performance.now();
+      const duration=left,bar=document.createElement('i');
+      bar.className='readTime';
+      if(S.autoLines!==false)dlg.querySelector('.dbox').appendChild(bar);
+      const tick=()=>{
+        const now=performance.now();
+        if(!document.hidden&&ov.hidden&&$('#rotate').hidden)left-=Math.min(300,now-last);
+        last=now;bar.style.transform='scaleX('+Math.max(0,left/duration)+')';
+        if(left<=0)finish(false);
+      };
+      const timer=S.autoLines!==false?setInterval(tick,80):null;
+      function finish(manual=true){
+        clearInterval(timer);bar.remove();dlgClick=null;
+        if(manual)AU.play('click');
+        hush();resolve();
+      }
+      dlgClick=finish;dlg.focus({preventScroll:true});
     });
   }
   function hideDlg() { dlg.hidden = true; if (lastObj) { M.setMood(lastObj, null); lastObj = null; } }
@@ -444,9 +468,10 @@
   }
   addEventListener('keydown', e => {
     if (!ov.hidden) return;
+    if (e.repeat && dlgClick)return;
     if ((e.key === 'Enter' || e.key === ' ') && !dlg.hidden) { e.preventDefault(); dlgClick && dlgClick(); return; }
-    if (EN.mode !== 'explore' || depth || e.target.closest?.('input')) return;
-    if (e.target.closest?.('#quest summary') && (e.key === 'Enter' || e.key === ' ')) return;
+    if (EN.mode !== 'explore' || depth || E.camLook || e.target.closest?.('input')) return;
+    if (e.target.closest?.('#quest summary,#groveNote') && (e.key === 'Enter' || e.key === ' ')) return;
     if (e.key === ' ' || e.key === 'Enter' || e.code === 'KeyE') { const n = EN.nearest(); if (n) { e.preventDefault(); interact(n); } }
     if (e.code === 'KeyI' && !e.repeat) $('#hSelf').click();
     if (e.code === 'KeyC' && !e.repeat) $('#hZoom').click();
@@ -464,6 +489,7 @@
     if (depth) return;
     E.target = null;
     if (en.obj && en.kind === 'npc') { const h = E.hero.position; en.obj.rotation.y = Math.atan2(h.x - en.x, h.z - en.z); E.hero.rotation.y = Math.atan2(en.x - h.x, en.z - h.z); }
+    if(en.kind==='npc'&&en.id==='kong'&&S.flags.oak_invite&&await GROVE.offer())return;
     if (en.kind === 'npc') { const tl = en.data.talk || [], t = tl.find(x => reqOk(x.req)); if (window.TOWN_REQ && await window.TOWN_REQ.deliverTo(en)) { updateHud(); updateQuest(); return; } const crit = t && (t.q || (PK.scripts[t.s] || []).some(op => !['say', 'narr', 'focus'].includes(op[0]))); if (!crit && window.TOWN_REQ && await window.TOWN_REQ.talk(en)) { updateHud(); updateQuest(); return; } if (t && !t.q && t === tl[tl.length - 1] && window.FAM && await window.FAM.chat(en, t.s)) return; if (t) await run([['focus', en.x, en.z], ...(PK.scripts[t.s] || [['say', en.id, '…']])]); return; }
     if (en.kind === 'portal') { const p = en.data; AU.play('leaf'); await enterArea(p.to, p.to === 'gp' ? S.area : 'start'); return; }
     { const h = window.LIFE && window.LIFE.interact(en); if (h) { await h; updateHud(); updateQuest(); return; } }
@@ -523,13 +549,38 @@
   // ---------- 퀘스트 ----------
   function mainStep() { const q = PK.quests.find(x => x.main); return q.steps.find(s => !S.flags[s.done] && (!s.req || reqOk(s.req))); }
   function hintText() { const s = mainStep(); return s ? `지금 할 일: ${s.t}` : '동네를 자유롭게 돌아다니며 글자 비석을 찾아보거라.'; }
+  let showKong=false;
+  $('#groveNote').onclick=()=>{
+    showKong=!showKong;$('#quest').open=false;updateQuest();
+  };
   function updateQuest() {
-    const s = mainStep(); const el = $('#quest'); if (!el) return;
+    const s = S.area==='grove'?GROVE.objective(S):mainStep(); const el = $('#quest'); if (!el) return;
     let txt = s ? s.t : '자유 탐험';
     let at = s && s.at ? s.at[S.area] : null;
     if (at === 'dir') { const d = (PK.areas.gp.dirs || []).find(x => !S.flags['dir:' + x.ch]); at = d ? [d.x, d.z] : null; }
     if (!at && s && S.area !== 'gp' && s.at && s.at.gp) { const h = E.ents.find(e => (e.kind === 'portal' || e.kind === 'spot') && e.data.to === 'gp'); if (h) at = [h.x, h.z]; txt += ' (먼저 관평동으로)'; }
-    el.querySelector('b').textContent = fmt(txt);
+    if(E.area?.group==='glwol'){
+      const intro=E.ents.find(e=>e.kind==='trigger'&&e.data.s.endsWith('_intro'));
+      if(intro){
+        at=[intro.x,intro.z];txt=E.area.name+' 입구를 살펴보자';
+      }else if(at&&at[0]>0){
+        const before=E.ents.filter(e=>e.kind==='obstacle'&&e.x<at[0]&&!S.flags['ob:'+e.id]).sort((a,b)=>a.x-b.x)[0];
+        if(before){
+          const task={boulder:'바위를 밀자',gap:'길을 잇자',gate:'문을 열자',firewall:'불길을 끄자',dark:'어둠을 걷자',fog:'안개를 걷자',thorn:'가시를 치우자'};
+          at=[before.x,before.z];txt=before.data.need+' · '+(task[before.data.kind]||'앞길을 열자');
+        }else if(S.area==='fire')txt='동굴에서 火 잎을 되찾자';
+        else if(S.area==='castle')txt='성 안에서 묵왕을 만나자';
+      }
+    }
+    const note=$('#groveNote');
+    note.hidden=!(S.area==='gp'&&S.flags.oak_invite&&!S.flags.oak_done);
+    if(note.hidden)showKong=false;
+    note.textContent=showKong?'원래 이야기 길 안내로 돌아가기':'밤나무산 채집 · 콩이에게 길 안내';
+    if(showKong){
+      const kong=E.ents.find(e=>e.kind==='npc'&&e.id==='kong');
+      if(kong){at=[kong.x,kong.z];txt='놀이터에서 콩이를 만나자'}
+    }
+    el.querySelector('b').textContent=fmt(txt);
     if (EN.mode === 'explore' && E.marker) EN.setMarker(at ? at[0] : null, at ? at[1] : null);
   }
   function updateHud() { const n = $('#hudStats'); if (n) n.textContent = `Lv ${S.lv} · 한자 ${S.learned.length}/${D.ORDER.length} · 잎 ${Object.values(S.leaves || {}).reduce((a, b) => a + b.length, 0)} · 기운 ${typeof S.energy === 'number' ? Math.round(S.energy) : 100}${S.cond && S.cond.well > 0 ? ' · 컨디션 최고' : S.cond && S.cond.full > 0 ? ' · 든든' : ''}${window.FAM && S.flags.p_done ? ' · ' + (window.SKY ? window.SKY.weekday().ch + '요일 ' : '') + (window.SKY && S.area !== 'home' && S.area !== 'arcade' ? window.SKY.icon() + ' ' : '') + window.FAM.clockText(S) : ''}`; }
@@ -591,13 +642,12 @@
     bmsg(stats.retryInk ? '다시 도전! 시작 먹물 +' + stats.retryInk : `${[...new Set(B.en.map(e => e.name))].join(', ')} 나타났다!`); updateUI(); await wait(900);
     if (def.tutorial && !retry) {
       $('#bui').hidden = true;
-      await say('butdol', '아래에 있는 글자 카드를 눌러 봐! 지금은 한 일(一) 카드뿐이야.');
-      await say('butdol', '카드 아래 물방울 수만큼 먹물이 필요해. 一은 먹물을 쓰지 않고 오히려 1칸 채워 줘!');
-      await say('butdol', '다음 턴에는 먹물이 ' + stats.regen + '칸 차올라. 이제 카드를 누르고 회색 글자를 따라 써 봐!');
+      await say('butdol', '一 카드를 누르고 회색 선을 따라 써 봐. 한 일(一)은 먹물도 한 칸 채워 줘!');
       hideDlg(); $('#bui').hidden = false;
     } else if (!retry) {
       const tips = [...new Set(B.en.map(e => e.el))].map(el => { const w = weakTo(el), nm = B.en.find(e => e.el === el).name; return w && S.learned.includes(w) ? `${nm}: ${D.EL_NAME[el]}(${el}) 속성 → ${w}에 약해!` : `${nm}: ${D.EL_NAME[el]}(${el}) 속성`; });
-      bmsg('붓돌이: ' + tips.join(' / ')); await wait(1400);
+      const fresh=tips.filter(t=>!battleHints.has(t));
+      if(fresh.length){fresh.forEach(t=>battleHints.add(t));bmsg(fresh.join(' / '));await wait(850)}
     }
     while (true) {
       B.turn++;
@@ -939,7 +989,7 @@ ${window.LeafBook.strip(S)}
   }
   function openQuests() {
     const rows = PK.quests.filter(q => q.main || reqOk(q.req)).map(q => { const cur = q.steps.find(s => !S.flags[s.done] && (!s.req || reqOk(s.req))); const doneAll = q.steps.every(s => S.flags[s.done] || s.done === 'never'); return `<div class="qrow ${doneAll ? 'done' : ''}"><b>${q.main ? '이야기 · ' : ''}${esc(q.title)}</b>${q.giver ? ` <small>${esc(q.giver)}</small>` : ''}<p>${doneAll ? '완료!' : esc(cur ? cur.t : '조건을 만족하면 이어져요')}</p></div>`; }).join('');
-    const m = modal(`<div class="mcard" role="dialog" aria-label="퀘스트 수첩"><button class="btn sm mclose" type="button" id="qX">닫기</button><h2>퀘스트 수첩</h2>${window.LeafBook.journal(S)}${rows}${window.TOWN_REQ ? window.TOWN_REQ.questRows() : ''}<p class="note">남은 글자 비석: ${steleLeft()}개 · 찢어진 일기장: ${S.diary.length}/${D.DIARY.length}쪽</p></div>`);
+    const m = modal(`<div class="mcard" role="dialog" aria-label="퀘스트 수첩"><button class="btn sm mclose" type="button" id="qX">닫기</button><h2>퀘스트 수첩</h2>${window.LeafBook.journal(S)}${Byways.record(S)}${rows}${window.TOWN_REQ ? window.TOWN_REQ.questRows() : ''}<p class="note">남은 글자 비석: ${steleLeft()}개 · 찢어진 일기장: ${S.diary.length}/${D.DIARY.length}쪽</p></div>`);
     window.LeafBook.bind(m);
     $('#qX', m).onclick = () => { AU.play('click'); closeModal(m); };
   }
@@ -966,6 +1016,7 @@ ${window.LeafBook.strip(S)}
     const m = modal(`<div class="mcard" role="dialog" aria-label="설정" style="width:min(560px,100%)"><button class="btn sm mclose" type="button" id="stX">닫기</button><h2>설정</h2>
 <label class="field"><span>주인공 이름</span><input type="text" id="setName" maxlength="8" value="${esc(S.name)}" autocomplete="off"></label>
 <div class="field"><span>난이도</span><div class="seg">${[['easy', '쉬움', '따라 쓰기 · 힌트 많이'], ['normal', '보통', '따라 쓰기'], ['hard', '어려움', '안 보고 쓰기']].map(([v, t, s]) => `<label><input type="radio" name="sdf" id="sdf-${v}" value="${v}" ${S.diff === v ? 'checked' : ''}><span>${t}<small>${s}</small></span></label>`).join('')}</div></div>
+<div class="field"><span>이야기</span><div class="seg"><label><input type="checkbox" id="sRead" ${S.autoLines!==false?'checked':''}><span>자동 넘김<small>언제든 화면을 눌러 넘길 수 있어요</small></span></label></div></div>
 <div class="field"><span>소리</span><div class="seg"><label><input type="checkbox" id="sBgm" ${S.bgm ? 'checked' : ''}><span>배경 음악</span></label><label><input type="checkbox" id="sSfx" ${S.sfx ? 'checked' : ''}><span>효과음</span></label>${tts ? `<label><input type="checkbox" id="sVoice" ${S.voice ? 'checked' : ''}><span>대사 읽어 주기</span></label>` : ''}</div></div>
 <div class="field"><span>붓 색 <small style="font-family:Jua;color:#8a6a3a">반짝이 잎 ${leafTotal()}개</small></span><div class="seg brushes">${BRUSHES.map(b => { const ok = leafTotal() >= b.need; return `<label${ok ? '' : ' class="lock"'}><input type="radio" name="sbr" value="${b.id}" ${(S.brush || 'ink') === b.id ? 'checked' : ''} ${ok ? '' : 'disabled'}><span><b style="color:${b.col}">筆</b> ${b.name}<small>${ok ? '사용 가능' : '잎 ' + b.need + '개'}</small></span></label>`; }).join('')}</div></div>
 ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><div class="seg"><label><input type="checkbox" id="sAi" ${S.aiChat !== false ? 'checked' : ''}><span>Claude와 자유 대화<small>식구·동네 사람이 상황에 맞게 대답해요 (Claude 사용량을 써요)</small></span></label></div></div>` : ''}
@@ -973,7 +1024,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
 <div class="row" style="justify-content:space-between"><button class="btn sm" type="button" id="stTitle">처음 화면으로</button><button class="btn sm gold" type="button" id="stPlayers">플레이어 바꾸기</button><button class="btn red" type="button" id="stOk">확인</button></div>
 <p class="note">버전 ${VERSION} · 콘텐츠 ${esc(PK.packs.join(', '))}</p></div>`);
     $('#sLow', m).onchange = e => { try { localStorage.setItem('hanja-gfx', e.target.checked ? 'low' : 'high'); } catch (er) { } save(); setTimeout(() => location.reload(), 200); };
-    const apply = () => { if ($('#sAi', m)) S.aiChat = $('#sAi', m).checked; const br = $('input[name=sbr]:checked', m); if (br) { S.brush = br.value; applyBrush(); } const nm = $('#setName', m).value.trim(); if (nm) S.name = nm.slice(0, 8); S.diff = ($('input[name=sdf]:checked', m) || {}).value || S.diff; S.bgm = $('#sBgm', m).checked; S.sfx = $('#sSfx', m).checked; if ($('#sVoice', m)) S.voice = $('#sVoice', m).checked; AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx); if (!S.voice) hush(); save(); updateQuest(); };
+    const apply = () => { S.autoLines=$('#sRead',m).checked; if ($('#sAi', m)) S.aiChat = $('#sAi', m).checked; const br = $('input[name=sbr]:checked', m); if (br) { S.brush = br.value; applyBrush(); } const nm = $('#setName', m).value.trim(); if (nm) S.name = nm.slice(0, 8); S.diff = ($('input[name=sdf]:checked', m) || {}).value || S.diff; S.bgm = $('#sBgm', m).checked; S.sfx = $('#sSfx', m).checked; if ($('#sVoice', m)) S.voice = $('#sVoice', m).checked; AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx); if (!S.voice) hush(); save(); updateQuest(); };
     $('#stX', m).onclick = () => { apply(); AU.play('click'); closeModal(m); };
     $('#stOk', m).onclick = () => { apply(); AU.play('click'); closeModal(m); };
     $('#stTitle', m).onclick = () => { apply(); AU.play('click'); closeModal(m); save(); location.reload(); };
@@ -984,7 +1035,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   function setMenu(open, quiet) { menuBox.classList.toggle('closed', !open); menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); menuBtn.querySelector('span').textContent = open ? '닫기' : '메뉴'; if (open) menuBtn.classList.remove('has-dot'); try { localStorage.setItem('hanja-menu', open ? '1' : '0'); } catch (e) { } if (!quiet) AU.play('click'); }
   menuBtn.onclick = () => setMenu(menuBox.classList.contains('closed'));
   try { setMenu(localStorage.getItem('hanja-menu') === '1', true); } catch (e) { setMenu(false, true); }
-  addEventListener('keydown', e => { if (e.code === 'KeyQ' && EN.mode === 'explore' && !depth && !e.target.closest?.('input,textarea') && ov.hidden) setMenu(menuBox.classList.contains('closed')); });
+  addEventListener('keydown', e => { if (e.code === 'KeyQ' && EN.mode === 'explore' && !E.camLook && !depth && !e.target.closest?.('input,textarea') && ov.hidden) setMenu(menuBox.classList.contains('closed')); });
   // 새 소식 표시: 메뉴가 접혀 있으면 메뉴 단추에도 빨간 점
   function notify(id) { const b = $('#' + id); if (b) b.classList.add('has-dot'); if (menuBox.classList.contains('closed')) menuBtn.classList.add('has-dot'); }
   ['hSelf', 'hBook', 'hBag', 'hQuest', 'hPeople', 'hMap', 'hSet'].forEach(id => $('#' + id).addEventListener('click', () => $('#' + id).classList.remove('has-dot')));

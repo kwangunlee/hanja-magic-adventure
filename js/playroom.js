@@ -24,7 +24,7 @@
     if(stroke){c.strokeStyle=stroke;c.lineWidth=size*.2;c.strokeText(text,x,y)}
     c.fillStyle=fill;c.fillText(text,x,y);
   }
-  function open({kind,title,sub,controls,action,cancel},setup){
+  function open({kind,title,sub,controls,action,cancel,three=false},setup){
     const g=GAME_API;
     return new Promise((resolve,reject)=>{
       const m=g.modal(`<section class="playStage ${kind}" role="dialog" aria-label="${title}" aria-modal="true">
@@ -32,7 +32,11 @@
         <canvas width="1500" height="810" aria-label="${title} 놀이판"></canvas>
         <footer>${controls || ''}<span class="playPrompt" role="status"></span><button type="button" class="playAction" data-b>${action}</button></footer>
       </section>`, 'playOverlay');
-      const find=q=>m.querySelector(q), cv=find('canvas'), c=cv.getContext('2d');
+      const find=q=>m.querySelector(q);
+      let stage;
+      try{if(three)stage=PLAY.studio(find('canvas'))}
+      catch(error){g.closeModal(m);reject(error);return}
+      const cv=stage?.cv||find('canvas'),c=three?null:cv.getContext('2d');
       const msg=find('.playPrompt'),btn=find('[data-b]'),out=find('[data-x]');
       const controller=new AbortController(), listen=(el,ev,fn)=>el.addEventListener(ev,fn,{signal:controller.signal});
       const previous=document.activeElement;
@@ -40,7 +44,7 @@
       let ended=false,raf=0,clock=0,last=0;
       function finish(value,error){
         if(ended)return;
-        ended=true;g.E.playingMini=false;cancelAnimationFrame(raf);controller.abort();g.closeModal(m);
+        ended=true;g.E.playingMini=false;cancelAnimationFrame(raf);controller.abort();stage?.dispose();g.closeModal(m);
         previous?.focus?.({preventScroll:true});
         if(error)reject(error);else resolve(value);
       }
@@ -65,13 +69,17 @@
         listen(el,'click',e=>{if(e.detail===0 && !el.disabled){press();lift?.()}});
       }
       try{
-        const play=setup({g,c,cv,find,btn,finish,message,hold,listen,point});
+        const play=setup({g,c,cv,stage,find,btn,finish,message,hold,listen,point});
         const quit=()=>{if(!out.disabled)finish(cancel)};
+        // 느린 장치에서도 손을 떼기 전에 들어온 취소를 보상보다 먼저 처리한다.
+        listen(out,'pointerdown',e=>{
+          if(e.button===0&&!out.disabled){e.preventDefault();quit()}
+        });
         out.onclick=quit;
         const key=e=>{
           if(e.code==='Escape'){e.preventDefault();quit();return}
           if(e.target===out && ['Space','Enter'].includes(e.code))return;
-          if(!['Space','Enter','ArrowLeft','ArrowRight','ArrowDown'].includes(e.code))return;
+          if(!['Space','Enter','ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.code))return;
           e.preventDefault();if(!e.repeat)play.key?.(e.code,e.type==='keydown');
         };
         listen(window,'keydown',key);listen(window,'keyup',key);
@@ -79,11 +87,14 @@
         listen(document,'visibilitychange',()=>{last=0;play.reset?.()});
         function frame(time){
           if(ended)return;
-          const dt=last?clamp((time-last)/1000,0,.075):0;
-          last=time;clock+=dt;
+          const elapsed=last?clamp((time-last)/1000,0,.36):0;
+          const steps=Math.max(1,Math.ceil(elapsed/.055)),dt=elapsed/steps;
+          last=time;
           try{
-            c.setTransform(1.5,0,0,1.5,0,0);c.save();
-            play.frame(dt,clock);c.restore();
+            if(c){c.setTransform(1.5,0,0,1.5,0,0);c.save();}
+            for(let n=0;n<steps&&!ended;n++){clock+=dt;play.frame(dt,clock)}
+            c?.restore();
+            if(!ended)stage?.draw(elapsed);
             if(!ended)raf=requestAnimationFrame(frame);
           }catch(error){finish(null,error)}
         }

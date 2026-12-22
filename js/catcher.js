@@ -1,182 +1,248 @@
-// 캐치팡팡 · 손으로 고른 인형의 중앙에 정렬하고, 배출구에 도착해야 결제한다.
+// 3축 레일과 관절 세 개가 있는 캐치팡팡. 조이스틱을 놓으면 가까운 인형으로 정렬한다.
 (() => {
-  const {open,clamp,ease,box,grad,ellipse,glint,label}=PLAY;
-  const themes={
-    m1:['#61277a','#e46ab4','#ffd1c2','#ff548e','#ffc5dc'],
-    m2:['#303777','#5183e1','#90f7ea','#47beef','#b9fbff'],
-    m3:['#26174f','#7346ca','#eea9f4','#9969ff','#dec9ff']
-  };
-  const position=i=>288+i*180;
-  function cabinet(id){
-    const [top,mid,end,pink,light]=themes[id],cv=document.createElement('canvas');
-    cv.width=1500;cv.height=810;
-    const c=cv.getContext('2d');c.scale(1.5,1.5);
-    c.fillStyle=grad(c,0,430,top,mid,end);c.fillRect(0,0,1000,540);
-    // 유리창 너머 밤하늘, 달과 낮은 구름
-    for(let j=0;j<88;j++)ellipse(c,(j*139)%980+10,64+(j*73)%262,1+j%2,1+j%2,'#fffafca6');
-    c.save();c.translate(799,163);c.rotate(-.4);
-    ellipse(c,0,0,49,49,grad(c,-48,96,'#fffab3','#ffa863'));
-    c.beginPath();c.ellipse(0,0,79,15,0,0,Math.PI);c.lineWidth=8;c.strokeStyle='#fffac2';c.stroke();c.restore();
-    for(let i=0;i<20;i++) {
-      ellipse(c,62*i,312+Math.cos(i*7)*18,74,49+(i*7)%43,'#ffffff40');
-      ellipse(c,62*i,363+Math.sin(i*5)*19,75,76,'#fffbee55');
-    }
-    c.beginPath();c.moveTo(23,69);c.quadraticCurveTo(164,235,352,70);c.strokeStyle='#ffe4cc';c.lineWidth=3;c.stroke();
-    for(let j=1;j<=7;j++){
-      const k=j/8;
-      const x=23+282*k+47*k*k,y=69+330*k*(1-k);
-      c.save();c.translate(x,y);c.rotate(.75-1.5*k);
-      c.fillStyle=['#fdcf63','#ff85b3','#78eee5'][j%3];c.beginPath();c.moveTo(-15,-2);c.lineTo(15,-2);c.lineTo(0,28);c.fill();c.restore();
-    }
-    for(const side of [0,974]){
-      box(c,side,0,26,460,4,pink);
-      for(let j=0;j<12;j++)ellipse(c,side+13,65+31*j,5,7,'#fff8ba');
-    }
-    box(c,0,0,1000,85,0,grad(c,0,85,top,mid,pink));
-    box(c,0,69,1000,12,3,grad(c,69,12,'#fff','#b6c3f3','#694781'));
-    box(c,0,81,1000,7,2,'#442056');
-    for(let x=34;x<1000;x+=38)ellipse(c,x,63,5,3,'#ffe7a7');
-    // 볼풀과 받침대
-    for(let i=0;i<41;i++){
-      const x=34+i*24,y=367+10*Math.cos(i*7);
-      ellipse(c,x,y,19,19,grad(c,y-19,38,'#fffbd5',[pink,'#56dce9','#ef94f9','#ffb422'][i%4]));
-      ellipse(c,x-5,y-8,5,3,'#fffc');
-    }
-    box(c,0,378,1000,72,0,grad(c,378,72,light,pink,top));
-    box(c,0,379,1000,6,2,'#fff6db');
-    for(let i=0;i<4;i++){
-      const x=position(i);
-      ellipse(c,x,371,79,13,'#47245377');
-      box(c,x-74,361,148,14,7,light,top,2);
-      ellipse(c,x,361,73,11,'#fff6ec');
-      ellipse(c,x,361,63,7,'#90477677');
-    }
-    box(c,45,301,150,128,22,light,'#592055',5);
-    box(c,56,312,128,104,16,grad(c,312,104,'#241540','#583367'),'#fff5d6',4);
-    label(c,'선물 받는 곳',120,397,20,'#fff4c0');
-    for(const dy of [0,14]){
-      c.strokeStyle='#ffda58';c.lineWidth=7;c.lineJoin='round';c.beginPath();
-      c.moveTo(98,333+dy);c.lineTo(120,345+dy);c.lineTo(142,333+dy);c.stroke();
-    }
-    return cv;
-  }
-  function drawToy(c,id,x,y,size,angle=0) {
-    const pic=TOYS.sprite(id);
-    if(!pic)return;
-    c.save();c.translate(x,y);c.rotate(angle);c.drawImage(pic.cv,-size/2,-size/2,size,size);c.restore();
-  }
-  function gripper(c,x,y,closed,theme,held,rotation){
-    const [,,,,light]=theme;
-    c.save();c.translate(x,0);
-    box(c,-9,73,18,y-70,6,'#452147');
-    box(c,-4,73,7,y-70,2,'#b4b9e5');
-    for(let y0=85;y0<y-10;y0+=10)box(c,-11,y0,22,5,2,'#614565');
-    box(c,-52,63,104,26,10,grad(c,63,26,'#fff','#bebddd','#737096'),'#492953',3);
-    for(const dx of [-36,36])ellipse(c,dx,76,6,6,'#713d76');
-    c.translate(0,y);
-    if(held)drawToy(c,held,0,78,149,rotation);
-    for(const s of [-1,1]){
-      c.save();c.scale(s,1);
-      const elbow=87-closed*17,tip=72-closed*36;
-      const steel=grad(c,5,115,'#fdf5ff','#a9b6dd','#effdff','#7f78be');
-      c.beginPath();c.moveTo(22,6);c.lineTo(elbow,53);c.lineTo(elbow-3,91);c.lineTo(tip,109);
-      c.lineCap='round';c.lineJoin='round';
-      for(const [col,w] of [['#493052',19],[steel,12]]){c.lineWidth=w;c.strokeStyle=col;c.stroke()}
-      ellipse(c,elbow,53,12,12,'#402547');ellipse(c,elbow,53,8,8,'#ffcf65');ellipse(c,elbow-2,51,3,3,'#fff');
-      ellipse(c,tip,109,9,10,theme[3]);c.restore();
-    }
-    box(c,-43,-17,86,42,18,grad(c,-17,42,'#fff6f2',light,theme[3]),'#452449',4);
-    box(c,-26,-9,52,24,11,'#452449');
-    for(const dx of [-10,10])ellipse(c,dx,2,3,5,'#ffe766');
-    c.restore();
-  }
-  async function play(mid,demo=false){
-    const data=LIFE_DATA.MACHINES[mid],s=GAME_API.S;
-    if(!TOYS.sheet.naturalWidth){try{await TOYS.sheet.decode()}catch{await GAME_API.banner('인형을 불러오지 못했어요','다시 열어 봐요');return null}}
-    const list=data.set;
-    return open({kind:'machine',title:data.name,sub:demo?'무료 체험':'동전 <b>'+s.coins+'</b>개 · 성공하면 '+data.cost+'개',action:'뽑기!',cancel:null,
-      controls:'<button type="button" data-dir="-1" aria-label="왼쪽">◀</button><button type="button" data-dir="1" aria-label="오른쪽">▶</button>'},
-    ({g,c,cv,find,btn,finish,listen,message,point})=>{
-      const bg=cabinet(mid), theme=themes[mid],arrows=[find('[data-dir="-1"]'),find('[data-dir="1"]')];
-      let selected=0,x=position(0),state='aim',elapsed=0,from=x;
-      const title=()=>LIFE_DATA.PLUSH[list[selected]].replace(' 인형','');
-      function hint(){
-        if(!demo&&s.coins<data.cost){message('동전이 부족해요. 반짝이 잎을 모아 와요.','동전 부족');btn.disabled=true}
-        else message('인형을 톡 눌러 골라요.','뽑기!');
+  const {open,clamp,ease}=PLAY,pi=Math.PI;
+  const places=[[-1.97,-.76],[-.36,1.05],[1.38,-.95],[2.92,.92]];
+  const themes={m1:['#c52f65','#ff7593','#672465','#ffd79f'],m2:['#1467a3','#47cad7','#293672','#fff5bd'],m3:['#6132b3','#b396fe','#372059','#75f5f8']};
+  function cabinet(s,mid){
+    const {T,scene,cam,texture,material,flat,group,box,ball,plane,cylinder,rod,ring,shadow,mesh,own,tube,light}=s;
+    const [base,pastel,dark,accent]=themes[mid],cream='#fff3d7';
+    const gloss=material(base,{roughness:.18}),milk=material(cream,{roughness:.28});
+    const chrome=material('#bfd9ea',{metalness:.34,roughness:.21});
+    const bulb=flat('#fff9cf'),rim=flat(accent),glass=material('#b4e9ff',{opacity:.11,transparent:true,depthWrite:false,side:T.DoubleSide});
+    light('#fff6ff','#fecadf');
+    scene.background=new T.Color(dark);
+    const sky=texture(1024,512,(c,w,h)=>{
+      c.fillStyle=PLAY.grad(c,0,h,dark,base,pastel);c.fillRect(0,0,w,h);
+      for(let i=0;i<100;i++)PLAY.glint(c,i*319%w,i*79%h,i%9+2,'#fff3c7ab');
+      for(let i=0;i<19;i++)PLAY.ellipse(c,i*61,513-i%3*21,102,88,'#fff5daaa');
+    });
+    plane(scene,flat('white',{map:sky}),0,2.8,-3.49,12,7);
+    box(scene,pastel,0,-.19,0,11.9,.36,7);
+    for(const k of [-1,1]){
+      box(scene,glass,k*5.31,2,0,.04,5,6.1);
+      for(const z of [-3.25,2.6]){
+        cylinder(scene,gloss,k*5.32,2.4,z,.23,5.6);
+        cylinder(scene,rim,k*5.26,2.35,z+.19,.033,5.2);
       }
-      hint();
+      for(let i=0;i<15;i++)ball(scene,bulb,k*4.98,i*.34,-3.2,.088);
+      box(scene,gloss,k*5.3,.21,0,.43,.41,6.8);
+      box(scene,rim,k*5.3,.45,0,.34,.09,6.8);
+    }
+    for(let i=0;i<31;i++){
+      const x=i*.36-5.4;
+      ball(scene,bulb,x,.42,-3.01,.078);
+      if(i%2===0)ball(scene,[pastel,cream,'#ffc445','#9cdfe7'][i%7%4],x,.07,-2.74,.37);
+    }
+    // 인형 배출구 앞의 빛나는 난간과 선물 통로
+    box(scene,gloss,0,-.28,2.61,12,.67,.32);
+    box(scene,rim,0,.08,2.61,12,.075,.3);
+    box(scene,glass,0,.49,2.58,11,.76,.03);
+    box(scene,chrome,0,.88,2.58,11,.041,.047);
+    for(let j=0;j<2;j++){
+      const m=flat('white',{transparent:true,opacity:.12,depthWrite:false});
+      plane(scene,m,-4.29+j*.29,2.7,2.55,j ? .065:.21,6).rotation.z=-.37;
+    }
+    // 별 장식
+    const star=(x,y,z,r,col)=>{
+      const path=new T.Shape();
+      for(let i=0;i<10;i++){
+        const a=i*pi/5,k=i%2?r*.5:r;
+        path[i?'lineTo':'moveTo'](k*Math.sin(a),k*Math.cos(a));
+      }
+      path.closePath();
+      return mesh(scene,own(new T.ExtrudeGeometry(path,{depth:.11,bevelThickness:.045,bevelSize:.04,bevelSegments:3})),col,[x,y,z]);
+    };
+    const stars=[star(-3.85,2.95,-3,.7,'#ffcc47'),star(3.82,2.4,-3,.45,accent),star(.18,3.34,-3,.35,cream)];
+    for(const st of stars)rod(scene,accent,[st.position.x,st.position.y,-3.08],[st.position.x,5,-3.08],.014);
+    const chute=group(scene,-3.62,0,1.05);
+    cylinder(chute,base,0,.32,0,1.06,.68);
+    cylinder(chute,flat('#371835'),0,.673,0,.91,.02);
+    ring(chute,rim,0,.69,0,1.01,.09).rotation.x=pi/2;
+    ring(chute,milk,0,.54,0,1.07,.05).rotation.x=pi/2;
+    const sign=texture(384,96,(c,w,h)=>{
+      c.fillStyle=dark;c.fillRect(0,0,w,h);
+      PLAY.label(c,'선물 받는 곳',192,68,54,'#fff7c9');
+    });
+    plane(chute,flat('white',{map:sign}),0,.33,1.09,1.72,.43);
+    const toys=LIFE_DATA.MACHINES[mid].set.map((id,i)=>{
+      const [x,z]=places[i],y=z<0 ? .51:.08;
+      const pad=group(scene,x,y,z);
+      cylinder(pad,milk,0,-.11,0,1,.19);
+      cylinder(pad,gloss,0,-.38,0,.96,.4);
+      ring(pad,rim,0,-.17,0,.99,.037).rotation.x=pi/2;
+      shadow(pad,0,.007,.04,1.98,1.68);
+      const halo=ring(pad,bulb,0,.025,0,.98,.054);halo.rotation.x=pi/2;
+      const toy=TOYS.doll(id);
+      // 짧은 보풀과 가장자리의 부드러운 역광
+      const felt=material('white',{vertexColors:true,roughness:.96});
+      felt.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <output_fragment>',`
+          float fiber=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);
+          outgoingLight*=.92+.16*fiber;
+          outgoingLight+=vec3(.24,.17,.14)*pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
+          #include <output_fragment>`);
+      };
+      toy.children[0].material=felt;
+      toy.position.set(x,y,z);toy.rotation.set(-.12,-x*.105,0);
+      scene.add(toy);
+      return {toy,x,y,z,halo};
+    });
+    for(let i=0;i<24;i++){
+      const x=((i*79)%23)/2.35-4.8,z=i%2?-2.18:2.1;
+      if(x<-2&&z>0)continue;
+      ball(scene,[cream,'#67d9d5','#ffcf48',base][i%4],x,.14,z,.21);
+    }
+    // 좌우 레일, 앞뒤 이동 받침과 늘어나는 강철 줄
+    const rail=group(scene);
+    for(const z of [-.16,.16])rod(rail,chrome,[-6,4.41,z],[6,4.41,z],.075);
+    box(rail,gloss,0,4.61,0,12,.32,.47);
+    box(rail,rim,0,4.54,.248,12,.061,.04);
+    const car=group(rail);
+    box(car,chrome,0,4.33,0,1,.36,.68);
+    for(const x of [-.31,.31])ball(car,dark,x,4.42,.33,.108);
+    const cable=cylinder(car,'#394358',0,0,0,.055,1);
+    const head=group(car);
+    cylinder(head,chrome,0,.33,0,.22,.34);
+    ball(head,milk,0,0,0,.48,.38,.48);
+    cylinder(head,gloss,0,-.07,0,.5,.24);
+    ring(head,rim,0,-.19,0,.48,.037).rotation.x=pi/2;
+    ball(head,'#27213f',0,.014,.43,.326,.184,.12);
+    for(const k of [-1,1])ball(head,bulb,k*.126,.033,.547,.036,.076,.02);
+    const fingers=[];
+    for(let i=0;i<3;i++){
+      const axle=group(head);axle.rotation.y=i*2*pi/3+pi/6;
+      const arm=group(axle,0,-.2,.31);
+      const joint=group(arm,0,-.9,.36);
+      rod(arm,chrome,[0,0,0],[0,-.9,.36],.083);
+      ball(arm,dark,0,-.9,.36,.133);
+      ball(arm,accent,.065,-.9,.36,.091);
+      tube(joint,chrome,[[0,0,0],[0,-.39,.02],[0,-.74,-.14],[0,-.86,-.36]],.075);
+      ball(joint,gloss,0,-.86,-.36,.103,.096,.15);
+      fingers.push({arm,joint});
+    }
+    function place(x,y,z,grip,sway,above){
+      for(const part of rail.children)part.visible=part===car||!above;
+      for(const part of car.children)part.visible=part===head||!above;
+      rail.position.z=z;car.position.x=x;head.position.y=y;
+      head.rotation.z=sway;
+      cable.position.y=(4.34+y)/2;cable.scale.y=Math.max(.02,4.35-y);
+      for(const {arm,joint} of fingers){arm.rotation.x=-.39+.38*grip;joint.rotation.x=.07+.07*grip}
+    }
+    cam.position.set(0,5.68,9.65);cam.lookAt(0,1.85,0);
+    return {stars,toys,place};
+  }
+  PLAY.claw=(mid,demo=false)=>{
+    const data=LIFE_DATA.MACHINES[mid],s=GAME_API.S;
+    return open({three:true,kind:'machine',title:data.name,sub:demo?'무료 체험':'동전 <b>'+s.coins+'</b>개 · 한 번에 '+data.cost+'개',action:'뽑기!',cancel:null,
+      controls:'<div class="railPad" aria-label="집게 이동"><i></i></div><button data-view aria-label="위에서 보기">위에서</button>'},
+    ({g,cv,stage,find,btn,finish,listen,message,point})=>{
+      const {cam,vec,project}=stage,{stars,toys,place}=cabinet(stage,mid);
+      const pad=find('.railPad'),view=find('[data-view]');
+      let index=0,x=toys[0].x,z=toys[0].z,y=3.68,age=0,state='aim',fromX,fromZ;
+      let stick=null,dx=0,dz=0,above=false,angle=0,follow=0;
+      const name=()=>LIFE_DATA.PLUSH[data.set[index]].replace(' 인형','');
+      const can=()=>demo||(s.coins>=data.cost&&s.bag.length<LIFE.BAG_MAX);
+      btn.disabled=!can();
       function select(i){
         if(state!=='aim')return;
-        selected=(i+list.length)%list.length;g.AU.play('stroke',selected);
-        if(!btn.disabled)message(title()+' 선택! 집게가 가운데로 맞춰져요.','뽑기!');
+        index=(i+toys.length)%toys.length;
+        if(!btn.disabled)message(name()+' 선택!','뽑기!');
       }
+      if(can())message('인형을 톡 누르거나 집게를 움직여요.','뽑기!');
+      else message('동전을 모아 와요.','동전 부족');
+      function nearest(distance){
+        let best=Infinity,n=index;
+        toys.forEach((v,i)=>{const d=distance(v);if(d<best){best=d;n=i}});
+        if(n!==index||!stick)select(n);
+      }
+      function release(){stick=null;dx=dz=0;pad.firstChild.style.transform=''}
+      function slide(e){
+        if(e.pointerId!==stick)return;
+        const b=pad.getBoundingClientRect(),r=b.width*.3;
+        dx=(e.clientX-b.left-b.width/2)/r;dz=(e.clientY-b.top-b.height/2)/r;
+        const n=Math.max(1,Math.hypot(dx,dz));dx/=n;dz/=n;
+        pad.firstChild.style.transform='translate('+dx*r+'px,'+dz*r+'px)';
+      }
+      pad.onpointerdown=e=>{if(state==='aim'){stick=e.pointerId;pad.setPointerCapture(stick);slide(e)}};
+      pad.onpointermove=slide;pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=release;
+      view.onclick=()=>{above=!above;view.textContent=above?'앞에서':'위에서';btn.focus({preventScroll:true})};
+      listen(cv,'pointerdown',e=>{
+        if(state!=='aim')return;
+        const [a,b]=point(e);
+        nearest(({x,y,z})=>{const [u,v]=project(vec(x,y+.97,z));return Math.hypot(u-a,v-b)});
+        g.AU.play('stroke',index);
+      });
+      const next=n=>{state=n;age=0;cv.dataset.state=n};
       function drop(){
-        if(state!=='aim'||(!demo&&(s.coins<data.cost||s.bag.length>=LIFE.BAG_MAX)))return;
-        g.AU.play('click');state='align';elapsed=0;from=x;
-        arrows.forEach(b=>b.disabled=true);btn.disabled=true;
-        message('집게가 '+title()+' 쪽으로 가요!','두근두근');
+        if(state!=='aim'||!can())return;
+        release();above=false;btn.disabled=view.disabled=true;
+        fromX=x;fromZ=z;next('align');g.AU.play('click');
+        message(name()+' 쪽으로 가요.','두근두근');
       }
-      arrows.forEach(el=>el.onclick=()=>select(selected+Number(el.dataset.dir)));
       btn.onclick=drop;
-      listen(cv,'pointerdown',e=>{const [px,py]=point(e);if(px>190&&py>137&&py<442)select(clamp(Math.round((px-288)/180),0,list.length-1))});
-      const next=name=>{elapsed=0;state=name};
       return {
+        reset:release,
         key(code,down){
-          if(!down)return;
-          if(code==='ArrowLeft')select(selected-1);
-          else if(code==='ArrowRight')select(selected+1);
-          else if(arrows.includes(document.activeElement)&&code!=='ArrowDown')document.activeElement.click();
+          if(!down||state!=='aim')return;
+          if(code==='ArrowLeft'||code==='ArrowRight')select(index+(code==='ArrowLeft'?-1:1));
+          else if(code==='ArrowUp'||code==='ArrowDown')select((index&2)+(code==='ArrowDown'?1:0));
+          else if(document.activeElement===view)view.click();
           else drop();
         },
         frame(dt,t){
-          elapsed+=dt;
-          const dest=position(selected),item=list[selected];
-          let y=117,closed=0,carrying=false,fall=false,tilt=0;
+          age+=dt;
+          const target=toys[index],start=target.y+2.28,peak=3.68;
+          let grip=0,sway=0,held=false;
+          const phase=duration=>ease(clamp(age/duration));
           switch(state){
-            case 'aim': x+=(dest-x)*(1-Math.exp(-13*dt));break;
-            case 'align':
-              x=from+(dest-from)*ease(clamp(elapsed/.33));
-              if(elapsed>=.33){next('down');g.AU.play('stroke',1)}break;
-            case 'down':
-              y+=94*ease(clamp(elapsed/.55));
-              if(elapsed>=.55)next('hug');break;
+            case 'aim':
+              if(stick!==null){
+                x=clamp(x+dx*dt*4.5,-2.3,3.3);z=clamp(z+dz*dt*3,-1.52,1.42);
+                nearest(o=>Math.hypot(o.x-x,o.z-z));
+              }else{x+=(target.x-x)*(1-Math.exp(-11*dt));z+=(target.z-z)*(1-Math.exp(-11*dt))}
+              sway=.04*Math.sin(t*3);break;
+            case 'align':{
+              const k=phase(.45);x=fromX+(target.x-fromX)*k;z=fromZ+(target.z-fromZ)*k;
+              if(k===1){next('down');g.AU.play('stroke',1)}break;
+            }
+            case 'down':y=peak+(start-peak)*phase(.64);if(age>=.64)next('hug');break;
             case 'hug':
-              y=211;closed=ease(clamp(elapsed/.32));
-              if(elapsed>=.32){next('lift');g.AU.play('buff');message('포근하게 꼭 안았어요!','올라가요')}break;
+              grip=phase(.36);
+              if(grip===1){next('lift');g.AU.play('buff');message('꼭 안았어요!','올라가요')}break;
             case 'lift':
-              closed=1;carrying=true;y=211-94*ease(clamp(elapsed/.52));
-              if(elapsed>=.52)next('carry');break;
-            case 'carry': {
-              const k=clamp(elapsed/(.48+(dest-120)/1080));
-              closed=1;carrying=true;x=dest+(120-dest)*ease(k);tilt=-.14*Math.sin(k*2*Math.PI);
-              if(k>=1)next('release');break;
+              held=true;grip=1;y=start+(peak-start)*phase(.61);
+              if(age>=.61)next('carry');break;
+            case 'carry':{
+              held=true;grip=1;
+              const k=phase(.8+Math.abs(target.x+3.62)*.076);
+              x=target.x+(-3.62-target.x)*k;z=target.z+(1.05-target.z)*k;
+              sway=-.13*Math.sin(k*2*pi);if(k===1)next('release');break;
             }
             case 'release':
-              closed=1-clamp(elapsed/.24);fall=true;
-              if(elapsed>=.62){g.AU.play('win');finish(item);return}
+              grip=1-phase(.24);
+              if(age>=.77){g.AU.play('win');finish(data.set[index]);return}
           }
           cv.dataset.state=state;
-          c.drawImage(bg,0,0,1000,540);
-          for(let j=0;j<20;j++)glint(c,31+(j*131)%938,112+(j*71)%214,7+5*Math.sin(t*3+j),'#fff2c5');
-          for(let i=0;i<list.length;i++){
-            const px=position(i),is=i===selected,active=is&&['aim','align'].includes(state);
-            if(active){
-              c.save();c.shadowBlur=17;c.shadowColor='#fffbb0';
-              ellipse(c,px,287,86,86,'#fff8a75c');c.strokeStyle='#fff995';c.lineWidth=3;c.setLineDash([10,6]);c.lineDashOffset=-20*t;c.stroke();c.restore();
-            }
-            if(!is||(!carrying&&!fall))drawToy(c,list[i],px,289,149,active ? .045*Math.sin(t*3):0);
-            box(c,px-65,390,130,40,20,active?'#ffdf62':'#4c285c',active?'#fffade':theme[4],2.5);
-            label(c,LIFE_DATA.PLUSH[list[i]].replace(' 인형',''),px,418,25,active?'#56204d':'#fff5f3');
-          }
-          if(fall){
-            c.save();c.beginPath();c.rect(0,0,230,415);c.clip();
-            drawToy(c,item,x,195+340*elapsed*elapsed*2.4,149*(1-.5*elapsed),.45*elapsed);
-            c.restore();
-          }
-          gripper(c,x,y,closed,theme,carrying?item:null,tilt);
+          toys.forEach((v,i)=>{
+            const active=i===index;
+            v.halo.visible=active&&state==='aim';v.halo.scale.setScalar(.97+Math.sin(t*6)*.04);
+            if(!active)return;
+            if(held||state==='release'){
+              const drop=state==='release'?Math.max(0,age-.12):0;
+              v.toy.position.set(x+1.6*sway,y-2.28-6*drop*drop,z);
+              v.toy.rotation.z=sway;v.toy.visible=v.toy.position.y>-.27;
+              v.toy.scale.setScalar(1-.58*clamp(drop*2));
+            }else v.toy.scale.set(1,1-.045*grip,1);
+          });
+          stars.forEach((o,i)=>o.rotation.z=.24*Math.sin(t*1.4+i));
+          place(x,y,z,grip,sway,angle>.44);
+          const smooth=1-Math.exp(-dt*5);
+          angle+=((above?1:0)-angle)*smooth;
+          follow+=((held||state==='release'?1:0)-follow)*smooth;
+          cam.position.set(x*.32,5.48+5.35*angle-.97*follow,9.65-4.79*angle-1.12*follow);
+          cam.lookAt(x*(.08+.45*follow),1.61-.42*angle+.29*follow,0);
         }
       };
     });
-  }
-  PLAY.claw=play;
+  };
 })();

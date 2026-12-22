@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
     const p = await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));
-    p.setDefaultTimeout(45000);
+    p.setDefaultTimeout(90000);
     const tap = selector => p.locator(selector).tap();
     const state = name => p.waitForSelector('.playStage canvas[data-state="'+name+'"]');
     const spot = (type,machine='m1') => p.evaluate(([type,machine])=>{
@@ -20,7 +20,20 @@ const { chromium } = require('playwright');
       Object.assign(__game.S,{flags:{p_done:1,got_rod:1,got_bag:1},learned:['一'],deck:['一'],coins:5});
       LIFE.ensure();document.querySelector('#title').hidden=true;GAME_API.save();
     });
-    await spot('claw');await state('aim');await tap('[data-b]');await state('lift');await tap('[data-x]');
+    await spot('claw');await state('aim');
+    // 원격 브라우저의 왕복 지연에 관계없이 lift의 첫 프레임에 취소를 보낸다.
+    await p.evaluate(()=>{
+      const cv=document.querySelector('.playStage canvas'),exit=document.querySelector('[data-x]');
+      const observer=new MutationObserver(()=>{
+        if(cv.dataset.state!=='lift')return;
+        observer.disconnect();
+        exit.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'touch',button:0}));
+      });
+      observer.observe(cv,{attributeFilter:['data-state']});
+    });
+    await tap('[data-b]');
+    await p.waitForSelector('.playStage',{state:'detached'});
+    assert.equal(await p.locator('.prizeCard').count(),0);
     assert.equal((await saved()).coins,5);
     assert.deepEqual((await saved()).bag,[]);
     await spot('claw');await state('aim');

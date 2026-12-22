@@ -250,3 +250,66 @@ body:has(.playOverlay,.prizeOverlay) #rotate{display:none}
 .toyShelf:not(:empty){display:flex;flex-wrap:wrap;justify-content:center;gap:10px;background:linear-gradient(#fff8e7,#ffe0bc);border-radius:14px;border-bottom:5px solid #cf8658;padding:8px 4px;margin:6px 0 12px}
 .toyShelf div{display:grid;text-align:center;font-size:17px;color:#623835}
 .toyShelf img{width:78px;margin:auto;filter:drop-shadow(0 3px 2px #71373450)}
+
+/* 이동과 대사 */
+#hud{--pad:clamp(92px,29vmin,146px);--inset:max(16px,env(safe-area-inset-right))}
+#stick{position:absolute;right:var(--inset);bottom:max(16px,env(safe-area-inset-bottom));width:var(--pad);aspect-ratio:1;border:2px solid #fff3caad;border-radius:50%;box-shadow:inset 0 0 0 4px #16405361,0 3px 8px #142c4352;background:radial-gradient(#133d50ad,#19334963);touch-action:none;user-select:none;cursor:grab}
+#stick svg{position:absolute;inset:0;width:100%;fill:none;stroke:#fffbe0;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#stick b{position:absolute;inset:28%;border-radius:50%;box-shadow:0 3px 0 #64412b,0 6px 9px #071f43ac,inset 0 -4px 0 #118184;background:radial-gradient(circle at 38% 22%,#86f8d4,#179e9c 78%);border:3px solid #ffeac3;transition:transform .13s}
+#stick.using b{transition:none}
+#stick.using{background:#164752ac;border-color:#ffe189;cursor:grabbing}
+#act{right:calc(var(--inset) + var(--pad) + 18px);min-height:52px;padding:7px 14px;max-width:45vw;word-break:keep-all;line-height:1.2}
+#hud .mbox{z-index:3}
+#heading{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#113548db;border:1px solid #ffedb0;border-radius:24px;padding:4px 11px;display:flex;align-items:center;gap:8px;color:white;font:16px Jua;pointer-events:none}
+#heading i{color:#ffdb68;font:22px/1 sans-serif}
+#hud:has(#quest[open],#shrinkTag:not([hidden])) #heading,#hud:has(.hbtns:not(.closed)) #stick,#hud:has(.hbtns:not(.closed)) #act{visibility:hidden}
+@media(max-width:860px){#heading{left:58%}#quest:not([open]){max-width:46vw}#act kbd,.ctrlhint{display:none}}
+@media(max-height:350px){#mini{width:92px}#hud{--pad:88px}}
+@media(orientation:portrait){#heading{left:12px;top:86px;transform:none}#act{max-width:48vw;font-size:16px}}
+body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibility:hidden}
+.dbox .readTime{position:absolute;left:4%;bottom:5px;width:90%;height:3px;transform-origin:left;background:#f0a347;border-radius:3px}
+.dlg .dbox{position:relative}
+.playStage canvas{aspect-ratio:1000/540}
+.railPad{width:clamp(68px,13dvh,105px);aspect-ratio:1;position:relative;flex:none;border:3px solid #ffe69c;box-shadow:inset 0 0 0 4px #713956,0 4px 0 #341632;background:repeating-conic-gradient(from -5deg,#ffeabd 0 10deg,#392743 10deg 90deg);border-radius:50%;pointer-events:auto;touch-action:none;cursor:grab;margin-top:-1em}
+.railPad i{position:absolute;inset:18%;background:radial-gradient(circle at 33% 27%,#fff8ef 3%,#ff847a 13%,#ff3660 45%,#a81752);border:2px solid #ffe7cf;border-radius:50%;box-shadow:0 3px 0 #5f1535}
+.machine footer{background:linear-gradient(#714196f0,#321c44);padding-block:.52em}
+.machine [data-view]{padding:.25em .7em}
+@media(orientation:portrait){.railPad{margin-top:0;width:64px}.machine [data-view]{font-size:14px}}
+.playStage .biteCue,.playStage progress{position:absolute;top:26%;left:50%;transform:translateX(-50%);pointer-events:none}
+.playStage .biteCue{left:27%;display:grid;place-items:center;width:2em;aspect-ratio:1;font:2em Jua;color:#ea4018;background:#ffeb75;border-radius:50%;border:3px solid #833b22;box-shadow:0 3px 10px #17353766}
+.playStage progress{top:20%;width:34%;height:1em;accent-color:#ffca3b}
+.woodland header{background:linear-gradient(#113519bf,transparent)}
+.woodland footer{background:linear-gradient(transparent,#0b311ff5 80%)}
+.oakPair{display:flex;justify-content:center;gap:22px}
+.oakPair div{display:grid;justify-items:center;color:#285144}
+#groveNote{display:block;color:#146657;margin-top:.35em}
+.petalMeter{position:absolute;top:18%;left:50%;transform:translateX(-50%);display:flex;gap:9px;padding:.38em .75em .55em;border-radius:30px;background:#1b422edb;pointer-events:none}
+.petalMeter i{width:1.15em;height:1.15em;background:#436759;border:2px solid #fff4cb;border-radius:80% 15%;transform:rotate(-9deg)}
+.petalMeter .earned{background:linear-gradient(#ffed75,#ffa43c);box-shadow:0 0 12px #fed068}
+@font-face{font-family:"Noto Serif KR";src:url(lib/mountain.woff) format("woff");font-weight:700 900;unicode-range:U+767B,U+6797,U+8349,U+82B1,U+77F3,U+5DDD;font-display:swap}
+.hillWords{display:flex;gap:1em;justify-content:center;flex-wrap:wrap}
+.hillWords span{display:grid;text-align:center;border-radius:12px;padding:10px 20px;background:#fff4cc}
+.hillWords b{font:700 46px "Noto Serif KR",serif;color:var(--jade)}
+#fieldBook{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));font:16px Jua;padding:10px 15px;color:#fff3c2;background:#17483d;border-radius:23px;border:2px solid #fffbd9;box-shadow:0 3px 0 #402e21}
+.hillGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.hillGrid span{display:flex;align-items:center;justify-content:center;flex-direction:column;font:14px Jua;color:#356334;background:#e8efce;min-height:54px;border-radius:8px}
+.hillGrid img{height:45px}
+.onHill .ctrlhint{display:none}
+.onHill #mini{width:auto;height:min(33vh,180px)}
+@media(max-height:450px){.onHill #mini{height:26vh}}
+@media(max-width:670px){#fieldBook{font-size:14px;padding:6px}#hud.onHill #act{max-width:31vw}}
+.vfind .vfhint{top:16%;bottom:auto;pointer-events:none;font-size:clamp(13px,3.5vh,18px);border-width:2px}
+.vfind .vfbar{gap:10px;align-items:center}
+.vfind .vfbar #vfZoom[aria-pressed="true"]{background:#8ee4ce}
+@media(max-height:460px){.vfind .vfbar button.btn{font-size:17px;padding:7px 14px;min-height:42px}.vfind .vfbar .vfshot{width:auto;height:auto;border-radius:30px}}
+#groveNote{background:#e0f4d6;border:1px solid #84b26d;border-radius:12px;font:16px Jua;cursor:pointer;padding:.6em;pointer-events:auto}
+#quest:has(#groveNote:not([hidden])) summary::before{content:"";flex-shrink:0;background:#548731;border-radius:90% 5% 80% 5%;width:12px;height:14px}
+.takingPhoto #hud,.takingPhoto .wtag,.takingPhoto .tiptoast,.takingPhoto .reqmark{visibility:hidden}.takingPhoto .vfind{pointer-events:auto}
+.takingPhoto .vfflash{pointer-events:none}
+.hillGrid button{cursor:pointer;display:grid;justify-items:center;align-content:center;font:14px Jua;color:#254623;background:#fff6cc;border:2px solid #cf9e4a;border-radius:10px;min-width:0;padding:3px}
+.hillGrid small{color:#567059;font:13px Jua;margin-top:4px}
+.hillBook .row{justify-content:center;gap:7px}
+.hillBook .row:last-child{margin-top:10px}
+.hillBook .row .hz{font:700 18px "Noto Serif KR",serif;padding:4px 9px}
+.hillBook p{font-size:17px;margin:8px 0}
+.studyBug .playPrompt{white-space:normal;line-height:1.25}

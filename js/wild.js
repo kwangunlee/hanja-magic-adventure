@@ -112,6 +112,7 @@
   let A = [], area = null, tagEl = null, sneakHint = 0, wake = null;
   const ROCKS = [];
   function onScene(s, ar, S) {
+    if(tagEl)tagEl.hidden=true;
     A = []; area = ar; ROCKS.length = 0; wake = null;
     if (ar.id !== 'gp' || !S.flags.p_done || !PTS.length) return;
     const E = window.ENGINE.E;
@@ -175,7 +176,7 @@
     // 물살
     if (wake) { let ch = false; for (let i = 0; i < 40; i++) { if (wake.life[i] <= 0) continue; wake.life[i] -= dt * 0.9; const k = Math.max(0, wake.life[i]), s = ((1 - k) * 2.4 + 0.4) * wake.sc[i]; wake.m4.makeScale(k > 0 ? s : 0, 1, k > 0 ? s : 0); wake.m4.setPosition(wake.xz[i * 2], 0.05, wake.xz[i * 2 + 1]); wake.wm.setMatrixAt(i, wake.m4); ch = true; } if (ch) wake.wm.instanceMatrix.needsUpdate = true; wake.wm.material.opacity = 0.55; }
     // 살금살금: 생물 가까이에서는 멀리 눌러도 뛰지 않는다
-    E.sneak = nearWild; if (nearWild && !busy && (sneakHint -= dt) < 0 && !S.flags.sneak_tip && S.flags.got_camera) { sneakHint = 999; S.flags.sneak_tip = 1; g.banner('살금살금…', '가까운 곳을 톡톡 눌러 천천히 걸어요', 2200); }
+    E.sneak = nearWild; if (nearWild && !busy && (sneakHint -= dt) < 0 && !S.flags.sneak_tip && S.flags.got_camera) { sneakHint = 999; S.flags.sneak_tip = 1; g.banner('살금살금…', '살짝 밀어 걷고, 두리번거리면 잠깐 멈춰요', 2200); }
     // 발자국 반짝
     E.ents.forEach(en => { if (en.kind === 'track' && en.obj && en.obj.userData.spark) { const sp = en.obj.userData.spark; sp.position.y = 0.45 + Math.sin(t * 3 + en.idx) * 0.1; sp.scale.setScalar(0.8 + Math.sin(t * 6 + en.idx) * 0.3); } });
     tagTick(E);
@@ -200,7 +201,7 @@
     if (w.st === 'swim' || w.st === 'look') {
       if (w.st === 'swim') { w.s += w.dir * 1.25 * dt; if (w.s > S1 || w.s < S0) { w.dir *= -1; w.s = Math.max(S0, Math.min(S1, w.s)); } w.lat += (Math.sin(t * 0.7 + 1) * 0.9 - w.lat) * dt; if (Math.random() < dt * 3) spawnWake(en.x - Math.sin(en.obj.rotation.y) * 0.5, en.z - Math.cos(en.obj.rotation.y) * 0.5, 0.8); }
       const p = at(w.s, w.lat); en.x = p.x; en.z = p.z; w.y = -0.1 + Math.sin(t * 2.2) * 0.02;
-      if (w.st === 'swim') { face(p.x + p.tx * w.dir, p.z + p.tz * w.dir); u.b.rotation.x = -0.14; } else { face(h.x, h.z); u.b.rotation.x = -0.42; w.y = 0.0; }
+      if (w.st === 'swim') { face(p.x + p.tx * w.dir, p.z + p.tz * w.dir); u.b.rotation.x = -0.14; } else { face(h.x, h.z); u.b.rotation.x = -.37; w.y = .045+.02*Math.sin(t*2.5); }
       u.head.rotation.x = w.st === 'look' ? -0.2 : -0.28;
       if (w.t <= 0) {
         if (w.st === 'look') { w.st = 'swim'; w.t = rnd(2.5, 5); }
@@ -277,13 +278,13 @@
   // ---------- 머리 위 표시: 두리번(👀)과 놀람 정도 ----------
   function tagTick(E) {
     const ot = A.find(a => a.id === 'otter'); const g = G();
-    const show = ot && !ot.hidden && ot.obj.visible && Math.hypot(E.hero.position.x - ot.x, E.hero.position.z - ot.z) < 18 && !g.depth && !E.camLook && g.S.flags.got_camera;
+    const show = E.area===area && ot && !ot.hidden && ot.obj.visible && Math.hypot(E.hero.position.x - ot.x, E.hero.position.z - ot.z) < 18 && !g.depth && !E.camLook && g.S.flags.got_camera;
     if (!show) { if (tagEl) tagEl.hidden = true; return; }
     if (!tagEl) { tagEl = document.createElement('div'); tagEl.className = 'wtag'; tagEl.innerHTML = '<span class="we"></span><i><b></b></i>'; document.body.appendChild(tagEl); }
     const p = window.ENGINE.toScreen(ot.obj, 1.6); if (!p) { tagEl.hidden = true; return; }
     const w = ot.w, looking = w.st === 'look' || w.look > 0;
     tagEl.hidden = false; tagEl.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
-    tagEl.querySelector('.we').textContent = looking ? '👀 두리번두리번' : w.st === 'eat' ? '냠냠' : w.st === 'roll' ? '데굴데굴' : w.st === 'dive' ? '' : (window.OTTER ? window.OTTER.hearts() : '');
+    tagEl.querySelector('.we').textContent = w.alarm>.57?'잠깐 멈춰요':looking ? '두리번 · 쉿!' : w.st === 'eat' ? '냠냠' : w.st === 'roll' ? '데굴데굴' : w.st === 'dive' ? '' : (window.OTTER ? window.OTTER.hearts() : '');
     tagEl.classList.toggle('look', looking); const b = tagEl.querySelector('b'); b.style.width = Math.round(Math.min(1, w.alarm) * 100) + '%'; tagEl.querySelector('i').style.opacity = w.alarm > 0.05 ? 1 : 0;
   }
   function say(en, text) { const fam = window.FAM; if (fam && fam.barkAt) fam.barkAt(en, text); }
@@ -308,19 +309,86 @@
     return d < 0.1 ? 3 : d < 0.22 ? 2 : 1;
   }
   const SPECIAL = { eat: '물고기를 먹는', roll: '데굴데굴 구르는', rock: '바위 위에서 두리번거리는', look: '고개를 쏙 내민', dabble: '물구나무 서서 먹이를 찾는', strike: '물고기를 콕 잡는', sniff: '킁킁 냄새 맡는', fly: '날아오르는' };
+  // 다리, 지형, 다른 캐릭터가 렌즈 앞을 가리지 않도록 촬영 순간에는 같은 수달을 물가 장면에 담는다.
+  function riverLens(en,look){
+    const image=window.PLAY?.pond;
+    if(!image?.naturalWidth)return;
+    const scene=new T.Scene(),parent=en.obj.parent;
+    const sun=new T.DirectionalLight(0xffe8cd,1.2);
+    sun.position.set(-2,5,3);
+    scene.add(new T.HemisphereLight(0xfff8ed,0x83cacb,1.49),sun);
+    const map=new T.Texture(image);map.needsUpdate=true;
+    const t={value:0},dusk={value:0};
+    const water=new T.ShaderMaterial({
+      uniforms:{river:{value:map},t,dusk},side:T.DoubleSide,
+      vertexShader:`varying vec2 plane;varying vec4 clip;
+        void main(){plane=position.xy;clip=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=clip;}`,
+      fragmentShader:`uniform sampler2D river;uniform float t,dusk;varying vec2 plane;varying vec4 clip;
+        void main(){
+          vec2 uv=clip.xy/clip.w*.5+.5;
+          float r=length(plane);
+          float pulse=sin(27.*r-4.*t),foam=smoothstep(.88,1.,pulse)*(1.-smoothstep(.4,1.12,r));
+          float waves=sin(104.*uv.y+2.5*t+sin(34.*uv.x-t));
+          uv.y=.06+uv.y*.62+.003*waves+.011*pulse*exp(-r*2.);
+          vec3 c=texture2D(river,uv).rgb*mix(vec3(1.),vec3(.29,.46,.71),dusk);
+          c*=.61+.39*smoothstep(.2,.73,r);
+          gl_FragColor=vec4(c+vec3(.52,.9,1.)*(foam*.49+.023*waves),1.);
+        }`
+    });
+    const plane=new T.Mesh(new T.PlaneGeometry(70,70),water);
+    plane.rotation.x=-Math.PI/2;
+    const rock=M.ROCK(.59,'#867762');rock.scale.set(1.25,.55,1.18);
+    scene.add(plane,rock,en.obj);look.scene=scene;
+    look.tick=now=>{
+      t.value=now;dusk.value=window.SKY?.night()||0;
+      plane.position.set(en.x,-.015,en.z);
+      const b=en.w.rock;
+      rock.visible=!!b;
+      if(b)rock.position.set(b.x,.012,b.z);
+    };
+    look.restore=()=>{
+      parent.add(en.obj);map.dispose();plane.geometry.dispose();water.dispose();
+    };
+  }
   async function photo(en) {
     const g = G(), E = g.E, S = g.S, info = WILD[en.id], AU = g.AU;
     if (AUTO) return autoPhoto(en);
     E.frozen = true; E.target = null; E.vx = E.vz = 0; E.hero.visible = false;
     let film = 3, done = false, best = null; const hp = E.hero.position;
     const dx = en.x - hp.x, dz = en.z - hp.z, dl = Math.hypot(dx, dz) || 1;
-    const look = { from: [hp.x + dx / dl * 0.6, 2.1, hp.z + dz / dl * 0.6], at: [en.x, 0.3, en.z], fov: 26 }; E.camLook = look;
+    const visible=E.party.map(m=>m.visible);
+    E.party.forEach(m=>m.visible=false);
+    const otter=en.id==='otter',offset=otter?Math.min(3.9,Math.max(2.8,dl-.65)):dl-.6;
+    const ux=dx/dl,uz=dz/dl;
+    const look={from:[en.x-ux*offset,otter?1.92:2.1,en.z-uz*offset],at:[en.x,.3,en.z],fov:26};
+    if(otter)riverLens(en,look);
+    E.camLook=look;document.body.classList.add('takingPhoto');
     const vf = document.createElement('div'); vf.className = 'vfind';
-    vf.innerHTML = `<div class="vfc tl"></div><div class="vfc tr"></div><div class="vfc bl"></div><div class="vfc br"></div><div class="vfret"></div><div class="vftop">${esc(info.name)} 관찰 · 남은 사진 <b id="vfN">3</b>장</div><div class="vfhint" id="vfH">가운데 동그라미에 들어왔을 때 찰칵!</div><div class="vfbar"><button class="btn" type="button" id="vfX">그만</button><button class="btn red vfshot" type="button" id="vfS">찰칵!</button></div><div class="vfflash"></div>`;
+    vf.innerHTML = `<div class="vfc tl"></div><div class="vfc tr"></div><div class="vfc bl"></div><div class="vfc br"></div><div class="vfret"></div><div class="vftop">${esc(info.name)} 관찰 · 남은 사진 <b id="vfN">3</b>장</div><div class="vfhint" id="vfH">가운데 동그라미에 들어왔을 때 찰칵!</div><div class="vfbar"><button class="btn" type="button" id="vfX">그만</button><button class="btn" type="button" aria-pressed="false" id="vfZoom">확대</button><button class="btn red vfshot" type="button" id="vfS">찰칵!</button></div><div class="vfflash"></div>`;
     document.body.appendChild(vf);
-    const t0 = performance.now(); let raf = 0;
-    const follow = () => { if (done) return; const t = (performance.now() - t0) / 1000; const tx = en.x, tz = en.z, ty = (en.w.y || 0) + (en.id === 'heron' ? 0.9 : 0.25);
-      look.at[0] += (tx + Math.sin(t * 1.3) * 0.35 - look.at[0]) * 0.06; look.at[2] += (tz + Math.cos(t * 1.1) * 0.3 - look.at[2]) * 0.06; look.at[1] += (ty + Math.sin(t * 1.7) * 0.12 - look.at[1]) * 0.08; raf = requestAnimationFrame(follow); };
+    const t0=performance.now(),zoom=vf.querySelector('#vfZoom');
+    let raf=0,last=t0,close=false;
+    zoom.onclick=()=>{
+      close=!close;zoom.textContent=close?'원래 크기':'확대';
+      zoom.setAttribute('aria-pressed',String(close));AU.play('click');
+    };
+    const follow=()=>{
+      if(done)return;
+      const now=performance.now(),t=(now-t0)/1000,blend=1-Math.exp(-(now-last)*.006);
+      last=now;
+      look.tick?.(t);
+      const ty=Math.max(0,en.w.y||0)+(otter?(en.w.st==='look'?.34:.28):en.obj.userData.h*.5);
+      const bob=otter?.075:.29;
+      look.at[0]+=(en.x+Math.sin(t*1.3)*bob-look.at[0])*blend;
+      look.at[2]+=(en.z+Math.cos(t*1.1)*bob-look.at[2])*blend;
+      look.at[1]+=(ty+.044*Math.sin(t*1.7)-look.at[1])*blend;
+      if(otter){
+        look.from[0]+=(en.x-ux*offset-look.from[0])*blend*.68;
+        look.from[2]+=(en.z-uz*offset-look.from[2])*blend*.68;
+      }
+      look.fov+=((close?18:26)-look.fov)*blend;
+      raf=requestAnimationFrame(follow);
+    };
     follow();
     const H = vf.querySelector('#vfH'), N = vf.querySelector('#vfN');
     const finish = () => new Promise(res => {
@@ -336,13 +404,17 @@
         if (film <= 0 || stars >= 3) setTimeout(res, 900);
       };
     });
-    await finish(); done = true; cancelAnimationFrame(raf); vf.remove(); E.camLook = null; E.frozen = false; E.hero.visible = true;
+    try{await finish()}finally{
+      document.body.classList.remove('takingPhoto');look.restore?.();
+      done=true;cancelAnimationFrame(raf);vf.remove();E.camLook=null;E.frozen=false;E.hero.visible=true;
+      E.party.forEach((m,i)=>m.visible=visible[i]??true);
+    }
     if (best) await keepPhoto(best);
   }
   function capture() {
     try {
-      const E = window.ENGINE; E.R.render(E.E.scene, E.cam);
-      const src = E.R.domElement, cw = src.width, ch = src.height, w = 320, h = 200, k = Math.min(cw / w, ch / h) * 0.62;
+      const E = window.ENGINE; E.R.render(E.E.camLook?.scene||E.E.scene, E.cam);
+      const src = E.R.domElement, cw = src.width, ch = src.height, w = 320, h = 200, k = Math.min(cw / w, ch / h) * (E.E.camLook?.fov<22?.94:.78);
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d');
       c.drawImage(src, cw / 2 - w * k / 2, ch / 2 - h * k / 2, w * k, h * k, 0, 0, w, h);
       return cv.toDataURL('image/jpeg', 0.72);

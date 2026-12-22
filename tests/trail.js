@@ -1,0 +1,70 @@
+// OLD_HTML로 이전 배포판을 지정하면 같은 origin의 옛 파일에서 세 슬롯을 먼저 만든다.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+ try{
+  const p=await b.newPage({viewport:{width:844,height:390},hasTouch:true,reducedMotion:'reduce'});
+  const url=(process.env.GAME_URL||'http://127.0.0.1:8766').replace(/\/$/,'');
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.addInitScript(()=>{window.ADVENTURE_PREVIEW=true});
+  const old=process.env.OLD_HTML;
+  if(old)await p.route('**/old.html*',r=>r.fulfill({contentType:'text/html',path:old}));
+  const next=process.env.NEXT_HTML;
+  if(next)await p.route('**/next.html*',r=>r.fulfill({contentType:'text/html',path:next}));
+  const dest=url+(next?'/next.html':'/index.html')+'?lowgfx';
+  await p.goto(old?url+'/old.html?lowgfx':dest);
+  await p.waitForSelector('#bNew');
+  const extras=()=>p.evaluate(()=>['hanja-preview-95:p2','hanja-preview-95:p3','hanja-adventure-2'].map(k=>localStorage.getItem(k)));
+  await p.evaluate(()=>{
+    const s=__game.S;
+    Object.assign(s,{name:'다온',lv:3,xp:16,gender:'girl',diff:'easy',coins:21,area:'gp',learned:['一','十'],deck:['一','十'],voice:false,
+     flags:{p_done:1,'tr:intro':1,got_net:1,got_bag:1,got_rod:1},caught:{'b:ladybug':1},bag:[{k:'fish',id:'pirami',cm:10}]});
+    LIFE.ensure();GAME_API.save();
+    for(const i of [2,3])localStorage.setItem('hanja-preview-95:p'+i,JSON.stringify({...s,name:'별'+i}));
+    localStorage.setItem('hanja-adventure-2','family');
+  });
+  const others=await extras();
+  const play=async suffix=>{await p.goto(dest+suffix);await p.locator('#bCont').tap();await p.waitForSelector('#stick')};
+  const doSpot=id=>p.evaluate(id=>{const e=ENGINE.E.ents.find(e=>e.id===id);if(!e||e.hidden)throw Error('missing '+id);window.pending=__game.interact(e)},id);
+  const choice=()=>p.locator('[data-i="0"]').tap();
+  const ready=()=>p.waitForFunction(()=>!ENGINE.E.frozen&&!__game.depth&&document.querySelector('#ov').hidden);
+  await play('');await ready();
+  assert.ok(await p.evaluate(()=>__game.S.flags.oak_invite));
+  await p.locator('#quest summary').tap();await p.locator('#groveNote').tap();
+  assert.ok(await p.evaluate(()=>{const e=ENGINE.E.ents.find(e=>e.id==='kong');return ENGINE.E.mark[0]===e.x&&ENGINE.E.mark[1]===e.z}));
+  await doSpot('kong');await choice();
+  await p.waitForSelector('#dlg');
+  await p.waitForFunction(()=>document.querySelector('#dtext').textContent.includes('수액'));
+  await p.touchscreen.tap(140,92);
+  await p.waitForFunction(()=>document.querySelector('#dtext').textContent.includes('샛길'));
+  await ready();console.log('초대, 화면 넘김, 자동 넘김 확인');
+  const pad=await p.locator('#stick').boundingBox(),x=pad.x+pad.width/2,y=pad.y+pad.height/2;
+  await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x,y-pad.height*.43);
+  await p.waitForFunction(()=>ENGINE.E.hero.position.z<31);await p.mouse.up();
+  assert.ok(await p.evaluate(()=>!ENGINE.E.stick&&ENGINE.E.hero.position.y>-.215*32));
+  await doSpot('word0');await p.waitForSelector('.hillWords');
+  assert.match(await p.locator('.hillWords').innerText(),/오를 등/);await choice();await ready();
+  const pos=await p.evaluate(()=>{GAME_API.save();return __game.S.pos});
+  await play('&autotest');await ready();
+  assert.ok(await p.evaluate(([x,z])=>__game.S.area==='grove'&&Math.hypot(ENGINE.E.hero.position.x-x,ENGINE.E.hero.position.z-z)<.5,pos));
+  const auto=async id=>{await doSpot(id);await p.evaluate(()=>window.pending)};
+  for(let i=1;i<6;i++)await auto('word'+i);
+  await auto('trace2');await play('&autotest');await ready();
+  assert.ok(await p.evaluate(()=>ENGINE.E.ents.find(e=>e.id==='trace3').hidden));
+  await auto('trace5');await auto('oakBook');await ready();
+  const s=await p.evaluate(()=>__game.S);
+  assert.equal(s.area,'gp');assert.equal(s.coins,24);assert.equal(s.name,'다온');assert.equal(s.lv,3);assert.equal(s.xp,16);
+  assert.deepEqual(s.learned,['一','十']);assert.ok(s.flags.oak_done&&s.flags.trailWord0&&s.flags.trailWord5);
+  assert.deepEqual(s.bag.map(a=>a.id),['pirami','beetle','stag']);
+  await auto('kong');await auto('oakBook');await ready();
+  assert.equal(await p.evaluate(()=>__game.S.coins),24);
+  await auto('kong');
+  for(const i of [0,1,4,6,7,8,10])await auto('trace'+i);
+  assert.ok(await p.evaluate(()=>__game.S.flags.oak_master));
+  await p.locator('#fieldBook').tap();
+  assert.equal(await p.locator('[data-viewbug]').count(),9);
+  await p.locator('[data-home]').tap();await p.waitForFunction(()=>__game.S.area==='gp');
+  assert.deepEqual(others,await extras());assert.deepEqual(errors,[]);
+  console.log('PASS 산길, 표지판 6개, 중간 저장, 관찰 수첩, 중복 보상 방지, 3슬롯과 가족판 보존');
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

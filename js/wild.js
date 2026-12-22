@@ -93,7 +93,8 @@
   const hourOf = S => (S.time || 0) / 60;
   const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   function present(id, S) {
-    if (!S.flags.p_done) return false; const h = hourOf(S), w = window.SKY ? window.SKY.weather() : 'clear';
+    if (!S.flags.p_done) return false;
+    if (id === 'otter' && window.OTTER) { const v = window.OTTER.present(S); if (v !== null && v !== undefined) return v; } const h = hourOf(S), w = window.SKY ? window.SKY.weather() : 'clear';
     if (id === 'otter') {
       const per = h >= 5 && h < 7.5 ? 1 : h >= 17 && h < 20.5 ? 2 : (h >= 20.5 || h < 5) ? 3 : w === 'rain' ? 4 : 0;
       if (!per) return false;
@@ -150,7 +151,10 @@
     const vel = Math.hypot(E.vx || 0, E.vz || 0), loud = E.running || (E.ride && !area.noRide && vel > 0.5), busy = g.depth || E.frozen;
     let nearWild = false;
     for (const en of A) {
-      const w = en.w, o = en.obj, u = o.userData, pres = present(en.id, S) || w.st === 'flee';
+      const w = en.w, o = en.obj, u = o.userData;
+      const ctl = en.id === 'otter' && window.OTTER ? window.OTTER.drive(en, dt, t, h) : 0;
+      if (ctl) { en.hidden = ctl === 'away'; o.visible = !en.hidden; if (!en.hidden) o.position.set(en.x, w.y || 0, en.z); continue; }
+      const pres = present(en.id, S) || w.st === 'flee';
       en.hidden = !pres || !!w.under; o.visible = !en.hidden || (w.st === 'dive' && !w.under);
       if (!pres) continue;
       const d = Math.hypot(h.x - en.x, h.z - en.z);
@@ -159,6 +163,7 @@
       if (!busy && !AUTO && !en.hidden) {
         const lookK = en.id === 'otter' ? (w.st === 'look' || w.look > 0 ? 1 : 0) : 0, lim = en.id === 'otter' ? 12 : 7;
         let up = 0; if (loud && d < lim) up += 1.4; if (d < (en.id === 'otter' ? 2.6 : 2.0)) up += 1.2; if (lookK && vel > 0.4 && d < 16) up += 1.8 * (w.wary > 0 ? 1.4 : 1);
+        if (en.id === 'otter' && window.OTTER) up *= window.OTTER.calm();
         w.alarm = Math.max(0, Math.min(1.2, w.alarm + (up ? up * dt : -0.25 * dt)));
         if (w.alarm >= 1 && w.st !== 'flee' && w.st !== 'dive') startle(en, d);
       }
@@ -175,7 +180,7 @@
     tagTick(E);
   }
   function startle(en, d) {
-    const w = en.w, g = G(); w.alarm = 0; w.wary = 30;
+    const w = en.w, g = G(); w.alarm = 0; w.wary = 30; if (en.id === 'otter' && window.OTTER) window.OTTER.onStartle();
     g.AU.play('wind');
     if (en.id === 'otter') { w.st = 'dive'; w.t = 0; w.flee = true; w.rock = null; if (d < 20) say(en, '첨벙!'); hint('수달이 놀라서 물속으로 숨었어요! 두리번거릴 땐 얼음! 하고 멈춰요.'); }
     else if (en.id === 'heron') { w.st = 'fly'; w.t = 0; if (d < 20) say(en, '푸드덕!'); }
@@ -203,7 +208,7 @@
     } else if (w.st === 'torock') {
       const rk = w.rock, dx = rk.x - en.x, dz = rk.z - en.z, L = Math.hypot(dx, dz); face(rk.x, rk.z); w.y = -0.07;
       if (L > 0.15) { const st = Math.min(L, 1.4 * dt); en.x += dx / L * st; en.z += dz / L * st; if (Math.random() < dt * 3) spawnWake(en.x, en.z, 0.8); }
-      else { w.st = Math.random() < 0.7 ? 'eat' : 'roll'; w.t = w.st === 'eat' ? rnd(6, 9) : rnd(3.5, 5); w.climb = 0; }
+      else { w.st = w.forceEat || Math.random() < 0.7 ? 'eat' : 'roll'; w.forceEat = false; w.t = w.st === 'eat' ? rnd(6, 9) : rnd(3.5, 5); w.climb = 0; }
     } else if (w.st === 'eat' || w.st === 'rock' || w.st === 'roll') {
       w.climb = Math.min(1, (w.climb || 0) + dt * 2); w.y = -0.07 + (w.rock.top + 0.07) * w.climb;
       if (w.st === 'eat') { u.b.rotation.x = -1.0; u.head.rotation.x = 0.55 + Math.sin(t * 9) * 0.12; en.obj.rotation.y += Math.sin(t * 0.5) * dt * 0.3; }
@@ -272,7 +277,7 @@
     const p = window.ENGINE.toScreen(ot.obj, 1.6); if (!p) { tagEl.hidden = true; return; }
     const w = ot.w, looking = w.st === 'look' || w.look > 0;
     tagEl.hidden = false; tagEl.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
-    tagEl.querySelector('.we').textContent = looking ? '👀 두리번두리번' : w.st === 'eat' ? '냠냠' : w.st === 'roll' ? '데굴데굴' : w.st === 'dive' ? '' : '';
+    tagEl.querySelector('.we').textContent = looking ? '👀 두리번두리번' : w.st === 'eat' ? '냠냠' : w.st === 'roll' ? '데굴데굴' : w.st === 'dive' ? '' : (window.OTTER ? window.OTTER.hearts() : '');
     tagEl.classList.toggle('look', looking); const b = tagEl.querySelector('b'); b.style.width = Math.round(Math.min(1, w.alarm) * 100) + '%'; tagEl.querySelector('i').style.opacity = w.alarm > 0.05 ? 1 : 0;
   }
   function say(en, text) { const fam = window.FAM; if (fam && fam.barkAt) fam.barkAt(en, text); }
@@ -281,6 +286,7 @@
   async function interactAnimal(en) {
     const g = G(), S = g.S, info = WILD[en.id], w = ensure();
     if (!w.seen[en.id]) { w.seen[en.id] = 1; g.save(); }
+    if (en.id === 'otter' && window.OTTER && S.flags.otter_done) return window.OTTER.menu(en);
     if (!S.flags.got_camera) {
       const c = info.name.charCodeAt(info.name.length - 1), bat = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0;
       const sc = [['focus', en.x, en.z], ['narr', `${info.name}${bat ? '이에요' : '예요'}! ${info.desc}`]];
@@ -342,7 +348,7 @@
     w.photos.push(ph);
     while (w.photos.length > PHOTO_MAX) { const keep = new Set(Object.keys(WILD).map(id => bestOf(id)).filter(Boolean)); const i = w.photos.findIndex(x => !keep.has(x)); w.photos.splice(i < 0 ? 0 : i, 1); }
     const first = !S.flags['photo_' + p.id]; S.flags['photo_' + p.id] = 1;
-    if (p.id === 'otter') S.flags.otter_photo = 1;
+    if (p.id === 'otter') { S.flags.otter_photo = 1; if (window.OTTER) window.OTTER.onPhoto(p); }
     g.save(); g.notify && g.notify('hBag');
     await g.ask(`<div class="polaroid big">${p.img ? `<img src="${p.img}" alt="">` : ''}<b>${esc(p.special ? p.special + ' ' + info.name : info.name)}</b><span class="pst">${'★'.repeat(p.stars)}${'☆'.repeat(3 - p.stars)}</span></div><p>${first ? `처음 찍은 <b>${esc(info.name)}</b> 사진이에요! 관찰 사진첩에 넣었어요.` : '관찰 사진첩에 넣었어요.'}</p>`, [{ t: '좋아요!', v: 1, c: 'red' }]);
     if (p.id === 'otter' && first) await g.run([['narr', '하천 지킴이 선생님께 보여 드리러 가요!']]);
@@ -400,7 +406,7 @@
 
   function hook() { const E = window.ENGINE && window.ENGINE.E; if (!E || !E.ticks) return; if (!E.ticks.includes(tick)) E.ticks.push(tick); if (!E.sceneHooks.includes(onScene)) E.sceneHooks.push(onScene); }
   hook(); setInterval(hook, 1000);
-  window.WILD = { openAlbum, present, WILD, bestOf, list: () => A, startle };
+  window.WILD = { openAlbum, present, WILD, bestOf, list: () => A, startle, photo, otterModel, at, sOf, spawnWake, rocks: () => ROCKS, range: () => [S0, S1], WEST };
 
   window.GAME_PACKS = window.GAME_PACKS || [];
   window.GAME_PACKS.push({

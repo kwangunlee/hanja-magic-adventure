@@ -70,7 +70,7 @@
 
   // ---------- 낚시 ----------
   function pickFish(place) {
-    const L = Object.entries(D().FISH).filter(([, f]) => f.where.includes(place)), w = L.map(([, f]) => ({ 1: 10, 2: 3.5, 3: 0.5 })[f.rare]);
+    const L = Object.entries(D().FISH).filter(([, f]) => f.where.includes(place)), w = L.map(([, f]) => ({ 1: 10, 2: 3.5, 3: ensure().flags.clean_stream && place === 'gp' ? 1.6 : 0.5 })[f.rare]);
     let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < L.length; i++) { r -= w[i]; if (r <= 0) return L[i][0]; } return L[0][0];
   }
   async function fishing(en) {
@@ -339,6 +339,7 @@
   function battleStart(B) {
     const s = ensure(), k = 0.7 + 0.3 * Math.max(0, Math.min(100, s.energy)) / 100;
     s.cond = s.cond || {};
+    if (s.flags.otter_cheer) { B.ink = Math.min(10, B.ink + 1); setTimeout(() => G().floatText && G().floatText(innerWidth * 0.3, innerHeight * 0.55, '수달이의 응원! 먹물 +1', 'heal'), 900); }
     if (s.cond.well > 0) { B.max = Math.round(B.max * 1.15); s.cond.well--; B.well = true; }
     if (s.cond.full > 0) { B.max = Math.round(B.max * 1.1); s.cond.full--; }
     B.hp = Math.max(1, Math.round(B.max * k)); B.tired = k < 0.95;
@@ -375,5 +376,5 @@
     if (window.ENT_LABEL && window.ENT_LABEL[en.kind]) return window.ENT_LABEL[en.kind](en);
     return '';
   }
-  window.LIFE = { interact, label, step, battleStart, victory, openBag, cycleRide, ensure, BAG_MAX };
+  window.LIFE = { interact, label, step, battleStart, victory, openBag, cycleRide, ensure, BAG_MAX, give: gotCatch };
 })();

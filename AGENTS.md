@@ -10,6 +10,18 @@
 - 새 지역·이야기·놀이는 되도록 새 콘텐츠 팩 파일로 더합니다(`js/home.js` 참고: `window.GAME_PACKS.push({ ... extend })`). 기존 파일을 덜 건드릴수록 충돌이 적습니다.
 - Claude 아티팩트에도 같은 게임이 있습니다. 저장소를 고치면 아티팩트도 같은 파일로 맞춰 올려야 합니다.
 
+## 누가 무엇을 맡나 (충돌을 줄이려고)
+
+| 영역 | 파일 | 맡는 곳 |
+| --- | --- | --- |
+| 전체 디자인 · 캐릭터 모습과 움직임 | `js/models.js`, `js/engine.js`의 그리기·카메라·후처리, `index.html`의 CSS, `js/world.js`의 소품 모양 | 디자인 브랜치 (astra) |
+| 이야기 · 퀘스트 · 놀이 · 생물 · 동네 | `js/content.js`, `js/home.js`, `js/life.js`, `js/family.js`, `js/sky.js`, `js/wild.js`, `js/otter.js`, `js/town.js`, `js/data.js` | 콘텐츠 작업 (Claude) |
+| 공통 (고치기 전에 PR에 적기) | `js/game.js`, `index.html`의 `<script>` 목록 | 둘 다 |
+
+- 디자인 브랜치는 최신 `main`에서 만들고, 끝나면 PR로 `main`에 합칩니다. 합치기 전에 `main`을 브랜치에 한 번 받아 시험을 돌립니다.
+- 콘텐츠 팩은 모델을 `M.B[이름]`, `M.person(...)`, `WILD.otterModel()`처럼 이름으로 불러 씁니다. 모델 함수의 이름과 `userData` 구조(`body`, `head`, `legs`, `arms`, 수달의 `b`·`head`·`tail`·`paws`·`fish`)는 바꾸지 않거나, 바꾸면 PR에 적어 주세요.
+- `MODELS.tick(m, t, moving, o)`의 자세 이름(`sit`, `lie`, `cook`, `read` … `o.pose`)은 식구 일과(`js/family.js`)가 씁니다. 이름을 바꾸거나 없애지 않습니다.
+
 ## 꼭 지킬 것
 
 - **한자 정확성**: `js/data.js`의 훈·음·급수는 한자능력검정시험 배정한자 기준으로 확인된 값입니다. 출처를 확인하지 않고 바꾸지 않습니다.
@@ -34,6 +46,7 @@ node tests/otter-story.js           # 하천 지킴이 → 발자국 → 수달 
 node tests/town-requests.js         # 동네 부탁 여섯 가지를 받고 끝내기
 node tests/sky-day-night.js         # 새벽·낮·노을·밤·비·무지개 화면 사진 (SK/에)
 node tests/players.js               # 플레이어 세 칸과 남녀 주인공
+node tests/otter-friend.js          # 수달이 친밀도 → 히든 미션 → 부탁 셋 → 같이 가기 → 하룻밤
 ```
 
 `?autotest`는 대사와 쓰기를 건너뛰는 시험 모드, `?lowgfx`는 그래픽 낮춤입니다. 고친 뒤에는 세 시험이 모두 오류 없이 끝나야 합니다.

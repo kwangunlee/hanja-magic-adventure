@@ -918,7 +918,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   $('#hBook').onclick = () => { AU.play('click'); openBook(); };
   $('#hBag').onclick = () => { AU.play('click'); window.LIFE && window.LIFE.openBag(); };
   $('#hRide').onclick = () => { window.LIFE && window.LIFE.cycleRide(); };
-  window.GAME_API = { get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, run, say, modal, closeModal, ask, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText, practice: (ch) => practice(ch, { noBook: true }), fmt };
+  window.GAME_API = { get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, run, say, modal, closeModal, ask, writePad, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText, practice: (ch) => practice(ch, { noBook: true }), fmt };
   $('#hPeople').onclick = () => { AU.play('click'); openPeople(); };
   $('#hQuest').onclick = () => { AU.play('click'); openQuests(); };
   $('#hMap').onclick = () => { AU.play('click'); openMap(); };

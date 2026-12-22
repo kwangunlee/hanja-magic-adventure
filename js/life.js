@@ -110,7 +110,7 @@
         c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; for (let i = 0; i < 7; i++) { const y = 70 + i * 34, o = (tt * 30 + i * 60) % 120; c.beginPath(); c.moveTo(180 + o, y); c.quadraticCurveTo(220 + o, y - 6, 260 + o, y); c.stroke(); }
         // 물고기 그림자
         if (st === 'wait' || st === 'bite' || st === 'reel') { c.fillStyle = 'rgba(20,40,70,.35)'; const fx = bx + Math.sin(tt * (st === 'reel' ? 6 : 1.2)) * (st === 'reel' ? 30 : 60), fy = by + 30; c.beginPath(); c.ellipse(fx, fy, 34, 12, 0, 0, 7); c.fill(); }
-        if (st === 'cast') { const k = Math.min(1, (now - t0) / 550); if (k >= 1) { st = 'wait'; waitT = now + rnd(1500, 3800) * (window.SKY && window.SKY.wet() > 0.5 ? 0.6 : 1); nib = now + rnd(500, 1200); } }
+        if (st === 'cast') { const k = Math.min(1, (now - t0) / 550); if (k >= 1) { st = 'wait'; waitT = now + rnd(1500, 3800) * (window.SKY && window.SKY.wet() > 0.5 ? 0.6 : 1) * ((window.SKY && window.SKY.weekday().ch) === '水' ? 0.7 : 1); nib = now + rnd(500, 1200); } }
         if (st === 'wait' && now > waitT) { st = 'bite'; biteT = now; g.AU.play('crit'); msg.textContent = '지금이야! 눌러요!'; setBtn('당겨요!!', 'gold'); }
         if (st === 'bite' && now - biteT > (ensure().flags.gold_float ? 1900 : 1250)) { st = 'idle'; g.AU.play('miss'); msg.textContent = '물고기가 미끼만 먹고 달아났어요. 다시 해 봐요!'; setBtn('다시 던지기!'); }
         if (st === 'reel') { prog -= dt * 0.24; if (prog >= 1) { const f = D().FISH[fish], cm = Math.round(rnd(f.cm[0], f.cm[1])); g.AU.play('win'); finish({ id: fish, cm }); return; } if (prog <= 0 || now - t0 > 8000) { st = 'idle'; g.AU.play('miss'); msg.textContent = '줄이 느슨해져서 놓쳤어요. 더 빨리 눌러 봐요!'; setBtn('다시 던지기!'); } }
@@ -153,7 +153,7 @@
       const cv = m.querySelector('canvas'), c = cv.getContext('2d'), msg = m.querySelector('.mmsg'), img = new Image(); img.src = g.EN.icon('bug_' + id);
       let tries = 3, speed = fly ? 0.75 : 0.45, raf = 0, ended = false, bxy = [0, 0], swing = 0, phase = Math.random() * 6;
       const finish = r => { if (ended) return; ended = true; cancelAnimationFrame(raf); removeEventListener('keydown', onK, true); setTimeout(() => { g.closeModal(m); done(r); }, r ? 500 : 0); };
-      const cx = 260, cy = 160, R = 60;
+      const cx = 260, cy = 160, R = (window.SKY && window.SKY.weekday().ch) === '木' ? 75 : 60;
       function press() {
         if (ended) return; swing = performance.now();
         const d = Math.hypot(bxy[0] - cx, bxy[1] - cy);
@@ -346,7 +346,7 @@
     if (s.inkBoost > 0) { B.ink = 10; s.inkBoost--; B.rested = true; } else if (B.well) B.ink = Math.min(10, B.ink + 2);
   }
   function victory() {
-    const g = G(), s = ensure(); s.coins += 2; s.energy = Math.max(0, s.energy - 8); g.save();
+    const g = G(), s = ensure(), wd = (window.SKY && window.SKY.weekday().ch); s.coins += wd === '金' ? 4 : 2; s.energy = Math.max(0, s.energy - (wd === '火' ? 4 : 8)); g.save();
     if (s.energy < 30 && !victory.warned) { victory.warned = true; setTimeout(() => g.banner('기운이 떨어졌어요', '5단지 우리 집 소파에서 쉬면 기운이 가득 차요', 2400), 2500); }
     if (s.energy >= 30) victory.warned = false;
   }

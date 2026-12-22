@@ -257,6 +257,20 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px so
 @keyframes reqBob{0%,100%{margin-top:0}50%{margin-top:-6px}}
 .reqcard{display:flex;flex-direction:column;gap:4px;align-items:center;font-size:20px}.reqcard b{font-weight:400;background:#ffd23f;border:3px solid var(--ink);border-radius:12px;padding:0 12px;font-size:16px}
 .qsub{margin:14px 0 6px;font-weight:400;font-size:20px}.qsub small{font-size:14px;color:#7a6a50}
+/* 실전 모의고사 */
+.exam .exbar{height:10px;border:2px solid var(--ink);border-radius:6px;background:#fff;overflow:hidden;margin-bottom:6px}.exam .exbar i{display:block;height:100%;background:linear-gradient(90deg,#ffd23f,#ff8a3a)}
+.exam .exsent{font-size:22px;line-height:1.6;background:#fffaf0;border:2px dashed #c8b08a;border-radius:12px;padding:10px 14px;margin:8px 0}
+.hzu{font-family:"Noto Serif KR",serif;font-size:1.25em;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px;color:#d6302f}
+.exam.result .big small{font-size:.45em}
+.exgift{display:inline-block;margin:2px auto 6px;background:#ffe08a;border:3px solid var(--ink);border-radius:14px;padding:3px 14px;font-family:Jua,sans-serif;font-size:17px}
+.exparts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}.exparts span{background:#fff6dc;border:2px solid var(--ink);border-radius:12px;padding:2px 12px;font-family:Jua,sans-serif}
+.exlist{max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:6px;text-align:left}
+.exrow{display:flex;flex-direction:column;gap:2px;border:2px solid #e8d8b8;border-radius:12px;padding:6px 10px;background:#fffdf8}.exrow .exq{font-size:17px}.exrow .exq .hz{font-family:"Noto Serif KR",serif;font-size:24px}.exrow .exa{font-size:15px;color:#5a4a36}.exrow .exa b{color:#d6302f}.exrow .exn{font-size:14px;color:#3a7ac0}
+.tiptoast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));z-index:35;transform:translate(-50%,140%);display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 24px));background:#fffdf6;border:3px solid var(--ink);border-radius:18px;padding:6px 8px 6px 6px;box-shadow:0 4px 0 rgba(0,0,0,.25);transition:transform .45s cubic-bezier(.3,1.4,.5,1);pointer-events:auto}
+.tiptoast.on{transform:translate(-50%,0)}
+.tiptoast img{width:52px;height:52px;border-radius:50%;border:2px solid var(--ink);background:#ffe8a8;flex:none}
+.tiptoast p{margin:0;font-family:Jua,sans-serif;font-size:17px;line-height:1.35;color:var(--ink)}
+.tiptoast .btn{flex:none}
 #rotate{position:fixed;inset:0;z-index:90;background:#1d1714;color:#fff6e2;display:grid;place-items:center;text-align:center;padding:24px}
 #rotate .ph{width:70px;height:110px;border:5px solid #fff6e2;border-radius:14px;margin:0 auto 16px;animation:rot 2s ease-in-out infinite}
 @keyframes rot{40%,60%{transform:rotate(-90deg)}}
@@ -425,6 +439,8 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px so
 <script src="js/wild.js"></script>
 <script src="js/town.js"></script>
 <script src="js/otter.js"></script>
+<script src="js/exam.js"></script>
+<script src="js/tips.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

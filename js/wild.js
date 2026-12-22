@@ -99,7 +99,7 @@
       const per = h >= 5 && h < 7.5 ? 1 : h >= 17 && h < 20.5 ? 2 : (h >= 20.5 || h < 5) ? 3 : w === 'rain' ? 4 : 0;
       if (!per) return false;
       const q = S.flags.otter_tracks && !S.flags.otter_photo;                 // 이야기 중이면 꼭 나온다
-      return q || hash((S.day || 1) * 7 + per) < [0, 0.75, 0.8, 0.6, 0.5][per];
+      return q || hash((S.day || 1) * 7 + per) < [0, 0.75, 0.8, 0.6, 0.5][per] + ((window.SKY && window.SKY.weekday().ch) === '月' ? 0.15 : 0);
     }
     if (id === 'duck') return h >= 5 && h < 20;
     if (id === 'heron') return h >= 6 && h < 19 && w !== 'rain';

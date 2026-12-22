@@ -33,7 +33,7 @@
     t.day = S.day || 1; t.reqs = [];
     const ids = shuffle(npcList(S)), everyone = allNpcs(S), used = new Set();
     for (const id of ids) {
-      if (t.reqs.length >= 3) break;
+      if (t.reqs.length >= ((window.SKY && window.SKY.weekday().ch) === '土' ? 4 : 3)) break;
       const types = shuffle(GIVERS[id]);
       for (const ty of types) { const r = build(id, ty, S, everyone.filter(x => x !== id && !used.has(x))); if (r) { t.reqs.push(r); used.add(id); if (r.to) used.add(r.to); break; } }
     }
@@ -106,7 +106,7 @@
   }
   async function finish(r, en) {
     const g = G(), S = g.S, t = st(); r.state = 'done';
-    const coins = r.type === 'trash' || r.type === 'photo' ? 5 : r.type === 'write' ? 3 : 4; S.coins = (S.coins || 0) + coins; t.stamps = (t.stamps || 0) + 1;
+    const coins = (r.type === 'trash' || r.type === 'photo' ? 5 : r.type === 'write' ? 3 : 4) * ((window.SKY && window.SKY.weekday().ch) === '金' ? 2 : 1); S.coins = (S.coins || 0) + coins; t.stamps = (t.stamps || 0) + 1;
     const who = r.type === 'deliver' ? en.id : r.giver;
     await g.run([['say', who, pick(THANKS)], ['focus']]);
     g.AU.play('level'); await g.banner(`동네 칭찬 도장 ${t.stamps}개째!`, `동전 ${coins}개를 받았어요`, 1700);

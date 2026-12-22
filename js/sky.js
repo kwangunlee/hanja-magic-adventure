@@ -24,11 +24,19 @@
   }
   function phaseName(t) { const h = t / 60; return h < 5 ? 'night' : h < 7 ? 'dawn' : h < 11 ? 'morning' : h < 16.5 ? 'day' : h < 19.5 ? 'evening' : 'night'; }
 
+  // ---------- 요일: 月火水木金土日 (모두 8급 한자) · 1일째가 월요일 ----------
+  const WEEK = [
+    { ch: '月', tip: '달이 밝아 밤에도 환해요. 수달이 더 자주 나와요.' }, { ch: '火', tip: '몸이 따뜻해서 싸워도 기운이 덜 줄어요.' },
+    { ch: '水', tip: '물고기가 잘 물어요.' }, { ch: '木', tip: '나무에 곤충이 많아서 잡기 쉬워요.' },
+    { ch: '金', tip: '동전을 두 배로 받아요.' }, { ch: '土', tip: '이웃들이 부탁을 하나 더 해요.' }, { ch: '日', tip: '하루 종일 해가 쨍쨍 맑아요.' }];
+  const weekOf = S => WEEK[(((S && S.day) || 1) - 1) % 7];
+
   // ---------- 날씨 ----------
   const W_NEXT = { clear: [['clear', 50], ['cloudy', 32], ['rain', 18]], cloudy: [['clear', 35], ['cloudy', 25], ['rain', 40]], rain: [['rainbow', 60], ['cloudy', 40]], rainbow: [['clear', 100]] };
   const W_LEN = { clear: [150, 320], cloudy: [90, 200], rain: [60, 140], rainbow: [40, 70] };
   function weatherOf(S) {
     if (!S.flags || !S.flags.p_done) return 'clear';
+    if (weekOf(S).ch === '日') return 'clear';
     const now = (S.day || 1) * 1440 + (S.time || 0); let w = S.weather;
     if (!w || typeof w !== 'object' || !W_LEN[w.k]) w = S.weather = { k: 'clear', until: now + 200 };
     let guard = 0;
@@ -79,7 +87,7 @@
     const k = st.k; if (k <= 0) { ambientIndoor(S); return; }
     const sun = sunState(S.time), w = weatherOf(S), wetT = w === 'rain' && rainOk(st.area) ? 1 : 0, cloudT = w === 'cloudy' || wetT ? 1 : 0, bowT = w === 'rainbow' && sun.day > 0.5 ? 1 : 0;
     const a = Math.min(1, dt * 0.35); cur.wet += (wetT - cur.wet) * a; cur.cloud += (cloudT - cur.cloud) * a; cur.bow += (bowT - cur.bow) * Math.min(1, dt * 0.6); cur.night = sun.night * k; cur.k = k;
-    const u = st.s.userData, night = sun.night * k, warm = sun.warm * k, cloud = cur.cloud * k, wet = cur.wet * k;
+    const u = st.s.userData, night = sun.night * k * (weekOf(S).ch === '月' ? 0.82 : 1), warm = sun.warm * k, cloud = cur.cloud * k, wet = cur.wet * k;
     // 해(밤엔 달)의 자리: 동쪽에서 떠서 남쪽 높이 지나 서쪽으로
     const moon = night > 0.5, ang = moon ? sunState((S.time + 720) % 1440).a : sun.a, el = Math.max(0.18, Math.sin(ang));
     const ex = Math.cos(ang) * 26, sz = 12 + el * 6;
@@ -181,6 +189,14 @@
     } finally { callBusy = false; }
   }
 
+  // 새날 아침: 오늘의 요일 한자
+  let weekBusy = false;
+  async function weekBanner(g) {
+    const S = g.S; if (AUTO || weekBusy || !S.flags.p_done || g.depth || g.E.frozen || S.weekShown === S.day) return;
+    weekBusy = true; S.weekShown = S.day; const w = weekOf(S), h = window.DATA.HANJA[w.ch];
+    try { await g.banner(`오늘은 ${w.ch}요일!`, `${h.hun} ${h.eum}(${w.ch}) · ${w.tip}`, 2800); } finally { weekBusy = false; }
+  }
+
   // ---------- 벤치에서 기다리기 ----------
   async function wait(en) {
     const g = G(), S = g.S, h = S.time / 60;
@@ -203,7 +219,7 @@
   function tick(dt, t) {
     const g = G(); if (!g) return;
     apply(dt, t);
-    if ((callT -= dt) < 0) { callT = 1; momCall(g.S); }
+    if ((callT -= dt) < 0) { callT = 1; momCall(g.S); weekBanner(g); }
   }
   function hook() { const E = window.ENGINE && window.ENGINE.E; if (!E || !E.ticks) return; if (!E.ticks.includes(tick)) E.ticks.push(tick); if (!E.sceneHooks.includes(onScene)) E.sceneHooks.push(onScene); }
   hook(); setInterval(hook, 1000);
@@ -211,7 +227,7 @@
 
   const S = () => G() && G().S;
   window.SKY = {
-    rate, phaseName, sunState, strength,
+    rate, phaseName, sunState, strength, WEEK, weekday: () => weekOf(S()),
     weather: () => { const s = S(); return s ? weatherOf(s) : 'clear'; },
     wet: () => cur.wet * cur.k, night: () => cur.night,
     phase: () => { const s = S(); return s ? phaseName(s.time) : 'day'; },

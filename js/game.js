@@ -497,7 +497,7 @@
     el.querySelector('b').textContent = fmt(txt);
     if (EN.mode === 'explore' && E.marker) EN.setMarker(at ? at[0] : null, at ? at[1] : null);
   }
-  function updateHud() { const n = $('#hudStats'); if (n) n.textContent = `Lv ${S.lv} · 한자 ${S.learned.length}/${D.ORDER.length} · 잎 ${Object.values(S.leaves || {}).reduce((a, b) => a + b.length, 0)} · 기운 ${typeof S.energy === 'number' ? Math.round(S.energy) : 100}${S.cond && S.cond.well > 0 ? ' · 컨디션 최고' : S.cond && S.cond.full > 0 ? ' · 든든' : ''}${window.FAM && S.flags.p_done ? ' · ' + (window.SKY && S.area !== 'home' && S.area !== 'arcade' ? window.SKY.icon() + ' ' : '') + window.FAM.clockText(S) : ''}`; }
+  function updateHud() { const n = $('#hudStats'); if (n) n.textContent = `Lv ${S.lv} · 한자 ${S.learned.length}/${D.ORDER.length} · 잎 ${Object.values(S.leaves || {}).reduce((a, b) => a + b.length, 0)} · 기운 ${typeof S.energy === 'number' ? Math.round(S.energy) : 100}${S.cond && S.cond.well > 0 ? ' · 컨디션 최고' : S.cond && S.cond.full > 0 ? ' · 든든' : ''}${window.FAM && S.flags.p_done ? ' · ' + (window.SKY ? window.SKY.weekday().ch + '요일 ' : '') + (window.SKY && S.area !== 'home' && S.area !== 'arcade' ? window.SKY.icon() + ' ' : '') + window.FAM.clockText(S) : ''}`; }
   const actBtn = $('#act');
   EN.onOverlay(() => {
     if (EN.mode === 'explore') {
@@ -794,12 +794,14 @@
   }
   function openBook() {
     const m = modal(`<div class="mcard" role="dialog" aria-label="한자 도감"><button class="btn sm mclose" type="button" id="bkX">닫기</button><h2>한자 도감 <small>${S.learned.length}/${D.ORDER.length}</small></h2>
-<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="btn sm gold" type="button" id="bkTest">모의 8급 시험</button><span class="note">★ 글자가 전투 붓통에 들어가요 (최대 ${DECK_MAX}개). 글자를 누르면 연습, 별을 누르면 넣고 빼기.</span></div>
+<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="btn sm gold" type="button" id="bkTest">모의 8급 시험</button>${window.EXAM ? `<button class="btn sm red" type="button" id="bkExam">실전 모의고사 50문항${S.examBest ? ` · 최고 ${S.examBest}점` : ''}</button>${S.flags.exam_pass ? '<button class="btn sm" type="button" id="bkCert">합격증</button>' : ''}` : ''}<span class="note">★ 글자가 전투 붓통에 들어가요 (최대 ${DECK_MAX}개). 글자를 누르면 연습, 별을 누르면 넣고 빼기.</span></div>
 <div class="hgrid">${D.ORDER.map(c => { const l = S.learned.includes(c), h = D.HANJA[c], g = D.GRADE[c]; return `<div class="hcell ${l ? '' : 'no'}"><button class="hmain" type="button" data-c="${c}" ${l ? '' : 'disabled'}><span class="hz">${l ? c : '?'}</span><span class="hn">${l ? esc(h.hun + ' ' + h.eum) : '???'}</span>${g ? `<span class="gr">${g}</span>` : ''}</button>${l ? `<button class="star ${S.deck.includes(c) ? 'on' : ''}" type="button" data-s="${c}" aria-label="${c} 붓통에 넣기">★</button>` : ''}</div>`; }).join('')}</div>
 <div class="wheel">${wheelSVG()}<p><b>오행 상성</b> — 화살표 방향으로 이겨요. 물(水)은 불(火)을, 불은 쇠(金)를, 쇠는 나무(木)를, 나무는 흙(土)을, 흙은 물을 이겨요. 빛(光)·흰빛(白)·햇빛(日)은 먹물(墨) 괴물에게 강해요. 방위 글자도 오행을 따라요: 東=木, 西=金, 南=火, 北=水, 中=土.</p></div>
 <p class="note">급수는 한국어문회 전국한자능력검정시험 배정 급수예요. 山(메 산)은 ‘뫼 산’, 長(긴 장)은 ‘길 장’이라고도 해요. 雷(우레 뢰)는 8급보다 높은 급수의 글자예요.</p></div>`);
     $('#bkX', m).onclick = () => { AU.play('click'); closeModal(m); };
     $('#bkTest', m).onclick = () => { AU.play('click'); closeModal(m); mockTest(); };
+    if ($('#bkExam', m)) $('#bkExam', m).onclick = async () => { AU.play('click'); closeModal(m); await window.EXAM.run(); updateHud(); };
+    if ($('#bkCert', m)) $('#bkCert', m).onclick = () => { AU.play('click'); closeModal(m); window.EXAM.cert(S.certScore); };
     $$('.hmain:not([disabled])', m).forEach(b => b.onclick = () => { AU.play('click'); closeModal(m); practice(b.dataset.c); });
     $$('.star', m).forEach(b => b.onclick = () => { const c = b.dataset.s; if (S.deck.includes(c)) { if (S.deck.length <= 1) return; S.deck = S.deck.filter(x => x !== c); b.classList.remove('on'); } else { if (S.deck.length >= DECK_MAX) { b.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], 300); return; } S.deck.push(c); b.classList.add('on'); } AU.play('click'); save(); });
   }

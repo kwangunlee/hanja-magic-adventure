@@ -666,6 +666,7 @@
     u.legs.forEach((l, i) => { l.rotation.x = legX[i % 2]; l.rotation.z = (u.base.legs[i] || 0) + legZ[i % 2]; });
     u.arms.forEach((a, i) => { a.rotation.x = armX[i % 2]; a.rotation.z = (u.base.arms[i] || 0) + armZ[i % 2]; });
     if (u.head) u.head.rotation.set(headX + (k > 0.5 ? 0.04 : Math.sin(t * 0.9 + ph) * 0.03), headY, headZ);
+    if (u.animateArt) u.animateArt(t, o, turn);
     u.wings.forEach((w, i) => { w.rotation.x = Math.sin(t * (u.float ? 8 + k * 4 : 2) + ph) * 0.4 * (i ? -1 : 1); });
     if (u.tail) u.tail.rotation.z = Math.sin(t * (3 + k * 6) + ph) * (0.15 + k * 0.15);
     if (u.flame) u.flame.scale.set(1 + Math.sin(t * 13) * 0.12, 1 + Math.sin(t * 9) * 0.18, 1);
@@ -796,5 +797,5 @@
     return m;
   }
 
-  window.MODELS = { setHeroGender: g => { HERO_G = g === 'girl' ? 'girl' : 'boy'; }, build, buildRide, setMood, tick, mat, textTex, geo, person, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
+  window.MODELS = { rig, face,  setHeroGender: g => { HERO_G = g === 'girl' ? 'girl' : 'boy'; }, build, buildRide, setMood, tick, mat, textTex, geo, person, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
 })();

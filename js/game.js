@@ -34,9 +34,22 @@
   const FOE_WIN = { gp_park: 'guard_win', gp_play: 'kong_win', gp_field: 'coach_win' };
 
   // ---------- 상태와 저장 ----------
-  const KEY = 'hanja-adventure-2';
-  const fresh = () => ({ v: 2, ver: VERSION, name: '하람', diff: 'easy', bgm: true, sfx: true, voice: false, flags: {}, learned: [], party: [], lv: 1, xp: 0, gifts: [], met: [], foes: [], diary: [], deck: [], area: 'gp', pos: null, saved: 0, best: 0, packs: [], rides: [], ride: null, bag: [], coins: 0, energy: 100, inkBoost: 0, caught: {}, home: { fish: [], bugs: [], plush: [], slots: {}, wall: 'cream', floor: 'oak' } });
+  // 플레이어 세 칸. 1번 칸은 예전 저장 자리를 그대로 쓴다
+  const BASEKEY = 'hanja-adventure-2', SLOTS = 3;
+  let slot = 1; try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
+  const keyOf = n => n === 1 ? BASEKEY : BASEKEY + ':p' + n, docOf = n => n === 1 ? 'save2' : 'save2_p' + n;
+  let KEY = keyOf(slot), dbApi = null, userId = null;
+  const fresh = () => ({ v: 2, ver: VERSION, name: '하람', diff: 'easy', bgm: true, sfx: true, voice: false, flags: {}, learned: [], party: [], lv: 1, xp: 0, gifts: [], met: [], foes: [], diary: [], deck: [], area: 'gp', pos: null, saved: 0, best: 0, packs: [], rides: [], ride: null, bag: [], coins: 0, energy: 100, inkBoost: 0, caught: {}, home: { fish: [], bugs: [], plush: [], slots: {}, wall: 'cream', floor: 'oak' }, time: 540, day: 1, fam: {}, cond: {}, today: {}, aiChat: true });
   let S = fresh(), dbDoc = null, saveT = 0;
+  function readSlot(n) { try { return migrate(JSON.parse(localStorage.getItem(keyOf(n)) || 'null')); } catch (e) { return null; } }
+  function applyGender() { M.setHeroGender && M.setHeroGender(S.gender || 'boy'); EN.clearPortrait && EN.clearPortrait('hero'); }
+  async function useSlot(n) {
+    const keep = { bgm: S.bgm, sfx: S.sfx, voice: S.voice };
+    slot = n; KEY = keyOf(n); try { localStorage.setItem(BASEKEY + ':cur', n); } catch (e) { }
+    S = readSlot(n) || Object.assign(fresh(), keep); dbDoc = dbApi && userId ? dbApi.doc('data/users/' + userId + '/' + docOf(n)) : null;
+    if (dbDoc) try { const sn = await dbDoc.get(); if (sn.exists) { const r = migrate(sn.data()); if (r && (r.saved || 0) > (S.saved || 0)) { S = r; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } } } } catch (e) { }
+    applyGender(); AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx);
+  }
   function migrate(d) {
     if (!d || typeof d !== 'object' || d.v !== 2) return null;
     const r = Object.assign(fresh(), d, { flags: Object.assign({}, d.flags) });
@@ -58,7 +71,7 @@
   const PAIRS = { '이': ['이', '가'], '가': ['이', '가'], '은': ['은', '는'], '는': ['은', '는'], '을': ['을', '를'], '를': ['을', '를'], '아': ['아', '야'], '야': ['아', '야'], '과': ['과', '와'], '와': ['과', '와'] };
   const jo = (w, p) => w + (batchim(w) ? PAIRS[p][0] : PAIRS[p][1]);
   function fmt(t) {
-    return String(t).replace(/\{N(이|가|은|는|을|를|아|야|과|와)?\}/g, (m, p) => p ? jo(S.name, p) : S.name)
+    return String(t).replace(/연구원 누나/g, S.gender === 'girl' ? '연구원 언니' : '연구원 누나').replace(/\{N(이|가|은|는|을|를|아|야|과|와)?\}/g, (m, p) => p ? jo(S.name, p) : S.name)
       .replace(/\{(\w+)\}/g, (m, k) => k === 'hint' ? hintText() : PK.lines[k] ? PK.lines[k](S) : m);
   }
   const NAMES = {
@@ -416,7 +429,7 @@
     if (depth) return;
     E.target = null;
     if (en.obj && en.kind === 'npc') { const h = E.hero.position; en.obj.rotation.y = Math.atan2(h.x - en.x, h.z - en.z); E.hero.rotation.y = Math.atan2(en.x - h.x, en.z - h.z); }
-    if (en.kind === 'npc') { const t = (en.data.talk || []).find(x => reqOk(x.req)); if (t) await run([['focus', en.x, en.z], ...(PK.scripts[t.s] || [['say', en.id, '…']])]); return; }
+    if (en.kind === 'npc') { const tl = en.data.talk || [], t = tl.find(x => reqOk(x.req)); if (t && !t.q && t === tl[tl.length - 1] && window.FAM && await window.FAM.chat(en, t.s)) return; if (t) await run([['focus', en.x, en.z], ...(PK.scripts[t.s] || [['say', en.id, '…']])]); return; }
     if (en.kind === 'portal') { const p = en.data; AU.play('leaf'); await enterArea(p.to, p.to === 'gp' ? S.area : 'start'); return; }
     { const h = window.LIFE && window.LIFE.interact(en); if (h) { await h; updateHud(); updateQuest(); return; } }
     if (en.kind === 'stele') {
@@ -481,10 +494,10 @@
     let at = s && s.at ? s.at[S.area] : null;
     if (at === 'dir') { const d = (PK.areas.gp.dirs || []).find(x => !S.flags['dir:' + x.ch]); at = d ? [d.x, d.z] : null; }
     if (!at && s && S.area !== 'gp' && s.at && s.at.gp) { const h = E.ents.find(e => (e.kind === 'portal' || e.kind === 'spot') && e.data.to === 'gp'); if (h) at = [h.x, h.z]; txt += ' (먼저 관평동으로)'; }
-    el.querySelector('b').textContent = txt;
+    el.querySelector('b').textContent = fmt(txt);
     if (EN.mode === 'explore' && E.marker) EN.setMarker(at ? at[0] : null, at ? at[1] : null);
   }
-  function updateHud() { const n = $('#hudStats'); if (n) n.textContent = `Lv ${S.lv} · 한자 ${S.learned.length}/${D.ORDER.length} · 잎 ${Object.values(S.leaves || {}).reduce((a, b) => a + b.length, 0)} · 기운 ${typeof S.energy === 'number' ? S.energy : 100}`; }
+  function updateHud() { const n = $('#hudStats'); if (n) n.textContent = `Lv ${S.lv} · 한자 ${S.learned.length}/${D.ORDER.length} · 잎 ${Object.values(S.leaves || {}).reduce((a, b) => a + b.length, 0)} · 기운 ${typeof S.energy === 'number' ? Math.round(S.energy) : 100}${S.cond && S.cond.well > 0 ? ' · 컨디션 최고' : S.cond && S.cond.full > 0 ? ' · 든든' : ''}${S.area === 'home' && window.FAM ? ' · ' + window.FAM.clockText(S) : ''}`; }
   const actBtn = $('#act');
   EN.onOverlay(() => {
     if (EN.mode === 'explore') {
@@ -790,9 +803,9 @@
     $$('.hmain:not([disabled])', m).forEach(b => b.onclick = () => { AU.play('click'); closeModal(m); practice(b.dataset.c); });
     $$('.star', m).forEach(b => b.onclick = () => { const c = b.dataset.s; if (S.deck.includes(c)) { if (S.deck.length <= 1) return; S.deck = S.deck.filter(x => x !== c); b.classList.remove('on'); } else { if (S.deck.length >= DECK_MAX) { b.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], 300); return; } S.deck.push(c); b.classList.add('on'); } AU.play('click'); save(); });
   }
-  async function practice(ch) {
-    const h = D.HANJA[ch];
-    if (h.readOnly) { await readQuiz(ch, { title: '읽기 연습' }); openBook(); return; }
+  async function practice(ch, po = {}) {
+    const h = D.HANJA[ch]; let done; const fin = new Promise(r => { done = r; });
+    if (h.readOnly) { await readQuiz(ch, { title: '읽기 연습' }); window.FAM && window.FAM.onPractice(); if (!po.noBook) openBook(); return; }
     const size = Math.round(Math.max(190, Math.min(innerWidth * 0.36, innerHeight * 0.5, 330)));
     const m = modal(`<div class="lcard"><div class="lleft"><span class="ltag">한자 연습</span><div class="padw" style="width:${size + 8}px;height:${size + 8}px"><div class="pad" id="ppad"></div><span class="wcount" id="pcount"></span></div><p class="wmsg" id="pmsg"></p></div>
 <div class="lright"><p class="lhun"><span class="hz">${ch}</span>${esc(h.hun)} <b>${esc(h.eum)}</b>${D.GRADE[ch] ? `<span class="grade">${D.GRADE[ch]}</span>` : ''}</p><p class="lorg">${esc(h.origin)}</p><div class="lwords">${h.words.map(w => `<span>${esc(w)}</span>`).join('')}</div><div class="lspell"><b>주문 · ${esc(h.name)}</b><br>${esc(h.desc)}${h.cost ? ` (먹물 ${h.cost})` : ''}</div>${freeNote(ch)}
@@ -800,8 +813,9 @@
     const w = WR.makeWriter($('#ppad', m), ch, size, true), msg = $('#pmsg', m), cnt = $('#pcount', m), padw = $('.padw', m); let ui = null;
     const anim1 = () => { ui?.cancel?.(); $('.stamp', m)?.remove(); w.hideCharacter(); msg.textContent = '잘 보세요'; setTimeout(() => w.animateCharacter(), 200); };
     anim1(); $('#pAnim', m).onclick = () => { AU.play('click'); anim1(); };
-    $('#pWrite', m).onclick = async () => { AU.play('click'); $('.stamp', m)?.remove(); w.hideCharacter(); msg.textContent = '따라 써 보세요!'; ui = { ok: (k, n) => { cnt.textContent = `${k}/${n}획`; if (k > 0) AU.play('stroke', k - 1); }, miss: () => { AU.play('miss'); padw.classList.remove('shk'); void padw.offsetWidth; padw.classList.add('shk'); } }; const r = await writeSession(w, ch, ui); if (r.cancel) return; const g = grade(ch, r.mistakes, r.hinted); const st = document.createElement('div'); st.className = 'stamp' + (g.gold ? ' g' : ''); st.textContent = g.t; padw.appendChild(st); AU.play(g.gold ? 'crit' : 'learn'); msg.textContent = `틀린 횟수 ${r.mistakes}번`; };
-    $('#pX', m).onclick = () => { AU.play('click'); ui?.cancel?.(); closeModal(m); openBook(); };
+    $('#pWrite', m).onclick = async () => { AU.play('click'); window.FAM && window.FAM.onPractice(); $('.stamp', m)?.remove(); w.hideCharacter(); msg.textContent = '따라 써 보세요!'; ui = { ok: (k, n) => { cnt.textContent = `${k}/${n}획`; if (k > 0) AU.play('stroke', k - 1); }, miss: () => { AU.play('miss'); padw.classList.remove('shk'); void padw.offsetWidth; padw.classList.add('shk'); } }; const r = await writeSession(w, ch, ui); if (r.cancel) return; const g = grade(ch, r.mistakes, r.hinted); const st = document.createElement('div'); st.className = 'stamp' + (g.gold ? ' g' : ''); st.textContent = g.t; padw.appendChild(st); AU.play(g.gold ? 'crit' : 'learn'); msg.textContent = `틀린 횟수 ${r.mistakes}번`; };
+    $('#pX', m).onclick = () => { AU.play('click'); ui?.cancel?.(); closeModal(m); if (!po.noBook) openBook(); done(); };
+    return fin;
   }
   // 모의 8급 시험: 훈음 · 독음 · 한자 찾기 · 필순
   function makeTest() {
@@ -856,8 +870,20 @@
   }
   function openMap() {
     if (EN.mode !== 'explore') return;
-    const url = $('#mini').toDataURL();
-    const m = modal(`<div class="mcard" role="dialog" aria-label="지도"><button class="btn sm mclose" type="button" id="mX">닫기</button><h2>${esc(PK.areas[S.area].name)} 지도</h2><img class="bigmap" src="${url}" alt="${esc(PK.areas[S.area].name)} 지도"><p class="note">노란 점: 사람 · 흰 점: 글자 비석 · 보라 점: 웅덩이 · 하늘색 점: 방위석 · 검은 점: 먹물 괴물 · 빨간 별: 지금 가야 할 곳</p>${S.area !== 'gp' ? '<div class="row"><button class="btn red sm" type="button" id="mHome">관평동으로 돌아가기</button></div>' : ''}</div>`);
+    const A = PK.areas[S.area], dpr = Math.min(2, devicePixelRatio || 1);
+    const px = Math.min(2600, Math.round(Math.min(innerWidth * 0.94, 1180) * dpr * 1.7));
+    const bm = EN.bigMap(A, S, px, id => nameOf(id).replace(S.name, '나'));
+    const m = modal(`<div class="mcard mapcard" role="dialog" aria-label="지도"><button class="btn sm mclose" type="button" id="mX">닫기</button><h2>${esc(A.name)} 지도</h2>
+      <div class="mapwrap" id="mWrap"></div>
+      <div class="row maprow"><button class="btn sm gold" type="button" id="mZoom">확대해서 보기</button>${S.area !== 'gp' ? '<button class="btn red sm" type="button" id="mHome">관평동으로 돌아가기</button>' : ''}
+      <span class="note">노란 점 사람 · ? 글자 비석 · 보라 웅덩이 · 하늘색 방위석 · 검은 점 먹물 괴물 · 빨간 별 지금 할 일</span></div></div>`);
+    const wrap = $('#mWrap', m), cv = bm.canvas; cv.className = 'bigmap'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', A.name + ' 지도'); wrap.appendChild(cv);
+    let zoom = false;
+    $('#mZoom', m).onclick = () => { AU.play('click'); zoom = !zoom; wrap.classList.toggle('zoom', zoom); $('#mZoom', m).textContent = zoom ? '전체 보기' : '확대해서 보기'; if (zoom) requestAnimationFrame(() => { wrap.scrollLeft = cv.clientWidth * bm.hero[0] - wrap.clientWidth / 2; wrap.scrollTop = cv.clientHeight * bm.hero[1] - wrap.clientHeight / 2; }); };
+    // 손가락이나 마우스로 끌어서 움직이기
+    let drag = null; wrap.addEventListener('pointerdown', e => { if (!zoom) return; drag = { x: e.clientX, y: e.clientY, l: wrap.scrollLeft, t: wrap.scrollTop }; wrap.setPointerCapture(e.pointerId); });
+    wrap.addEventListener('pointermove', e => { if (!drag) return; wrap.scrollLeft = drag.l - (e.clientX - drag.x); wrap.scrollTop = drag.t - (e.clientY - drag.y); });
+    ['pointerup', 'pointercancel'].forEach(ev => wrap.addEventListener(ev, () => { drag = null; }));
     $('#mX', m).onclick = () => { AU.play('click'); closeModal(m); };
     const hm = $('#mHome', m); if (hm) hm.onclick = () => { AU.play('click'); closeModal(m); enterArea('gp', S.area); };
   }
@@ -867,14 +893,16 @@
 <div class="field"><span>난이도</span><div class="seg">${[['easy', '쉬움', '따라 쓰기 · 힌트 많이'], ['normal', '보통', '따라 쓰기'], ['hard', '어려움', '안 보고 쓰기']].map(([v, t, s]) => `<label><input type="radio" name="sdf" id="sdf-${v}" value="${v}" ${S.diff === v ? 'checked' : ''}><span>${t}<small>${s}</small></span></label>`).join('')}</div></div>
 <div class="field"><span>소리</span><div class="seg"><label><input type="checkbox" id="sBgm" ${S.bgm ? 'checked' : ''}><span>배경 음악</span></label><label><input type="checkbox" id="sSfx" ${S.sfx ? 'checked' : ''}><span>효과음</span></label>${tts ? `<label><input type="checkbox" id="sVoice" ${S.voice ? 'checked' : ''}><span>대사 읽어 주기</span></label>` : ''}</div></div>
 <div class="field"><span>붓 색 <small style="font-family:Jua;color:#8a6a3a">반짝이 잎 ${leafTotal()}개</small></span><div class="seg brushes">${BRUSHES.map(b => { const ok = leafTotal() >= b.need; return `<label${ok ? '' : ' class="lock"'}><input type="radio" name="sbr" value="${b.id}" ${(S.brush || 'ink') === b.id ? 'checked' : ''} ${ok ? '' : 'disabled'}><span><b style="color:${b.col}">筆</b> ${b.name}<small>${ok ? '사용 가능' : '잎 ' + b.need + '개'}</small></span></label>`; }).join('')}</div></div>
+${window.claude && window.claude.use ? `<div class="field"><span>대화</span><div class="seg"><label><input type="checkbox" id="sAi" ${S.aiChat !== false ? 'checked' : ''}><span>Claude와 자유 대화<small>식구·동네 사람이 상황에 맞게 대답해요 (Claude 사용량을 써요)</small></span></label></div></div>` : ''}
 <div class="field"><span>그래픽</span><div class="seg"><label><input type="checkbox" id="sLow" ${EN.lowGfx ? 'checked' : ''}><span>그래픽 낮춤<small>느린 태블릿용 · 그림자 끄기 (다시 불러옴)</small></span></label></div></div>
-<div class="row" style="justify-content:space-between"><button class="btn sm" type="button" id="stTitle">처음 화면으로</button><button class="btn red" type="button" id="stOk">확인</button></div>
+<div class="row" style="justify-content:space-between"><button class="btn sm" type="button" id="stTitle">처음 화면으로</button><button class="btn sm gold" type="button" id="stPlayers">플레이어 바꾸기</button><button class="btn red" type="button" id="stOk">확인</button></div>
 <p class="note">버전 ${VERSION} · 콘텐츠 ${esc(PK.packs.join(', '))}</p></div>`);
     $('#sLow', m).onchange = e => { try { localStorage.setItem('hanja-gfx', e.target.checked ? 'low' : 'high'); } catch (er) { } save(); setTimeout(() => location.reload(), 200); };
-    const apply = () => { const br = $('input[name=sbr]:checked', m); if (br) { S.brush = br.value; applyBrush(); } const nm = $('#setName', m).value.trim(); if (nm) S.name = nm.slice(0, 8); S.diff = ($('input[name=sdf]:checked', m) || {}).value || S.diff; S.bgm = $('#sBgm', m).checked; S.sfx = $('#sSfx', m).checked; if ($('#sVoice', m)) S.voice = $('#sVoice', m).checked; AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx); if (!S.voice) hush(); save(); updateQuest(); };
+    const apply = () => { if ($('#sAi', m)) S.aiChat = $('#sAi', m).checked; const br = $('input[name=sbr]:checked', m); if (br) { S.brush = br.value; applyBrush(); } const nm = $('#setName', m).value.trim(); if (nm) S.name = nm.slice(0, 8); S.diff = ($('input[name=sdf]:checked', m) || {}).value || S.diff; S.bgm = $('#sBgm', m).checked; S.sfx = $('#sSfx', m).checked; if ($('#sVoice', m)) S.voice = $('#sVoice', m).checked; AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx); if (!S.voice) hush(); save(); updateQuest(); };
     $('#stX', m).onclick = () => { apply(); AU.play('click'); closeModal(m); };
     $('#stOk', m).onclick = () => { apply(); AU.play('click'); closeModal(m); };
     $('#stTitle', m).onclick = () => { apply(); AU.play('click'); closeModal(m); save(); location.reload(); };
+    $('#stPlayers', m).onclick = () => { apply(); AU.play('click'); closeModal(m); save(); try { localStorage.setItem(BASEKEY + ':players', '1'); } catch (e) { } location.reload(); };
   }
   // 오른쪽 위 메뉴: 접었다 폈다 (마지막 상태를 기억)
   const menuBtn = $('#hMenu'), menuBox = $('#hbtns');
@@ -888,7 +916,7 @@
   $('#hBook').onclick = () => { AU.play('click'); openBook(); };
   $('#hBag').onclick = () => { AU.play('click'); window.LIFE && window.LIFE.openBag(); };
   $('#hRide').onclick = () => { window.LIFE && window.LIFE.cycleRide(); };
-  window.GAME_API = { get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, run, say, modal, closeModal, ask, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText };
+  window.GAME_API = { get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, run, say, modal, closeModal, ask, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText, practice: (ch) => practice(ch, { noBook: true }), fmt };
   $('#hPeople').onclick = () => { AU.play('click'); openPeople(); };
   $('#hQuest').onclick = () => { AU.play('click'); openQuests(); };
   $('#hMap').onclick = () => { AU.play('click'); openMap(); };
@@ -900,14 +928,35 @@
     EN.loadTitle({ sky: '#ffd9a6', fog: '#ffe8c8', ground: '#9fd07a', fogNear: 30, fogFar: 90, sun: 1.3 });
     show('hud', false); show('title', true); AU.music('title'); fade(false);
     $('#bCont').hidden = !hasSave(); $('#bNew').textContent = hasSave() ? '새로 시작' : '모험 시작';
+    const who = $('#tWho'); if (who) who.textContent = hasSave() ? `${slot}번 플레이어 · ${S.name}` : `${slot}번 플레이어`;
   }
-  $('#bNew').onclick = () => { AU.start(); AU.play('click'); $('#newWarn').hidden = !hasSave(); $('#newForm').hidden = false; $('#nm').value = S.name || '하람'; setTimeout(() => $('#nm').focus(), 50); };
+  // 플레이어 고르기: 세 칸 (이어서 하기 · 새 주인공 · 지우기)
+  function slotInfo(n) { const d = n === slot ? S : readSlot(n); if (!d || !(d.learned.length || Object.keys(d.flags).length)) return null; return d; }
+  function openPlayers() {
+    const cards = [1, 2, 3].map(n => { const d = slotInfo(n); const pic = d ? EN.portrait(d.gender === 'girl' ? 'heroGirl' : 'heroBoy') : '';
+      return d ? `<div class="pslot${n === slot ? ' cur' : ''}"><button class="pmain" type="button" data-go="${n}"><img src="${pic}" alt=""><b>${esc(d.name)}</b><small>${d.gender === 'girl' ? '여자아이' : '남자아이'} · Lv ${d.lv} · 한자 ${d.learned.length}자</small><small>${esc((PK.areas[d.area] || {}).name || '관평동')}</small></button><button class="btn sm pdel" type="button" data-del="${n}">지우기</button></div>`
+        : `<div class="pslot empty"><button class="pmain" type="button" data-new="${n}"><span class="plus">+</span><b>${n}번 자리</b><small>새 주인공 만들기</small></button></div>`; }).join('');
+    const m = modal(`<div class="mcard players" role="dialog" aria-label="플레이어 고르기" style="width:min(760px,calc(100vw - 24px))"><button class="btn sm mclose" type="button" data-x>닫기</button><h2>누가 모험할까요?</h2><p class="note">플레이어마다 이름, 진행, 가방, 우리 집 꾸미기가 따로 저장돼요.</p><div class="pslots">${cards}</div></div>`);
+    m.querySelector('[data-x]').onclick = () => { AU.play('click'); closeModal(m); };
+    m.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { AU.start(); AU.play('click'); closeModal(m); const n = +b.dataset.go; if (n !== slot) { save(); await useSlot(n); } enterArea(S.area || 'gp', 'start', S.pos); });
+    m.querySelectorAll('[data-new]').forEach(b => b.onclick = async () => { AU.start(); AU.play('click'); closeModal(m); if (+b.dataset.new !== slot) { save(); await useSlot(+b.dataset.new); } openTitle(); openNewForm(false); });
+    m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const n = +b.dataset.del, d = slotInfo(n); const v = await ask(`<p><b>${esc(d.name)}</b>의 모험 기록을 지울까요? 지운 기록은 되돌릴 수 없어요.</p>`, [{ t: '그대로 두기', v: 0 }, { t: '지우기', v: 1, c: 'red' }]); if (v !== 1) return; try { localStorage.removeItem(keyOf(n)); } catch (e) { } if (dbApi && userId) try { await dbApi.doc('data/users/' + userId + '/' + docOf(n)).set({ deleted: Date.now() }); } catch (e) { } if (n === slot) { S = Object.assign(fresh(), { bgm: S.bgm, sfx: S.sfx }); applyGender(); } closeModal(m); openTitle(); openPlayers(); });
+  }
+  function openNewForm(warn) {
+    $('#newWarn').hidden = !warn; $('#newForm').hidden = false; $('#nm').value = hasSave() ? S.name : '하람';
+    const gi = $(`input[name=ng][value=${S.gender === 'girl' ? 'girl' : 'boy'}]`); if (gi) gi.checked = true;
+    setTimeout(() => $('#nm').focus(), 50);
+  }
+  $('#bNew').onclick = async () => { AU.start(); AU.play('click');
+    if (hasSave()) { const e = [1, 2, 3].find(n => !slotInfo(n)); if (e) { save(); await useSlot(e); openTitle(); openNewForm(false); return; } }
+    openNewForm(hasSave()); };
+  $('#bPlayers').onclick = () => { AU.start(); AU.play('click'); openPlayers(); };
   $('#nfCancel').onclick = () => { AU.play('click'); $('#newForm').hidden = true; };
   $('#newForm').addEventListener('submit', e => {
     e.preventDefault(); AU.start(); AU.play('click');
     const keep = { bgm: S.bgm, sfx: S.sfx, voice: S.voice };
-    S = Object.assign(fresh(), keep, { name: ($('#nm').value.trim() || '하람').slice(0, 8), diff: ($('input[name=df]:checked') || {}).value || 'easy' });
-    save(); $('#newForm').hidden = true; enterArea('gp', 'start');
+    S = Object.assign(fresh(), keep, { name: ($('#nm').value.trim() || '하람').slice(0, 8), diff: ($('input[name=df]:checked') || {}).value || 'easy', gender: ($('input[name=ng]:checked') || {}).value === 'girl' ? 'girl' : 'boy' });
+    applyGender(); save(); $('#newForm').hidden = true; enterArea('gp', 'start');
   });
   $('#bCont').onclick = () => { AU.start(); AU.play('click'); enterArea(S.area || 'gp', 'start', S.pos); };
   addEventListener('pointerdown', () => AU.start(), { once: true });
@@ -924,19 +973,21 @@
     try { const r = await fetch('chars.json'); window.HANJA_STROKES = await r.json(); } catch (e) { window.HANJA_STROKES = {}; }
     let local = null; try { local = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
     const h = migrate(hot && hot.v ? hot : null), l = migrate(local);
-    S = h || l || fresh();
+    S = h || l || fresh(); applyGender();
     AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx);
     window.claude?.hot?.snapshot?.(() => { if (EN.mode === 'explore' && E.hero) S.pos = [E.hero.position.x, E.hero.position.z]; return S; });
     $('#loading').hidden = true; checkRotate();
-    if (h && hasSave()) enterArea(S.area || 'gp', 'start', S.pos); else openTitle();
+    let wantPlayers = false; try { wantPlayers = localStorage.getItem(BASEKEY + ':players') === '1'; localStorage.removeItem(BASEKEY + ':players'); } catch (e) { }
+    if (h && hasSave() && !wantPlayers) enterArea(S.area || 'gp', 'start', S.pos); else { openTitle(); if (wantPlayers) openPlayers(); }
     (async () => {
       try {
         if (!window.claude?.use) return;
         const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!db || !user) return;
         const id = await user.id(); if (!id) return;
-        dbDoc = db.doc('data/users/' + id + '/save2');
+        dbApi = db; userId = id; dbDoc = db.doc('data/users/' + id + '/' + docOf(slot));
+        for (let n = 1; n <= SLOTS; n++) if (n !== slot) { try { const sn = await db.doc('data/users/' + id + '/' + docOf(n)).get(); const r = sn.exists ? migrate(sn.data()) : null, lo = readSlot(n); if (r && (r.saved || 0) > ((lo && lo.saved) || 0)) localStorage.setItem(keyOf(n), JSON.stringify(r)); } catch (e) { } }
         const snap = await dbDoc.get();
-        if (snap.exists) { const r = migrate(snap.data()); if (r && (r.saved || 0) > (S.saved || 0) && !$('#title').hidden) { S = r; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } $('#bCont').hidden = !hasSave(); } }
+        if (snap.exists) { const r = migrate(snap.data()); if (r && (r.saved || 0) > (S.saved || 0) && !$('#title').hidden) { S = r; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } applyGender(); openTitle(); } }
         else if (hasSave()) save();
       } catch (e) { }
     })();

@@ -183,7 +183,11 @@
     return R;
   }
 
-  B.hero = () => person({ top: '#5ab0f0', bottom: '#f6f4ee', collar: 1, bow: '#d63a3a', topknot: '#d63a3a', hair: 'spiky' });
+  // 주인공: 남자아이 / 여자아이 (플레이어가 고른다)
+  let HERO_G = 'boy';
+  B.heroBoy = () => person({ top: '#5ab0f0', bottom: '#f6f4ee', collar: 1, bow: '#d63a3a', topknot: '#d63a3a', hair: 'spiky' });
+  B.heroGirl = () => person({ top: '#ff8fb8', skirt: '#5ab0f0', bottom: '#5ab0f0', collar: 1, bow: '#d63a3a', band: '#d63a3a', hair: 'long', hairCol: '#2a1d16' });
+  B.hero = () => (HERO_G === 'girl' ? B.heroGirl : B.heroBoy)();
   B.kong = () => person({ top: '#ffd54a', skirt: '#f0566a', bottom: '#f0566a', saek: 1, collar: 1, bow: '#d63a3a', hair: 'bun', hairCol: '#3a2a22' });
   B.elder = () => { const m = person({ top: '#f7f5ef', coat: '#f7f5ef', bottom: '#f7f5ef', hair: 'grey', gat: 1, beard: 1, mood: 'happy', whiteBrows: 1 }); put(m.userData.body, TOR(0.36, 0.04, '#3d62b8'), [0, 0.6, 0], [1, 1, 1], [Math.PI / 2, 0, 0]); return m; };
   B.baker = () => person({ top: '#ffffff', apron: '#e8a24a', bottom: '#5a4a40', hat: 'chef', mustache: '#3a2a22', hair: 'short', hairCol: '#5a3a26' });
@@ -618,8 +622,29 @@
       armX[0] = armX[0] - sw * (0.6 + 0.35 * run) * k; armX[1] = armX[1] + sw * (0.6 + 0.35 * run) * k;
       armZ[0] = -0.18 * run * k; armZ[1] = 0.18 * run * k; headX = -lean * 0.5;
     }
+    // 자세 (멈춰 있을 때, 기어가기는 움직일 때도)
+    const pose = !ride && !u.float && u.legs.length && (k < 0.3 || o.pose === 'crawl') ? o.pose : null;
+    if (pose) {
+      const tw = Math.sin(t * 6 + ph);
+      if (pose === 'sit' || pose === 'eat' || pose === 'read') { bodyY = o.seatY ?? 0.12; lean = -0.06; legX[0] = legX[1] = -1.45; armX[0] = armX[1] = -0.55; armZ[0] = 0.15; armZ[1] = -0.15; if (pose === 'eat') { armX[1] = -1.9 - Math.max(0, Math.sin(t * 4 + ph)) * 0.5; headX = 0.1; } if (pose === 'read') { armX[0] = armX[1] = -1.15; armZ[0] = 0.35; armZ[1] = -0.35; headX = 0.28; } }
+      else if (pose === 'lie') { bodyY = o.lieY ?? 0.66; lean = -Math.PI / 2; legX[0] = legX[1] = 0; armZ[0] = -0.15; armZ[1] = 0.15; headX = 0; headZ = Math.sin(t * 0.8 + ph) * 0.03; sy = 1 + Math.sin(t * 1.6 + ph) * 0.02; }
+      else if (pose === 'cook') { lean = 0.1; armX[0] = -1.15; armX[1] = -1.1 + Math.sin(t * 6) * 0.22; armZ[1] = -0.25 + Math.cos(t * 6) * 0.2; headX = 0.25; }
+      else if (pose === 'sweep') { lean = 0.18; yaw = Math.sin(t * 3 + ph) * 0.2; armX[0] = armX[1] = -0.7; armZ[0] = 0.25 + Math.sin(t * 3 + ph) * 0.35; armZ[1] = -0.25 + Math.sin(t * 3 + ph) * 0.35; headX = 0.2; }
+      else if (pose === 'water') { lean = 0.16; armX[1] = -1.0; armZ[1] = -0.35 + Math.sin(t * 1.5) * 0.1; armX[0] = -0.3; headX = 0.3; }
+      else if (pose === 'write') { lean = 0.22; armX[1] = -1.0 + Math.sin(t * 2.2) * 0.15; armZ[1] = -0.3 + Math.sin(t * 3.1) * 0.15; armX[0] = -0.4; headX = 0.35; }
+      else if (pose === 'clip') { armX[0] = -1.1; armZ[0] = 0.4; armX[1] = -0.9 + Math.sin(t * 3) * 0.1; armZ[1] = -0.35; headX = 0.3; }
+      else if (pose === 'hammer') { lean = 0.12; armX[1] = -1.6 - Math.max(0, Math.sin(t * 5)) * 1.0; armX[0] = -0.9; headX = 0.3; }
+      else if (pose === 'jump') { const j = Math.abs(Math.sin(t * 5 + ph)); bodyY = j * 0.28; armZ[0] = -0.7 - Math.sin(t * 10) * 0.3; armZ[1] = 0.7 + Math.sin(t * 10) * 0.3; armX[0] = armX[1] = Math.sin(t * 10) * 0.6; sy = 1 + (j - 0.5) * 0.08; }
+      else if (pose === 'play') { bodyY = -0.22; legX[0] = -1.5; legX[1] = -1.4; armX[0] = -0.9 + tw * 0.25; armX[1] = -0.9 - tw * 0.25; headX = 0.3; }
+      else if (pose === 'cry') { bodyY = Math.abs(Math.sin(t * 9)) * 0.04; armX[0] = armX[1] = -2.3; armZ[0] = 0.45; armZ[1] = -0.45; headX = 0.25; roll = Math.sin(t * 18) * 0.05; }
+      else if (pose === 'angry') { bodyY = Math.abs(Math.sin(t * 8)) * 0.06; lean = -0.06; armZ[0] = -0.9; armZ[1] = 0.9; armX[0] = armX[1] = 0.35; headY += Math.sin(t * 6) * 0.25; }
+      else if (pose === 'cheer') { const j = Math.abs(Math.sin(t * 7)); bodyY = j * 0.22; armZ[0] = -2.5 - j * 0.2; armZ[1] = 2.5 + j * 0.2; }
+      else if (pose === 'tv') { bodyY = o.seatY ?? 0.12; lean = -0.12; legX[0] = legX[1] = -1.45; armX[0] = armX[1] = -0.3; headX = -0.05; }
+      else if (pose === 'crawl') { bodyY = -0.18; lean = 0.95; const c2 = Math.sin(g * 0.9) * k; armX[0] = -1.4 + c2 * 0.4; armX[1] = -1.4 - c2 * 0.4; legX[0] = 0.9 - c2 * 0.3; legX[1] = 0.9 + c2 * 0.3; headX = -0.7; }
+    }
+    if (o.sleep && F && F.eyes) F.eyes.forEach(({ ball }) => { if (ball.userData.sy === undefined) ball.userData.sy = ball.scale.y; ball.scale.y = ball.userData.sy * 0.1; });
     // 서 있을 때 가끔 하는 행동: 두리번, 기지개, 깡충, 몸 흔들기, 손 흔들기
-    if (!ride && !u.float && u.arms.length >= 2 && k < 0.08) {
+    if (!pose && !ride && !u.float && u.arms.length >= 2 && k < 0.08) {
       if (u.idleAt === undefined) u.idleAt = t + 2 + Math.random() * 6;
       if (o.wave && !u.act) u.act = { k: 'wave', t0: t, d: 1.7 };
       if (!u.act && t > u.idleAt && !o.still) { const ks = ['look', 'look', 'stretch', 'hop', 'sway', 'look']; u.act = { k: ks[Math.floor(Math.random() * ks.length)], t0: t, d: 1.6 + Math.random() * 0.6 }; }
@@ -771,5 +796,5 @@
     return m;
   }
 
-  window.MODELS = { build, buildRide, setMood, tick, mat, textTex, geo, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
+  window.MODELS = { setHeroGender: g => { HERO_G = g === 'girl' ? 'girl' : 'boy'; }, build, buildRide, setMood, tick, mat, textTex, geo, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
 })();

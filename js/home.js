@@ -42,10 +42,18 @@
   const woodTex = (() => { const cache = {}; return col => { if (cache[col]) return cache[col]; const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'); const base = new T.Color(col); c.fillStyle = '#' + base.getHexString(); c.fillRect(0, 0, 256, 256); for (let i = 0; i < 8; i++) { const k = base.clone().multiplyScalar(0.9 + (i % 3) * 0.06); c.fillStyle = '#' + k.getHexString(); c.fillRect(0, i * 32, 256, 30); c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(0, i * 32 + 30, 256, 2); c.fillRect(((i * 97) % 200) + 20, i * 32, 2, 30); } const t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(6, 4); return (cache[col] = t); }; })();
   P.hfloor = (o = {}) => { const g = new T.Group(); const m = new T.Mesh(new T.PlaneGeometry(o.w || 30, o.d || 20), new T.MeshStandardMaterial({ map: o.tile ? null : woodTex(o.col || '#d9b48a'), color: o.tile ? o.col : '#ffffff', roughness: 0.7 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.015; m.receiveShadow = true; g.add(m); g.userData.walk = true; return g; };
   P.hwall = (o = {}) => { const g = new T.Group(), L = o.len || 4, h = o.h || 1.35, col = o.col || '#f4ecd8'; put(g, SBOX(L, h, 0.3, col), [0, h / 2, 0]); put(g, SBOX(L + 0.02, 0.16, 0.34, '#8a6a4a'), [0, 0.08, 0]); put(g, SBOX(L + 0.04, 0.08, 0.36, '#fffaf0'), [0, h, 0]); g.userData.box = [L, 0.3]; return g; };
-  P.hwindow = (o = {}) => { const g = new T.Group(); put(g, SBOX(2.2, 0.9, 0.06, '#bfe6ff', { emissive: '#bfe6ff', emissiveIntensity: 0.35 }), [0, 0.95, 0.17]); put(g, SBOX(2.3, 0.08, 0.1, '#ffffff'), [0, 1.42, 0.17]); put(g, SBOX(0.06, 0.9, 0.08, '#ffffff'), [0, 0.95, 0.19]); put(g, SBOX(2.3, 0.1, 0.18, '#ffffff'), [0, 0.48, 0.2]); g.userData.walk = true; return g; };
+  P.hwindow = (o = {}) => { const g = new T.Group(); const gl = put(g, SBOX(2.2, 0.9, 0.06, '#bfe6ff', { emissive: '#bfe6ff', emissiveIntensity: 0.35 }), [0, 0.95, 0.17]); gl.userData.win = 1; put(g, SBOX(2.3, 0.08, 0.1, '#ffffff'), [0, 1.42, 0.17]); put(g, SBOX(0.06, 0.9, 0.08, '#ffffff'), [0, 0.95, 0.19]); put(g, SBOX(2.3, 0.1, 0.18, '#ffffff'), [0, 0.48, 0.2]); g.userData.walk = true; return g; };
+  // 천장 전등: 밤에 켜진다 (빛의 세기는 엔진이 낮밤에 맞춰 바꾼다)
+  P.lamp = (o = {}) => { const g = new T.Group(); put(g, CYL(0.01, 0.01, 0.6, '#3a3a3a'), [0, 2.75, 0]); put(g, CONE(0.32, 0.26, o.col || '#fff2c8', null, 18), [0, 2.38, 0]);
+    const bulb = new T.Mesh(new T.SphereGeometry(0.1, 12, 8), new T.MeshStandardMaterial({ color: '#fff6d8', emissive: '#ffe8a8', emissiveIntensity: 0.05 })); bulb.position.y = 2.25; bulb.userData.lampMesh = 1; g.add(bulb);
+    const L = new T.PointLight('#ffd9a0', 0, o.dist || 9, 1.6); L.position.y = 2.1; L.userData.lamp = o.power || 1.3; g.add(L); g.userData.walk = true; return g; };
   P.rug = (o = {}) => { const g = new T.Group(); const m = new T.Mesh(new T.CircleGeometry(1, 40), mat(o.col || '#e88a7a', { roughness: 1 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; m.scale.set(o.w || 2.4, o.d || 1.6, 1); m.receiveShadow = true; g.add(m); const r2 = new T.Mesh(new T.RingGeometry(0.86, 0.92, 40), mat('#ffffff', { roughness: 1 })); r2.rotation.x = -Math.PI / 2; r2.position.y = 0.035; r2.scale.set(o.w || 2.4, o.d || 1.6, 1); g.add(r2); g.userData.walk = true; return g; };
   P.sofa = (o = {}) => { const g = new T.Group(), c = o.col || '#7a9ad0'; put(g, BOX(1.0, 0.42, 2.6, c), [0, 0.3, 0]); put(g, BOX(0.32, 0.6, 2.6, c), [0.38, 0.62, 0]); [-1, 1].forEach(s => put(g, BOX(1.0, 0.55, 0.28, c), [0, 0.42, s * 1.3])); [-0.6, 0.6].forEach(z => put(g, BOX(0.7, 0.14, 1.1, '#9ab4e0'), [-0.05, 0.56, z])); put(g, BOX(0.5, 0.42, 0.42, '#ffd23f'), [0.15, 0.78, -0.75], 1, [0, 0, 0.3]); g.userData.box = [1.0, 2.6]; return g; };
-  P.tv = () => { const g = new T.Group(); put(g, BOX(0.6, 0.5, 2.4, '#8a6a4a'), [0, 0.25, 0]); put(g, BOX(0.08, 0.95, 1.8, '#1d1a22'), [0.05, 1.05, 0]); put(g, SBOX(0.02, 0.8, 1.6, '#3a6ab0', { emissive: '#4a8ad0', emissiveIntensity: 0.7 }), [-0.0, 1.05, 0]); g.userData.box = [0.6, 2.4]; return g; };
+  P.tv = () => { const g = new T.Group(); put(g, BOX(0.6, 0.5, 2.4, '#8a6a4a'), [0, 0.25, 0]); put(g, BOX(0.08, 0.95, 1.8, '#1d1a22'), [0.05, 1.05, 0]);
+    const scr = new T.Mesh(new T.BoxGeometry(0.02, 0.8, 1.6), new T.MeshStandardMaterial({ color: '#1a1a22', emissive: '#4a8ad0', emissiveIntensity: 0.05, roughness: 0.3 })); scr.position.set(0.1, 1.05, 0); g.add(scr);
+    const cols = ['#4a8ad0', '#ff8a5a', '#7cc25e', '#ffd23f', '#c07aff']; let ci = 0, next = 0;
+    g.userData.tvScreen = scr; g.userData.anim = t => { const on = !!g.userData.on; scr.material.emissiveIntensity = on ? 0.9 + Math.sin(t * 13) * 0.12 : 0.05; if (on && t > next) { next = t + 0.8 + Math.random() * 1.4; ci = (ci + 1) % cols.length; scr.material.emissive.set(cols[ci]); } };
+    g.userData.box = [0.6, 2.4]; return g; };
   P.ctable = () => { const g = new T.Group(); put(g, CYL(0.55, 0.55, 0.08, '#c8945a', null, 32), [0, 0.42, 0]); put(g, CYL(0.08, 0.12, 0.4, '#8a6a4a'), [0, 0.2, 0]); put(g, CYL(0.12, 0.1, 0.12, '#ffffff'), [0.15, 0.52, 0.1]); put(g, SPH(0.12, '#ff7a6a'), [-0.18, 0.54, -0.1]); g.userData.r = 0.6; return g; };
   P.bed = (o = {}) => { const g = new T.Group(), w = o.w || 1.6, L = o.len || 2.4, c = o.col || '#ffd0d8'; put(g, BOX(w, 0.4, L, '#a8805a'), [0, 0.2, 0]); put(g, BOX(w - 0.1, 0.22, L - 0.2, '#ffffff'), [0, 0.5, 0.05]); put(g, BOX(w - 0.06, 0.12, L * 0.62, c), [0, 0.64, L * 0.17]); put(g, BOX(w, 0.9, 0.14, '#a8805a'), [0, 0.45, -L / 2]); (w > 1.5 ? [-0.38, 0.38] : [0]).forEach(x => put(g, BOX(0.5, 0.14, 0.34, '#f6f4ee'), [x, 0.68, -L / 2 + 0.35])); g.userData.box = [w, L]; return g; };
   P.bunk = () => { const g = new T.Group(); [0, 1.05].forEach(y => { put(g, BOX(1.2, 0.18, 2.2, '#c89a6a'), [0, 0.3 + y, 0]); put(g, BOX(1.1, 0.14, 2.0, y ? '#a8d8ff' : '#ffe08a'), [0, 0.44 + y, 0]); }); [[-0.55, -1.05], [0.55, -1.05], [-0.55, 1.05], [0.55, 1.05]].forEach(([x, z]) => put(g, BOX(0.1, 1.9, 0.1, '#a8805a'), [x, 0.95, z])); for (let i = 0; i < 4; i++) put(g, BOX(0.06, 0.06, 0.5, '#a8805a'), [0.6, 0.35 + i * 0.35, 0.75]); g.userData.box = [1.2, 2.2]; return g; };
@@ -118,8 +126,9 @@
       L.push(['rug', -11.5, 3.5, 0, { col: '#f2a07a', w: 2.6, d: 1.9 }], ['tv', -14.3, 3.5, 0], ['sofa', -8.6, 3.5, 0], ['ctable', -11.4, 3.5, 0], ['plant', -14.2, 8.8, 0], ['plant', -1.8, 8.9, 0, { pot: '#7a9ad0' }]);
       L.push(['aquarium', -3.4, -2.25, 0, { fish: (S.home || {}).fish || [] }], ['bugbox', 3.3, -2.25, 0, { bugs: (S.home || {}).bugs || [] }]);
       L.push(['frame', -12.5, -2.85, 0, { text: '우리 가족' }]);
+      L.push(['lamp', -7.5, 3.6, 0, { power: 1.5 }], ['lamp', 10.5, 3.6, 0, { col: '#ffe0b0' }], ['lamp', -10, -6.6, 0, { power: 1.0 }]);
       // 부엌
-      L.push(['counter', 14.3, 3.2, 0, { len: 4.4 }], ['fridge', 14.2, -1.8, -Math.PI / 2], ['dtable', 9.8, 5.2, 0], ['chair', 9.3, 6.2, Math.PI], ['chair', 10.3, 6.2, Math.PI], ['chair', 9.3, 4.2, 0], ['chair', 10.3, 4.2, 0]);
+      L.push(['counter', 14.3, 3.2, 0, { len: 4.4 }], ['fridge', 14.2, -1.8, -Math.PI / 2], ['dtable', 9.8, 5.2, 0], ['chair', 9.3, 6.2, Math.PI], ['chair', 10.3, 6.2, Math.PI], ['chair', 9.3, 4.2, 0], ['chair', 10.3, 4.2, 0], ['chair', 11.3, 5.2, -Math.PI / 2, { col: '#3fa8ff' }]);
       // 내 방, 엄마 아빠 방, 동생 방
       L.push(['bed', -13.2, -7.2, 0, { w: 1.2, len: 2.2, col: '#a8d8ff' }], ['desk', -7.2, -9.2, 0], ['chair', -7.2, -8.3, Math.PI, { col: '#3fa8ff' }], ['shelf', -10.6, -9.55, 0, { len: 4.6 }]);
       L.push(['bed', 0, -7.6, 0, { w: 2.0, len: 2.4, col: '#ffd0d8' }], ['wardrobe', 3.6, -9.5, 0], ['plant', -3.8, -9.3, 0]);
@@ -129,14 +138,15 @@
       return L;
     },
     npcs: [
-      { id: 'mom', model: 'mom', x: -7.2, z: 7.2, rot: 2.6, talk: [{ req: '!got_bag', s: 'mom_bag', q: 1 }, { s: 'mom_talk' }] },
-      { id: 'dad', model: 'dad', x: 12.6, z: 2.6, rot: -1.2, talk: [{ req: '!got_rod', s: 'dad_rod', q: 1 }, { s: 'dad_talk' }] },
-      { id: 'sib', model: 'sib', x: 10.6, z: -6.2, rot: 0.4, talk: [{ req: '!got_net', s: 'sib_net', q: 1 }, { s: 'sib_talk' }] },
-      { id: 'baby', model: 'baby', x: -11.4, z: 5.9, rot: 0.2, talk: [{ s: 'baby_talk' }] }
+      { id: 'mom', model: 'mom', ai: true, x: -7.2, z: 7.2, rot: 2.6, talk: [{ req: '!got_bag', s: 'mom_bag', q: 1 }, { s: 'mom_talk' }] },
+      { id: 'dad', model: 'dad', ai: true, x: 12.6, z: 2.6, rot: -1.2, talk: [{ req: '!got_rod', s: 'dad_rod', q: 1 }, { s: 'dad_talk' }] },
+      { id: 'sib', model: 'sib', ai: true, x: 10.6, z: -6.2, rot: 0.4, talk: [{ req: '!got_net', s: 'sib_net', q: 1 }, { s: 'sib_talk' }] },
+      { id: 'baby', model: 'baby', ai: true, x: -11.4, z: 5.9, rot: 0.2, talk: [{ s: 'baby_talk' }] }
     ],
     spots: [
       { id: 'exit', type: 'exit', to: 'gp', spawn: 'home', x: 0, z: 9.0, r: 1.8, free: false, label: '밖으로 나가기' },
-      { id: 'sofa', type: 'rest', x: -8.6, z: 5.5, r: 1.9, free: false, label: '소파에서 쉬기' },
+      { id: 'sofa', type: 'rest', x: -8.0, z: 5.4, r: 1.9, free: false, label: '소파에 앉아 쉬기' },
+      { id: 'bed', type: 'sleep', x: -11.9, z: -6.4, r: 1.5, free: false, label: '침대에 누워 자기' },
       { id: 'tank', type: 'tank', x: -3.4, z: -1.2, r: 1.7, free: false, label: '어항 살펴보기' },
       { id: 'bugbox', type: 'bugbox', x: 3.3, z: -1.2, r: 1.7, free: false, label: '곤충 채집통 살펴보기' },
       { id: 'deco', type: 'deco', x: -10.6, z: -8.4, r: 1.8, free: false, label: '내 방 꾸미기' },
@@ -173,8 +183,12 @@
   const dry = S => S.flags.c1done && !S.flags.c2done;
   const inR = (b, r) => b[1] > r[0] && b[1] < r[2] && b[2] > r[1] && b[2] < r[3];
   const ARCADE_RECT = [46.5, -14, 56.5, -4.4];
+  const ROAM = { baker: 1.6, grandma: 1.2, guard: 4, coach: 5, scientist: 2, kong: 2.5, kid1: 4, elder: 1, smith: 1.5 };
+  const roamer = list => (list || []).map(n => ROAM[n.id] ? Object.assign({}, n, { roam: ROAM[n.id] }) : n);
   const extend = {
+    fire: { $npcs: roamer },
     gp: {
+      $npcs: roamer,
       spawns: { home: [36.5, 21.6, 0], arcade: [51, -3.6, 0] },
       $blocks: list => (list || []).filter(b => !inR(b, ARCADE_RECT)),
       props: S => [['aptdoor', 36.5, 19.2, Math.PI, { label: '5단지 우리 집' }], ['shop', 51.5, -8.7, 0, { id: 'arcade', sign: '캐치팡팡', signCol: '#7a4ad0', awning: '#ff5a8a', col: '#f4e8ff' }]],
@@ -220,21 +234,21 @@
       ['say', 'mom', '돌아다니다 지치면 언제든 집에 와서 소파에서 쉬어. 쉬고 나면 기운이 불끈 날 거야.'],
       ['say', 'butdol', '가방은 화면 오른쪽 위 메뉴에 있어. 가방이 꽉 차면 집에 두고 오면 돼!']
     ],
-    mom_talk: [['say', 'mom', '{momline}'], ['life', 'snack']],
+    mom_talk: [['life', 'talk', 'mom']],
     dad_rod: [
       ['say', 'dad', '오, 우리 모험가 왔구나! 이건 아빠가 어릴 때 쓰던 낚싯대란다.', 'happy'],
       ['flag', 'got_rod'], ['life', 'gotItem', '낚싯대를'],
       ['say', 'dad', '관평천 물가에서 물결이 동글동글 퍼지는 곳을 찾아 봐. 찌가 쏙 들어갈 때 재빨리 눌러야 해!'],
       ['say', 'dad', '잡은 물고기는 거실 어항에 넣어 주마. 어항이 텅 비어서 쓸쓸하거든.']
     ],
-    dad_talk: [['say', 'dad', '{dadline}']],
+    dad_talk: [['life', 'talk', 'dad']],
     sib_net: [
       ['say', 'sib', '이거 내 잠자리채인데… 특별히 빌려줄게!', 'happy'],
       ['flag', 'got_net'], ['life', 'gotItem', '잠자리채를'],
       ['say', 'sib', '대신 곤충 잡으면 꼭 보여 줘야 해! 공원에 나비가 많대. 도깨비숲에는 반짝이는 벌레도 있대!']
     ],
-    sib_talk: [['life', 'sibTalk']],
-    baby_talk: [['say', 'baby', '{babyline}', 'happy']],
+    sib_talk: [['life', 'talk', 'sib']],
+    baby_talk: [['life', 'talk', 'baby']],
     arcade_first: [
       ['flag', 'arcade_visit'],
       ['say', 'owner', '어서 와! 여기는 캐치팡팡 오락실이야. 인형뽑기 한 판에 동전 두 개!', 'happy'],

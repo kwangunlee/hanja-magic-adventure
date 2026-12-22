@@ -95,7 +95,7 @@
         const now = ts || performance.now();
         if (st === 'idle') { st = 'cast'; t0 = now; bx = rnd(300, 470); by = rnd(150, 215); g.AU.play('stroke', 2); msg.textContent = '찌가 쏙 들어갈 때까지 기다려요…'; setBtn('기다려요…', ''); }
         else if (st === 'wait') { st = 'idle'; g.AU.play('miss'); msg.textContent = '앗, 너무 일찍 당겼어요! 물고기가 놀라 달아났어요. 다시 던져 봐요.'; setBtn('다시 던지기!'); }
-        else if (st === 'bite') { if (now - biteT < 1250) { st = 'reel'; prog = 0.3; t0 = now; fish = pickFish(place); g.AU.play('crit'); msg.textContent = '걸렸다! 단추를 마구 눌러서 감아요!'; setBtn('감아요! 마구마구!'); } }
+        else if (st === 'bite') { if (now - biteT < (ensure().flags.gold_float ? 1900 : 1250)) { st = 'reel'; prog = 0.3; t0 = now; fish = pickFish(place); g.AU.play('crit'); msg.textContent = '걸렸다! 단추를 마구 눌러서 감아요!'; setBtn('감아요! 마구마구!'); } }
         else if (st === 'reel') { prog = Math.min(1.05, prog + 0.12); g.AU.play('stroke', Math.floor(prog * 6)); }
       }
       const onK = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); press(e.timeStamp); } };
@@ -112,7 +112,7 @@
         if (st === 'wait' || st === 'bite' || st === 'reel') { c.fillStyle = 'rgba(20,40,70,.35)'; const fx = bx + Math.sin(tt * (st === 'reel' ? 6 : 1.2)) * (st === 'reel' ? 30 : 60), fy = by + 30; c.beginPath(); c.ellipse(fx, fy, 34, 12, 0, 0, 7); c.fill(); }
         if (st === 'cast') { const k = Math.min(1, (now - t0) / 550); if (k >= 1) { st = 'wait'; waitT = now + rnd(1500, 3800); nib = now + rnd(500, 1200); } }
         if (st === 'wait' && now > waitT) { st = 'bite'; biteT = now; g.AU.play('crit'); msg.textContent = '지금이야! 눌러요!'; setBtn('당겨요!!', 'gold'); }
-        if (st === 'bite' && now - biteT > 1250) { st = 'idle'; g.AU.play('miss'); msg.textContent = '물고기가 미끼만 먹고 달아났어요. 다시 해 봐요!'; setBtn('다시 던지기!'); }
+        if (st === 'bite' && now - biteT > (ensure().flags.gold_float ? 1900 : 1250)) { st = 'idle'; g.AU.play('miss'); msg.textContent = '물고기가 미끼만 먹고 달아났어요. 다시 해 봐요!'; setBtn('다시 던지기!'); }
         if (st === 'reel') { prog -= dt * 0.24; if (prog >= 1) { const f = D().FISH[fish], cm = Math.round(rnd(f.cm[0], f.cm[1])); g.AU.play('win'); finish({ id: fish, cm }); return; } if (prog <= 0 || now - t0 > 8000) { st = 'idle'; g.AU.play('miss'); msg.textContent = '줄이 느슨해져서 놓쳤어요. 더 빨리 눌러 봐요!'; setBtn('다시 던지기!'); } }
         // 낚싯줄과 찌
         const tipX = 60, tipY = 40; let cx = bx, cy = by;
@@ -330,13 +330,17 @@
     if (a === 'gotItem') { g.AU.play('level'); g.notify('hBag'); await g.banner(b + ' 얻었다!', '', 1500); }
     else if (a === 'snack') { if (s.energy < 100 && !snackToday) { snackToday = true; s.energy = Math.min(100, s.energy + 30); g.save(); g.updateHud(); await say([['say', 'mom', '배고프지? 엄마표 주먹밥 먹고 가렴. 기운이 날 거야!', 'happy']]); g.banner('기운 +30', '', 1100); } }
     else if (a === 'sibTalk') await sibTalk();
+    else if (a === 'talk') { if (window.FAM) await window.FAM.talk(b); }
   }
 
   // ---------- 전투와 이어지기 ----------
   function battleStart(B) {
     const s = ensure(), k = 0.7 + 0.3 * Math.max(0, Math.min(100, s.energy)) / 100;
+    s.cond = s.cond || {};
+    if (s.cond.well > 0) { B.max = Math.round(B.max * 1.15); s.cond.well--; B.well = true; }
+    if (s.cond.full > 0) { B.max = Math.round(B.max * 1.1); s.cond.full--; }
     B.hp = Math.max(1, Math.round(B.max * k)); B.tired = k < 0.95;
-    if (s.inkBoost > 0) { B.ink = 10; s.inkBoost--; B.rested = true; }
+    if (s.inkBoost > 0) { B.ink = 10; s.inkBoost--; B.rested = true; } else if (B.well) B.ink = Math.min(10, B.ink + 2);
   }
   function victory() {
     const g = G(), s = ensure(); s.coins += 2; s.energy = Math.max(0, s.energy - 8); g.save();
@@ -350,7 +354,9 @@
     const d = en.data, g = G();
     if (d.type === 'enter' || d.type === 'exit') { snackToday = false; return g.enterArea(d.to, d.spawn || 'start'); }
     if (d.type === 'fish') return fishing(en);
-    if (d.type === 'rest') return rest();
+    if (d.type === 'rest') return window.FAM ? window.FAM.sit() : rest();
+    if (d.type === 'sleep') return window.FAM ? window.FAM.lie() : rest();
+    if (d.type === 'meal') return window.FAM ? window.FAM.eat(en) : null;
     if (d.type === 'tank') return tankMenu('fish');
     if (d.type === 'bugbox') return tankMenu('bug');
     if (d.type === 'deco') return decoMenu();

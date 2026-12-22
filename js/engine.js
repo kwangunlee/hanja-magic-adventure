@@ -745,7 +745,7 @@
 
   // ---------- 동작 ----------
   const act = {
-    async lunge(m, dir = 1, dist = 1.4) { const x0 = m.position.x; await tween(0.16, k => { m.position.x = x0 + dir * dist * easeOut(k); m.position.y = Math.sin(k * Math.PI) * 0.3; }); await tween(0.24, k => { m.position.x = x0 + dir * dist * (1 - easeIO(k)); m.position.y = 0; }); },
+    async lunge(m, dir = 1, dist = 1.4) { m.userData.gesture?.("attack"); const x0 = m.position.x; await tween(0.16, k => { m.position.x = x0 + dir * dist * easeOut(k); m.position.y = Math.sin(k * Math.PI) * 0.3; }); await tween(0.24, k => { m.position.x = x0 + dir * dist * (1 - easeIO(k)); m.position.y = 0; }); },
     async hop(m, hgt = 0.6) { const y0 = m.position.y; await tween(0.35, k => { m.position.y = y0 + Math.sin(k * Math.PI) * hgt; }); },
     async shake(m) { const x0 = m.position.x; await tween(0.4, k => { m.position.x = x0 + Math.sin(k * 40) * 0.12 * (1 - k); }); },
     async ko(m) { const s0 = m.scale.y, y0 = m.position.y; await tween(0.5, k => { m.rotation.z = (m.rotation.y > 0 ? 1 : -1) * k * 1.4; m.position.y = y0 - k * 0.3; }); m.visible = false; void s0; },

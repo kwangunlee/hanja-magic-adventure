@@ -632,7 +632,7 @@
     let mult = r.g.m * (h.k !== 'big' ? B.big : 1); const usedBig = B.big > 1 && h.k !== 'big';
     B.combo = r.g.gold ? (B.combo || 0) + 1 : 0;
     if (B.combo >= 2) { mult *= 1 + Math.min(5, B.combo - 1) * 0.08; const c = pos(hero, 1.2); floatText(c.x, c.y - 20, `명필 콤보 ${B.combo}!`, 'crit'); }
-    EN.act.hop(hero, 0.5); const hc = pos(hero, 0.55);
+    hero.userData.gesture?.("cast"); EN.act.hop(hero, 0.5); const hc = pos(hero, 0.55);
     switch (h.k) {
       case 'atk': {
         if (B.power > 0) { mult *= 1.5; B.power--; }

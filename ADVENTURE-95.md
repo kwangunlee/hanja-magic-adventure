@@ -1,6 +1,15 @@
 # 한자 마법 대모험 · 시험 브랜치 인수인계
 
-`codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main 및 GitHub Pages에는 적용하지 않았다. Claude 아티팩트와의 동기화도 하지 않았다.
+`codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
+
+## 낚시와 캐치팡팡 변경 내역
+
+- [낚시 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=fish)과 [뽑기 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=claw)은 단일 HTML에서 열린다. 체험은 결제와 보상 저장을 건너뛰며 나가면 제목 화면으로 돌아간다.
+- 기존 낚시는 입질을 놓치면 처음부터 다시 던져야 했고 줄 감기에 연타가 필요했다. 이제 입질이 반복되고, 꾹 누르면 감기고, 놓으면 진행률이 유지된다. 물고기 종류와 크기 분포, 환경 보너스, 아빠의 황금 찌 효과는 유지했다. 물고기 6종은 두 낚시터에서 나뉘어 나온다.
+- 집게를 맞춰도 확률로 놓치던 문제를 없앴다. 인형을 눌러 고르면 중앙에 맞춰 잡는다. 이전에는 결과 창을 닫아야 보상이 확정됐는데 이제 배출 시점에 인형과 동전을 함께 저장한다. 중간에 나가면 무료다. 기계별 가격은 2개, 2개, 3개다. 8종은 오락실에서 뽑고 수달이는 기존 이야기에서 받는다.
+- 새 파일은 입력과 화면을 관리하는 `js/playroom.js`, 낚시와 물고기를 그리는 `js/angling.js`, 집게 동작을 만드는 `js/catcher.js`, 인형 그림과 집 장식 모델을 만드는 `js/toys.js`다. `index.html`의 로드 순서와 `dev/standalone.py`의 두 WebP 내장 처리를 함께 반영한다.
+- `js/life.js`의 `fishing`, `claw`, `gotCatch`, `showPrize`, `openBag`, `tankMenu`, `decoMenu`에서 진행과 보상, 수집품 화면을 연결했다. `js/home.js`의 `P.plushie`와 `P.clawm`은 인형 전용 모델을 사용한다. `js/engine.js`의 `renderFrame`은 놀이판이 열려 있는 동안 뒤쪽 3D 장면 렌더링을 쉰다. 기존 저장 형식과 동료 모델은 그대로다.
+- `GAME_URL=http://127.0.0.1:8766 node tests/playroom.js`는 자동 성공 옵션 없이 재입질, 손 떼기, 조준, 취소, 다시 하기, 동전 부족, 가방 한도, 저장 복구, 장식과 어항을 검사한다.
 
 ## 먼저 볼 장면
 

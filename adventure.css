@@ -186,3 +186,67 @@ body:has(.tiptoast.on) .ctrlhint{visibility:hidden}
  .kitRow{gap:5px;margin-top:3px;padding:2px 6px;font-size:16px}
  .kitRow svg{width:34px}.kitRow small{font-size:13px}
 }
+
+/* 낚시터와 캐치팡팡. 가로 화면에서는 조작부가 아래쪽에 붙고 세로에서는 놀이판 밖으로 나온다. */
+body:has(.playOverlay,.prizeOverlay) #rotate{display:none}
+#ov:has(.playOverlay){padding:0;background:#11233b}
+#ov>.playOverlay{width:100%;height:100%;display:grid;place-items:center;background:#0d3040}
+#ov>.playOverlay:has(.machine){background:radial-gradient(ellipse,#9a4d9e,#281e50)}
+.playStage{position:relative;width:min(100vw,185dvh,1400px);font:clamp(16px,3.1dvh,25px)/1.24 Jua,sans-serif;isolation:isolate;color:white;user-select:none;touch-action:none}
+.playStage canvas{display:block;width:100%;height:auto;touch-action:none;cursor:pointer}
+.playStage header,.playStage footer{position:absolute;left:0;right:0;z-index:1;display:flex;align-items:center;gap:.65em;padding:.7em 1.15em;pointer-events:none}
+.playStage header{top:0}
+.playStage header strong,.playStage header span,.playStage footer span{color:#fff;font-weight:400;text-shadow:0 2px 3px #14133b82}
+.playStage header strong{font-size:1.32em}
+.playStage header span{color:#fff6be}
+.playStage button{min-height:44px;min-width:44px;touch-action:none;pointer-events:auto;border-radius:22px;color:#362340;background:#fffbeb;border:2px solid #56304c;box-shadow:0 3px 0 #4b213f,inset 0 -4px 0 #f6d3bd;cursor:pointer;padding:.35em 1.05em;white-space:nowrap;transition:transform .1s}
+.playStage button:active:not(:disabled),.playStage button.pressed{transform:translateY(3px);box-shadow:inset 0 3px 5px #85393b66}
+.playStage button:disabled{cursor:default;opacity:.8}
+.playStage button:focus-visible{outline:3px solid #5ef;outline-offset:3px}
+.playStage [data-x]{margin-left:auto;font-size:.94em}
+.playStage footer{bottom:0;min-height:17%;background:linear-gradient(0deg,#073149ee,#093945ac 77%,transparent)}
+.playStage .playPrompt{flex:1;text-wrap:balance;word-break:keep-all;font-size:1.11em}
+.playStage .playAction{background:linear-gradient(#ffea87,#ffb543);color:#652909;font-size:1.18em;padding:.48em 1.25em;border-color:#593047;box-shadow:0 4px 0 #8e4522,inset 0 -5px #f69830,inset 0 3px #fff6c3;min-width:6.8em}
+.playStage .hot{box-shadow:0 4px 0 #872234,inset 0 -4px #b43445,0 0 18px #ffb739;background:linear-gradient(#ff7863,#ec394d);color:white}
+.angling header{background:linear-gradient(#092e3fb5,transparent)}
+.angling header strong,.angling header span{background:#0c3e47e8;border:1px solid #ffecc379;border-radius:30px;padding:.35em .85em}
+.machine footer{background:linear-gradient(#663b83,#33244f);border-top:3px solid #ffcfed}
+.machine header{background:linear-gradient(#321d55,transparent);padding-top:.48em}
+.machine header span{background:#3d184fcc;border-radius:30px;padding:.4em .85em}
+.machine header span b{font-weight:400;color:#ffda54}
+.playStage [data-dir]{padding:0;width:2.8em;font-size:1.15em}
+.playStage .playCost{display:block;font-size:.68em}
+#ov>.prizeOverlay{display:block;overflow:auto;border-radius:26px}
+.prizeCard{width:min(650px,94vw);display:grid;grid-template-columns:43% 1fr;align-items:center;gap:18px;background:linear-gradient(140deg,#fffdf1,#ffefcb);box-shadow:inset 0 0 0 3px #ffe1a5;border:3px solid #633447;border-radius:26px;padding:20px;color:#50304a;font:18px/1.3 Jua,sans-serif}
+.prizeCard figure{display:grid;place-items:center;background:radial-gradient(circle,#fff6ae 0%,#ffc2bc 64%,#fda8c3 100%);border-radius:50%;aspect-ratio:1;position:relative;margin:0}
+.prizeCard.fish figure{background:radial-gradient(#fffde0,#8ceae3 68%,#69cad9)}
+.prizeCard figure:before{content:'';position:absolute;inset:6px;border:2px dashed white;border-radius:50%}
+.prizeCard img{position:relative;width:86%;filter:drop-shadow(1px 6px 5px #51314d44);animation:pop .48s cubic-bezier(.25,1.8,.48,1)}
+.prizeCard small{color:#bf3861;font-size:16px}
+.prizeCard h2{font:26px/1.2 Jua,sans-serif;margin:6px 0;color:#173753}
+.prizeCard p{margin:8px 0;word-break:keep-all}
+.prizeCard .prizePlace{color:#12625c;font-size:16px}
+.prizeCard .btn{font-size:17px;padding:6px 12px;min-height:42px;margin:4px 5px 4px 0}
+@media(max-height:440px) and (orientation:landscape){
+ .playStage header,.playStage footer{padding:.35em .9em .5em;gap:.5em}
+ .playStage .playAction{padding:.28em .85em}
+ .playStage .playPrompt{font-size:1.02em}
+ .playStage header strong{font-size:1.15em}
+ .playStage .playCost{font-size:13px}
+ .prizeCard{padding:14px;grid-template-columns:36% 1fr;width:min(585px,94vw);font-size:16px}
+}
+@media(max-aspect-ratio:13/10){
+ .playStage{width:100%;font-size:clamp(16px,3.8vw,22px)}
+ .playStage header,.playStage footer{position:static;padding:12px .72em;gap:.5em;flex-wrap:wrap}
+ .playStage header strong{font-size:1.1em}
+ .playStage header span{font-size:.88em}
+ .playStage footer{justify-content:center;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+ .playStage .playPrompt{text-align:center;flex-basis:100%;order:-1;min-height:2.4em;display:grid;align-items:center}
+ .playStage .playAction{min-width:44%}
+ .playStage [data-dir]{width:20%;min-height:54px}
+ .prizeCard{grid-template-columns:1fr;text-align:center;width:min(390px,94vw)}
+ .prizeCard figure{width:min(210px,28dvh);margin:auto}
+}
+.toyShelf:not(:empty){display:flex;flex-wrap:wrap;justify-content:center;gap:10px;background:linear-gradient(#fff8e7,#ffe0bc);border-radius:14px;border-bottom:5px solid #cf8658;padding:8px 4px;margin:6px 0 12px}
+.toyShelf div{display:grid;text-align:center;font-size:17px;color:#623835}
+.toyShelf img{width:78px;margin:auto;filter:drop-shadow(0 3px 2px #71373450)}

@@ -14,6 +14,9 @@ def data(name, mime):
 def script(match):
     code = (root / match[1]).read_text()
     code = code.replace('images/bridge.png', bridge).replace('</script>', r'<\/script>')
+    for path in ('images/pond.webp', 'images/mates.webp'):
+        if path in code:
+            code = code.replace(path, data(path, 'image/webp'))
     for key in ['hanja-gfx', 'hanja-menu']:
         code = code.replace(key, 'preview-95-' + key)
     return '<script>\n' + code + '\n</script>'

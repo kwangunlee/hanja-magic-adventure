@@ -814,6 +814,7 @@
   }
   const dbs = new T.Vector2();
   function renderFrame() {
+    if (E.playingMini) return;
     if (!POST.on) { R.render(scene, cam); return; }
     R.getDrawingBufferSize(dbs);
     if (POST.w !== dbs.x || POST.h !== dbs.y) { POST.w = dbs.x; POST.h = dbs.y; POST.main.setSize(dbs.x, dbs.y); POST.qw = Math.max(1, dbs.x >> 2); POST.qh = Math.max(1, dbs.y >> 2); POST.a.setSize(POST.qw, POST.qh); POST.b.setSize(POST.qw, POST.qh); }

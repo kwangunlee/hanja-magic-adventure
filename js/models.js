@@ -108,7 +108,7 @@
     mood = mood || F.base || 'normal';
     if (m.userData.mood === mood) return; m.userData.mood = mood;
     const er = F.er;
-    F.eyes.forEach(({ ball, hl }) => { ball.scale.set(0.8, 1, 0.5); hl.visible = true; ball.rotation.z = 0; ball.userData.sy = undefined; });
+    F.eyes.forEach(({ ball, hl }) => { ball.scale.set(0.8, 1, 0.5); hl.visible = true; hl.scale.y=1; ball.rotation.z = 0; ball.userData.sy = undefined; });
     F.brows.forEach(b => { b.visible = !!F.keepBrows; b.children[0].rotation.z = 0; });
     F.smile.visible = true; F.frown.visible = false; F.open.visible = false; F.smile.scale.set(1, 1, 1);
     if (mood === 'happy') { F.eyes.forEach(({ ball, hl }) => { ball.scale.set(0.95, 0.22, 0.5); hl.visible = false; }); F.smile.visible = false; F.open.visible = true; F.open.scale.set(1.2, 0.8, 0.4); }
@@ -184,6 +184,10 @@
     if (o.glasses) { [-1, 1].forEach(s => { const gl = new T.Group(); onHead(gl, hd, s * 0.15, -0.02, 0.03); head.add(gl); put(gl, TOR(0.085, 0.014, o.glasses, Math.PI * 2, { metalness: 0.4 }), [0, 0, 0]); }); }
     if (o.whistle) put(b, SPH(0.05, '#c9c9c9', { metalness: 0.7, roughness: 0.3 }), [0.08, 0.74, 0.3]);
     if (o.whiteBrows) { R.userData.face.keepBrows = 1; R.userData.face.brows.forEach(x => { x.visible = true; x.children[0].material = mat('#ffffff'); x.children[0].scale.set(1.3, 2, 1.2); }); }
+    // 목을 중심으로 시선을 바꾼다. 옷과 몸통은 제자리에 둔다.
+    R.userData.human=o;
+    const neck=new T.Group();neck.position.y=1;
+    b.add(neck);neck.add(head);head.position.y=-1;R.userData.neck=neck;
     R.scale.setScalar(o.scale || 1);
     setMood(R, o.mood || 'normal');
     return R;
@@ -346,9 +350,9 @@
     put(b, BOX(0.06, 1.5, 0.02, '#a22737'), [0, 0.8, 0.5], 1, [-0.28, 0, 0]);
     [-1, 1].forEach(s => { const a = new T.Group(); a.position.set(s * 0.38, 1.45, 0); a.rotation.z = s * 0.9; b.add(a); put(a, CONE(0.2, 0.8, '#1c1b2a', { roughness: 0.35 }), [0, -0.38, 0], 1, [Math.PI, 0, 0]); R.userData.arms.push(a); });
     put(b, SPH(0.36, '#0b0b12'), [0, 2.02, 0]);
-    const mask = put(b, SPH(0.28, '#f4f1e8', { roughness: 0.3 }), [0, 2.02, 0.16], [1, 1.15, 0.55]);
-    [-1, 1].forEach(s => put(b, BOX(0.12, 0.03, 0.05, '#ff3340', GLOW('#ff2030', 2)), [s * 0.1, 2.08, 0.32], 1, [0, 0, s * 0.25]));
-    put(b, BOX(0.03, 0.14, 0.03, '#c21f2e'), [0.08, 1.9, 0.32], 1, [0, 0, 0.5]);
+    const mask = put(b, SPH(0.28, '#f4f1e8', { roughness: 0.3 }), [0, 2.02, .281], [1, 1.15, 0.55]);
+    [-1, 1].forEach(s => put(b, BOX(0.12, 0.03, 0.05, '#ff3340', GLOW('#ff2030', 2)), [s * 0.1, 2.08, .434], 1, [0, 0, s * 0.25]));
+    put(b, BOX(0.03, 0.14, 0.03, '#c21f2e'), [0.08, 1.9, .427], 1, [0, 0, 0.5]);
     put(b, TOR(0.3, 0.04, '#e6b23a', Math.PI * 2, { metalness: 0.7, roughness: 0.3 }), [0, 2.32, 0], 1, [Math.PI / 2, 0, 0]);
     [[0, 0.32], [-0.2, 0.22], [0.2, 0.22]].forEach(([x, h]) => put(b, LATHE('drop', [[0, 0], [0.09, 0.06], [0.07, 0.18], [0, 0.34]], INK, { roughness: 0.15 }), [x, 2.34, 0], [1, h / 0.32, 1]));
     const orbs = new T.Group(); b.add(orbs); R.userData.orbs = orbs;
@@ -598,7 +602,12 @@
     if (F && F.eyes && F.eyes.length && (u.mood === 'normal' || u.mood === 'angry' || u.mood === 'sad' || u.mood === 'grin' || !u.mood)) {
       if (u.blinkAt === undefined) u.blinkAt = t + 1 + Math.random() * 3;
       const closing = t > u.blinkAt && t < u.blinkAt + 0.13;
-      F.eyes.forEach(({ ball }) => { if (ball.userData.sy === undefined) ball.userData.sy = ball.scale.y; ball.scale.y = closing ? ball.userData.sy * 0.12 : ball.userData.sy; });
+      const blink=closing?Math.sin(Math.PI*(t-u.blinkAt)/.13):0;
+      F.eyes.forEach(({ball,hl})=>{
+        if(ball.userData.sy===undefined)ball.userData.sy=ball.scale.y;
+        ball.scale.y=ball.userData.sy*(1-.93*blink);
+        if(hl)hl.scale.y=1-.95*blink;
+      });
       if (t > u.blinkAt + 0.13) u.blinkAt = t + 2 + Math.random() * 3.5;
     }
     if (u.blob) { const sy = m.scale.y || 1, hgt = Math.max(0, m.position.y); u.blob.position.y = 0.04 - hgt / sy; u.blob.material.opacity = Math.max(0.4, 1 - hgt * 0.35); }
@@ -652,14 +661,18 @@
     // 서 있을 때 가끔 하는 행동: 두리번, 기지개, 깡충, 몸 흔들기, 손 흔들기
     if (!pose && !ride && !u.float && u.arms.length >= 2 && k < 0.08) {
       if (u.idleAt === undefined) u.idleAt = t + 2 + Math.random() * 6;
-      if (o.wave && !u.act) u.act = { k: 'wave', t0: t, d: 1.7 };
-      if (!u.act && t > u.idleAt && !o.still) { const ks = ['look', 'look', 'stretch', 'hop', 'sway', 'look']; u.act = { k: ks[Math.floor(Math.random() * ks.length)], t0: t, d: 1.6 + Math.random() * 0.6 }; }
+      if(o.wave&&!u.act){
+        const nod=['elder','guard','smith','scientist','ranger','dad'].includes(u.id);
+        u.act={k:nod?'nod':'wave',t0:t,d:nod?1.16:1.55};
+      }
+      if (!u.act && t > u.idleAt && !o.still) { const ks=u.human&&!['kong','sib','kid','baby'].includes(u.id)?['look','sway','look','nod']:['look','stretch','hop','sway','look']; u.act = { k: ks[Math.floor(Math.random() * ks.length)], t0: t, d: 1.6 + Math.random() * 0.6 }; }
       if (u.act) {
         const q = (t - u.act.t0) / u.act.d;
         if (q >= 1) { u.act = null; u.idleAt = t + 4 + Math.random() * 7; }
         else {
           const e = Math.sin(q * Math.PI);
-          if (u.act.k === 'wave') { armZ[1] += e * 2.5 + Math.sin(q * 28) * 0.3 * e; armX[1] -= 0.3 * e; headZ += 0.1 * e; }
+          if(u.act.k==='nod'){headX+=.235*e;lean+=.058*e;armX[1]-=.385*e}
+          else if (u.act.k === 'wave') { armZ[1] += e * 2.5 + Math.sin(q * 28) * 0.3 * e; armX[1] -= 0.3 * e; headZ += 0.1 * e; }
           else if (u.act.k === 'look') headY += Math.sin(q * Math.PI * 2) * 0.65 * e;
           else if (u.act.k === 'stretch') { armZ[0] -= 2.6 * e; armZ[1] += 2.6 * e; sy += 0.05 * e; headX -= 0.25 * e; }
           else if (u.act.k === 'hop') { bodyY += Math.max(0, Math.sin(q * Math.PI * 2)) * 0.22; sy += Math.cos(q * Math.PI * 4) * 0.04; }
@@ -671,7 +684,7 @@
     b.scale.y = sy; b.scale.x = b.scale.z = 1 - (sy - 1) * 0.6;
     u.legs.forEach((l, i) => { l.rotation.x = legX[i % 2]; l.rotation.z = (u.base.legs[i] || 0) + legZ[i % 2]; });
     u.arms.forEach((a, i) => { a.rotation.x = armX[i % 2]; a.rotation.z = (u.base.arms[i] || 0) + armZ[i % 2]; });
-    if (u.head) u.head.rotation.set(headX + (k > 0.5 ? 0.04 : Math.sin(t * 0.9 + ph) * 0.03), headY, headZ);
+    if (u.head) (u.neck||u.head).rotation.set(headX + (k > 0.5 ? 0.04 : Math.sin(t * 0.9 + ph) * 0.03), headY, headZ);
     if (u.animateArt) u.animateArt(t, o, turn);
     u.wings.forEach((w, i) => { w.rotation.x = Math.sin(t * (u.float ? 8 + k * 4 : 2) + ph) * 0.4 * (i ? -1 : 1); });
     if (u.tail) u.tail.rotation.z = Math.sin(t * (3 + k * 6) + ph) * (0.15 + k * 0.15);
@@ -794,6 +807,7 @@
     const f = B[id] || B.inkblob;
     const m = f();
     m.userData.id = id;
+    window.CAST_ART?.detail(m.userData,id);
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
     const bb = new T.Box3().setFromObject(m), rad = Math.max(0.35, Math.min(1.6, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.55));
     const sh = blobShadow(rad); sh.castShadow = false; m.add(sh); m.userData.blob = sh;

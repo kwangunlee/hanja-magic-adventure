@@ -2,6 +2,62 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 두 손으로 탐험하기
+
+[수정판 플레이](https://kwangunlee.github.io/hanja-magic-adventure-preview/) · [낚시](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=fish) · [곤충](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=bugs) · [인형뽑기](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=claw)
+
+| 기본 구도 | 왼쪽을 끌고 확대한 구도 |
+| --- | --- |
+| ![기본](art/review/orbit2hud.png) | ![회전과 확대](art/review/orbit2orbit.png) |
+
+- 오른손으로 조이스틱을 밀면 화면을 기준으로 이동한다. 왼쪽 빈 곳을 끌면 좌우로 한 바퀴 돌거나 위아래 각도를 바꿀 수 있다. 노란 나침반 바늘은 북쪽을 가리킨다.
+- 두 손가락을 벌리면 가까워지고 오므리면 멀어진다. PC에서는 마우스 끌기와 휠을 쓴다. 기본 카메라 거리의 0.5배에서 1.65배까지 움직인다. **기본**이나 C 키로 시점을 복구할 수 있다. 원래 시점에서 C 키를 누르면 가까이 본다.
+- 짧게 누르면 걸어가고 카메라를 돌릴 때는 걷기 명령을 내리지 않는다. 집으로 가는 길 안내는 월드 좌표로 계산하고 화살표만 화면 기준으로 돌린다. 전투, 대화, 사진, 미니게임은 각 화면의 조작을 유지한다.
+- [검은사막 모바일 가이드](https://www.world.blackdesertm.com/Ocean/Wiki?wikiNo=100)와 [파이널 판타지 XIV 매뉴얼](https://na.finalfantasyxiv.com/game_manual/operation/)에서 이동과 시점의 독립 조작을 확인했다. [올드 스쿨 룬스케이프 모바일](https://oldschool.runescape.wiki/w/Mobile)의 두 손가락 거리 조절도 참고했다. 이 게임은 기존 오른손 이동을 유지했다.
+
+### 지역과 생물
+
+| 불씨를 되찾기 전 | 불씨를 되찾은 뒤 |
+| --- | --- |
+| ![꺼진 대장간](art/review/forgecold.png) | ![불꽃이 피는 화덕](art/review/forgefront.png) |
+
+| 수달의 물고기 사냥 | 앞발로 털 고르기 | 돌을 옮기는 사진 |
+| --- | --- | --- |
+| ![사냥](art/review/otviewhunt.png) | ![털 고르기](art/review/otviewgroom.png) | ![저장 직전](art/review/lastphoto.png) |
+
+[왜가리 관절과 비행 9장](art/places/heron.png) · [맑은내 입구](art/review/lastwater.png)
+
+수달은 강의 굽이에서 좌우 방향을 부드럽게 바꾼다. 잠수할 때도 물속에서 경로를 따라 이동한다. 앞발로 돌을 고르고 옮기기, 물고기 추격과 물기, 세수, 바위 오르기, 구르기와 먹기를 섞었다. 돌놀이는 게임 안에서 만든 행동이다. 수달은 사진으로만 남긴다.
+
+촬영 중에는 야생 수달의 시간이 평소의 68% 속도로 흐른다. 카메라와 피사체를 같은 프레임 안에서 갱신하고 흔들림을 줄였다. 잠수 중에는 필름을 소모하지 않는다. 촬영 후에는 찍은 자세를 유지하고 사진첩과 집 액자는 최고 별점 중 최신 사진을 보여 준다. 사진첩은 기존 16장 제한을 따른다.
+
+왜가리는 발로 밀어 이륙하고 날면서 목을 접는다. 어깨와 손목이 시차를 두고 움직이고 착수 직전에는 발을 앞으로 내민다. [왜가리 종 정보](https://animaldiversity.org/accounts/Ardea_cinerea/)와 [깃털과 비행 특징](https://www.birdspot.co.uk/bird-identification/grey-heron), [수달의 먹이와 행동](https://animaldiversity.org/accounts/Lutra_lutra/)을 참고했다.
+
+### 인물과 전투
+
+| 주민과 동료 | 가족과 적 | 적과 보스 |
+| --- | --- | --- |
+| ![첫 번째 묶음](art/review/c2cast0.png) | ![두 번째 묶음](art/review/c2cast15.png) | ![세 번째 묶음](art/review/c2cast30.png) |
+
+| 발사 | 방어 | 피격 |
+| --- | --- | --- |
+| ![불 주문 궤적](art/review/c2fire.png) | ![방패](art/review/c2guard.png) | ![피격](art/review/c2hurt.png) |
+
+위 비교 그림은 동작을 확인하기 위해 UI를 숨기고 게임의 모델과 연출을 지정해 촬영했다. 실제 진행과 보상은 별도의 자동 진행 시험으로 확인했다.
+
+- js/cast-art.js와 js/models.js의 person, build, tick에서 목 회전축과 눈 깜박임, 직업별 옷·소품, 표정, 인사를 조정했다. 묵왕의 가면과 눈이 머리 안으로 파묻히던 문제를 고쳤다.
+- js/combat.js, js/engine.js의 updateBattle, camPush, camShake와 js/game.js의 castSpell, hurtEnemy, enemyAct에서 주문의 궤적과 피격, 방어, 복귀를 맞췄다. 공격자가 가장 가까이 다가온 순간에 판정을 보여 준다. 공격력, 먹물 소모, 방어 입력 시간은 유지했다.
+- js/catcher.js는 인형 몸통 높이 21~61% 구간의 폭·두께와 회전 방향, 집게 세 발의 접촉을 계산한다. 들다가 미끄러지는 동작과 레일 가속에 따른 흔들림을 더했다. 천의 변형은 간단한 압축과 반동으로 표현했다.
+
+### 버그와 검사 범위
+
+- 바닥의 깊이 충돌을 줄이기 위해 js/engine.js의 surface, mergeInto, buildGround, loadArea와 js/waterside.js에서 지면, 둔치, 길, 물의 그리기 순서를 분리했다. 관평동의 23개 바닥 묶음은 서로 다른 순서를 쓴다. 모든 기기에서 깜박임이 사라졌다고 단정할 수 없다.
+- js/trail.js와 js/engine.js의 tapGround, updateExplore, cullScatter, squashDecor에서 시점 조작과 가림 처리를 맡는다. js/wayside.js와 js/world.js는 길가 장식, 수관, 이동 웅덩이, 대장간에 쓰인다. js/landmarks.js의 기존 보스 문양과 샛길은 유지했다.
+- js/game.js의 enterArea, refreshArea, interact를 수정했다. 불꽃골 입구에서 첫 프레임이 오기 전에 이동하면 力 수업을 건너뛰어 바위에 막힐 수 있었다. 입장하면서 수업을 예약하고 입구를 이미 지났는데 글자가 빠진 저장도 복구한다. 새 장면은 직전 장면의 이동 잠금을 상속하지 않는다.
+- tests/view.js는 844×390, 640×320, 390×844에서 동시 조작, 핀치 중 한 손 떼기, 휠, 탭 이동과 복귀를 확인한다. tests/world-art.js는 지역 10개, NPC 모델 22종과 적 18종, 두 가지 공격의 원위치 복귀와 효과 정리를 확인한다. tests/entry.js는 여섯 지역에 수업을 중단한 기록으로 들어간다.
+- tests/otter-motion.js와 tests/heron.js는 초당 20·60·120프레임으로 실행한다. 수달은 촬영 중·평소를 각각 165초씩 관찰했다. tests/otter-art.js는 놀란 경우와 평상시의 잠수 시간, 복귀와 관절을 따로 검사한다.
+- 임시 Chromium 프로필에서 이전 배포본의 저장 세 칸과 가족판 키를 비교했다. 브라우저 자동 진행은 렌더링 부담을 줄이고, 그림은 별도로 WebGL에서 촬영했다. 실물 휴대폰의 장시간 성능이나 어린이의 체감 난이도까지 검증한 결과는 아니다.
+
 ## 배추흰나비를 잡은 뒤
 
 640×320 화면에서 이전 결과 창의 유일한 버튼 아래쪽이 436픽셀에 놓였다. 844×390에서도 잘렸다. `js/life.js`의 gotCatch와 catchBug에서 저장한 뒤 결과 창을 한 번만 열고, 닫을 때까지 이동과 다른 채집을 멈춘다. ×, 계속 걷기, 빈 곳 탭, Enter, Space, Esc로 닫힌다. 처음 본 곤충은 5초, 다시 잡은 곤충은 3.2초 뒤 자동으로 닫힌다. 직접 연 도감과 사진첩의 읽기 시간은 제한하지 않는다.
@@ -69,13 +125,13 @@
 
 | 검토 항목 | 배점 | 이전 수정판 | 이번 수정판 | 확인한 점과 남은 한계 |
 | --- | ---: | ---: | ---: | --- |
-| 학습과 이야기 | 20 | 17 | 18 | 여섯 던전의 도입을 줄이고 산길에서 어휘를 연결했다. 실제 장기 기억 효과는 확인하지 못했다. |
+| 학습과 이야기 | 20 | 17 | 19 | 여섯 던전의 입장 수업을 중단한 뒤 빠진 글자를 복구하는 경로를 추가했다. 실제 장기 기억 효과는 확인하지 못했다. |
 | 터치와 대화 | 15 | 10 | 15 | 상가 통과, 벽면 이동, 장애물 우회, 집 안내와 터치 입장을 확인했다. |
-| 낚시와 인형뽑기 | 20 | 11 | 19 | 물고기별 힘과 실패 원인, 직접 조준, 인형 8종을 추가했다. 집게 판정은 중심 거리를 기준으로 단순화했다. |
+| 낚시와 인형뽑기 | 20 | 11 | 19 | 물고기별 힘과 실패 원인, 직접 조준, 인형 8종을 추가했다. 집게는 몸통 단면과 세 발의 접촉을 기준으로 판정한다. 천의 변형은 단순화했다. |
 | 탐험과 수집 | 15 | 10 | 15 | 산의 아홉 종, 암수 네 쌍의 회전 비교, 수달 교감, 가방이 차도 이어지는 관찰 수첩을 확인했다. |
 | 캐릭터와 던전 | 15 | 10 | 14 | 관평천과 맑은내, 상가와 집의 외관을 개선했다. 보스까지 가는 큰길은 여전히 직선형이다. |
 | 저장과 안정성 | 15 | 13 | 14 | 세 슬롯과 이전판 데이터를 시험했다. 실기기와 장시간 발열 검증은 남았다. |
-| 합계 | 100 | 71 | 95 | 직전 자체 평가 93점, 목표 97점. 휴대폰에서의 반복 플레이와 아이들의 실제 반응을 추가로 확인할 필요가 있다. |
+| 합계 | 100 | 71 | 96 | 직전 자체 평가 95점, 목표 97점. 휴대폰에서의 반복 플레이와 아이들의 실제 반응을 추가로 확인할 필요가 있다. |
 
 ## 낚시와 캐치팡팡 변경 내역
 

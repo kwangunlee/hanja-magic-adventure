@@ -102,7 +102,7 @@
     else if (v === 'stay') { stay(en); await g.run([['say', 'sudal', '알았어, 관평천에서 기다릴게!']]); }
     await showLevels();
   }
-  function stay(en) { const o = st(); o.follow = false; if (!en) return; const w = en.w, wl = W(), sv = wl.sOf(en.x, en.z), [s0, s1] = wl.range(); w.s = Math.max(s0, Math.min(s1, sv)); const p = wl.at(w.s, 0); en.x = p.x; en.z = p.z; w.st = 'look'; w.t = 2; w.look = 2; w.under = false; w.y = -0.07; wl.spawnWake(en.x, en.z, 1.4); }
+  function stay(en) { const o = st(); o.follow = false; if (!en) return; const w = en.w, wl = W(), sv = wl.sOf(en.x, en.z), [s0, s1] = wl.range(); w.s = Math.max(s0, Math.min(s1, sv)); w.lat=0;w.rock=null;w.forceEat=false; const p = wl.at(w.s, 0); en.x = p.x; en.z = p.z; w.st = 'look'; w.t = 2; w.look = 2; w.under = false; w.y = -0.07; wl.spawnWake(en.x, en.z, 1.4); }
   async function greet(en) {
     const g = G(), td = today(); td.greet = 1; const w = en.w;
     if (w.st === 'swim' || w.st === 'look') { w.st = 'look'; w.t = 2.4; w.look = 2.4; }
@@ -292,7 +292,7 @@
   const P = {};
   P.ottershell = () => { const g = shellModel(); g.remove(g.userData.spark); g.children.forEach(c => c.position.y += 0.46); g.userData.walk = true; return g; };
   P.otterpebble = () => { const g = new T.Group(); put(g, CYL(0.2, 0.15, 0.05, '#ffffff', { roughness: 0.3 }), [0, 0.49, 0]); [['#9fd8e8', 0.05, 0], ['#c8e8b0', -0.06, 0.04], ['#e8d8f8', 0.01, -0.07], ['#bfe6ff', -0.02, 0.01]].forEach(([c, x, z]) => put(g, SPH(0.06, c, { roughness: 0.15 }), [x, 0.54, z], [1, 0.7, 1])); g.userData.walk = true; return g; };
-  const bestImg = S => { const p = ((S.wild || {}).photos || []).filter(x => x.id === 'otter').sort((a, b) => b.stars - a.stars)[0]; return p && p.img; };
+  const bestImg = S => W().bestPhoto(S.wild?.photos,'otter',true)?.img;
   const quests = [
     { id: 'h_gift', title: '히든 미션 · 수달이의 선물', giver: '수달', req: 'fr3', steps: [{ t: '수달이가 자주 오르는 바위 근처 물가를 살펴보자', done: 'otter_gift', at: { gp: [98.6, -1.5] } }] },
     { id: 'h_word', title: '히든 미션 · 물의 말', giver: '하천 지킴이', req: 'fr4_told', steps: [{ t: '수달이 앞에서 물 수(水) 자를 써 주자', done: 'otter_talk' }] },

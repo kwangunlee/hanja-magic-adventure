@@ -46,10 +46,10 @@
 
   // ---------- 소품 ----------
   const P = {};
-  P.tree = (o = {}) => { const g = new T.Group(); put(g, CYL(0.18, 0.26, 1.6, '#7a5236'), [0, 0.8, 0]); const c = o.col || '#5fae4e'; put(g, SPH(1.1, c, { roughness: 0.85 }), [0, 2.2, 0]); put(g, SPH(0.8, c, { roughness: 0.85 }), [0.6, 2.7, 0.2]); put(g, SPH(0.75, c, { roughness: 0.85 }), [-0.5, 2.8, -0.2]); g.userData.r = 0.6; return g; };
+  P.tree = (o={}) => WAYSIDE.canopy(new T.Group(),o.col||"#5fae4e",false);
   P.blossom = () => P.tree({ col: '#ffb8cf' });
   P.deadtree = () => { const g = new T.Group(); put(g, CYL(0.15, 0.24, 2.2, '#5a4636'), [0, 1.1, 0]); [[0.6, 1.8, -0.7], [-0.5, 2.0, 0.8], [0.2, 2.4, -0.3]].forEach(([x, y, r]) => put(g, CYL(0.05, 0.09, 1.2, '#5a4636'), [x * 0.5, y, 0], 1, [0, 0, r])); g.userData.r = 0.5; return g; };
-  P.pine = (o = {}) => { const g = new T.Group(); put(g, CYL(0.15, 0.22, 1.2, '#6a4030'), [0, 0.6, 0]); const c = o.col || '#3f7a4a'; put(g, CONE(1.1, 1.6, c, { roughness: 0.85 }), [0, 1.7, 0]); put(g, CONE(0.85, 1.4, c, { roughness: 0.85 }), [0, 2.5, 0]); put(g, CONE(0.55, 1.1, c, { roughness: 0.85 }), [0, 3.2, 0]); g.userData.r = 0.6; return g; };
+  P.pine = (o={}) => WAYSIDE.canopy(new T.Group(),o.col||"#378357",true);
   P.bush = (o = {}) => { const g = new T.Group(); const c = o.col || '#4f9a45'; put(g, SPH(0.6, c, { roughness: 0.9 }), [0, 0.45, 0]); put(g, SPH(0.45, c, { roughness: 0.9 }), [0.5, 0.35, 0.1]); put(g, SPH(0.4, c, { roughness: 0.9 }), [-0.45, 0.3, -0.1]); g.userData.r = 0.7; return g; };
   P.rock = (o = {}) => { const g = new T.Group(); put(g, ROCK(o.s || 0.8, o.col || '#9a958a'), [0, (o.s || 0.8) * 0.6, 0], [1, 0.75, 1]); g.userData.r = (o.s || 0.8); return g; };
   P.bench = () => { const g = new T.Group(); put(g, BOX(1.8, 0.1, 0.5, '#b07a4a'), [0, 0.5, 0]); put(g, BOX(1.8, 0.4, 0.08, '#b07a4a'), [0, 0.8, -0.22]); [-0.75, 0.75].forEach(x => put(g, BOX(0.08, 0.5, 0.45, '#3a3a40'), [x, 0.25, 0])); g.userData.r = 0.8; return g; };
@@ -100,7 +100,7 @@
   P.wisp = () => { const g = new T.Group(); const s = put(g, SPH(0.25, '#9fe6ff', GLOW('#40c0ff', 2)), [0, 1.8, 0]); s.castShadow = false; const l = new T.PointLight('#60d0ff', 0.8, 6); l.position.set(0, 1.8, 0); g.add(l); g.userData.bob = s; return g; };
   P.stack = () => { const g = new T.Group(); [0.7, 0.55, 0.42, 0.3].forEach((r, i) => put(g, SPH(r, '#9a958a', { roughness: 1 }), [0, 0.25 + i * 0.42, 0], [1, 0.55, 1])); g.userData.r = 0.7; return g; };
   P.hanok = (o = {}) => { const g = new T.Group(); put(g, BOX(6, 0.4, 4.4, '#cfc6b4'), [0, 0.2, 0]); put(g, BOX(5.2, 2.2, 3.6, '#f6efe0'), [0, 1.5, 0]); [-2.5, -0.8, 0.8, 2.5].forEach(x => put(g, BOX(0.22, 2.3, 0.22, '#8a5a36'), [x, 1.5, 1.82])); put(g, BOX(1.2, 1.4, 0.05, '#f3e3bd'), [-1.6, 1.4, 1.82]); put(g, BOX(1.2, 1.4, 0.05, '#f3e3bd'), [1.6, 1.4, 1.82]); const roof = new T.Mesh(geo('hroof', () => { const s = new T.Shape(); s.moveTo(-3.6, 0); s.quadraticCurveTo(-3.2, 0.5, -2.4, 0.9); s.lineTo(2.4, 0.9); s.quadraticCurveTo(3.2, 0.5, 3.6, 0); s.lineTo(3.0, 0.2); s.lineTo(0, 1.9); s.lineTo(-3.0, 0.2); s.closePath(); return new T.ExtrudeGeometry(s, { depth: 5, bevelEnabled: false }); }), mat(o.dark ? '#24262e' : '#4d5662', { roughness: 0.7 })); roof.position.set(0, 2.5, -2.5); roof.castShadow = true; g.add(roof); g.userData.box = [6, 4.4]; return g; };
-  P.forge = (o = {}) => { const g = new T.Group(); put(g, BOX(4, 2.6, 3.4, '#9a8a80'), [0, 1.3, 0]); put(g, CONE(3.2, 1.4, '#5a4038', null, 4), [0, 3.3, 0], 1, [0, Math.PI / 4, 0]); put(g, BOX(0.8, 3, 0.8, '#7a6a60'), [1.2, 3.2, -0.8]); const f = put(g, BOX(1.4, 1.4, 0.1, o.warm ? '#ffb43a' : '#2a2422', o.warm ? GLOW('#ff7a1a', 1.5) : null), [0, 0.9, 1.72]); if (o.warm) { const l = new T.PointLight('#ff8a3a', 1.4, 8); l.position.set(0, 1.2, 2.4); g.add(l); } void f; g.userData.box = [4, 3.4]; g.userData.tall = 4; return g; };
+  P.forge = (o={})=>WAYSIDE.forge(!!o.warm);
   P.anvil = () => { const g = new T.Group(); put(g, BOX(0.5, 0.6, 0.5, '#5a5a60', { metalness: 0.6 }), [0, 0.3, 0]); put(g, BOX(1.2, 0.3, 0.5, '#7a828c', { metalness: 0.7, roughness: 0.3 }), [0, 0.75, 0]); g.userData.r = 0.6; return g; };
   P.volcano = (o = {}) => { const g = new T.Group(); put(g, CONE(14, 12, o.warm ? '#8a4a36' : '#6c6466', null, 12), [0, 6, 0]); put(g, CYL(2.2, 2.5, 0.6, o.warm ? '#ff8a3a' : '#4a4446', o.warm ? GLOW('#ff5a1a', 1.2) : null, 12), [0, 11.9, 0]); return g; };
   P.cloud = (o = {}) => { const g = new T.Group(), c = o.col || '#ffffff'; [[0, 0, 1.6], [1.6, -0.2, 1.2], [-1.5, -0.3, 1.1], [0.6, 0.8, 1.0]].forEach(([x, y, r]) => { const s = put(g, SPH(r, c, { roughness: 1, transparent: o.op < 1, opacity: o.op || 1 }), [x, y, 0]); s.castShadow = false; }); return g; };
@@ -284,6 +284,7 @@
     const swirl = new T.Group(); g.add(swirl);
     for (let i = 0; i < 6; i++) { const s = put(swirl, SPH(0.1, '#cbbcff', GLOW('#a890ff', 2)), [Math.cos(i * 1.05) * 1.1, 0.4 + (i % 3) * 0.3, Math.sin(i * 1.05) * 1.1]); s.castShadow = false; }
     if (o.label) { const sp = sprite(o.label, { w: 512, h: 128, size: 64, font: 'Jua, sans-serif', weight: 400, s: 1, stroke: 10 }); sp.scale.set(3.2, 0.8, 1); sp.position.set(0, 2.6, 0); g.add(sp); }
+    WAYSIDE.pool(g,disc,swirl,o.col||'#8a6aff');
     g.userData.spin = swirl; g.userData.r = 1.4; g.userData.walk = 1;
     return g;
   };

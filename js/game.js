@@ -424,7 +424,17 @@
       if(Math.abs(pos[0]-x)<w/2+.25&&Math.abs(pos[1]-z)<d/2+.25)pos=E.area.spawns.home;
     }
     if (pos && !EN.blocked(pos[0], pos[1])) { E.hero.position.set(pos[0], 0, pos[1]); EN.placeParty(); }
-    if (resume) E.frozen = true;
+    // 글월나라 입구 수업은 첫 프레임 전에 예약한다. 로딩 중 걸어 나가도 수업을 놓치지 않는다.
+    const entry=!depth&&A.group==='glwol'&&A.triggers?.find(tr=>tr.once&&tr.id.endsWith('_in')&&reqOk(tr.req));
+    const lesson=entry&&PK.scripts[entry.s];
+    const first=lesson&&lesson.find(([kind])=>kind==='learn');
+    const missing=first&&!S.learned.includes(first[1]);
+    const startLesson=lesson&&(!S.flags['tr:'+entry.id]||(pos&&missing));
+    if(startLesson){
+      const marker=E.ents.find(en=>en.kind==='trigger'&&en.id===entry.id);
+      if(marker)EN.removeEnt(marker);
+    }
+    E.frozen=!!(depth||resume||startLesson);
     bindExplore();
     show('title', false); show('hud', true);
     AU.music(A.music || 'village');
@@ -442,12 +452,17 @@
       await run(steps.slice(last + 1), { retry: true });
       return;
     }
+    if(startLesson){
+      S.flags['tr:'+entry.id]=1;
+      await run(lesson);
+    }
     if (!pos) banner(A.name, A.sub || (A.group === 'home' ? '대전 유성구 관평동' : '글월나라'), 1500);
     for (const oe of A.onEnter || []) { if (S.flags['en:' + oe.id] || !reqOk(oe.req)) continue; S.flags['en:' + oe.id] = 1; await wait(400); await run(PK.scripts[oe.s]); break; }
   }
   function refreshArea() {
-    const p = [E.hero.position.x, E.hero.position.z], r = E.hero.rotation.y, foc = E.focus, mk = E.mark;
-    EN.loadArea(PK.areas[S.area], S, 'start'); E.hero.position.set(p[0], 0, p[1]); E.hero.rotation.y = r; EN.placeParty(); E.focus = foc; E.frozen = depth > 0; bindExplore(); updateQuest(); void mk;
+    const p = [E.hero.position.x, E.hero.position.z], r = E.hero.rotation.y, foc = E.focus, savedView={...E.view};
+    EN.loadArea(PK.areas[S.area], S, 'start'); E.hero.position.set(p[0], 0, p[1]); E.hero.rotation.y = r; EN.placeParty(); Object.assign(E.view,savedView);
+    E.focus=foc; E.frozen=depth>0; bindExplore(); updateQuest();
   }
   // 잎을 모으면 새 붓 색이 생긴다
   const BRUSHES = [{ id: 'ink', name: '먹빛', col: '#1d1714', need: 0 }, { id: 'blue', name: '쪽빛', col: '#2a5fc4', need: 15 }, { id: 'red', name: '주홍빛', col: '#d6402a', need: 35 }, { id: 'green', name: '풀빛', col: '#25904a', need: 60 }, { id: 'gold', name: '금빛', col: '#b8860b', need: 100 }];
@@ -482,11 +497,6 @@
     if (e.code === 'KeyM') openMap();
     if (e.code === 'KeyB') openBook();
   });
-  $('#hZoom').onclick = () => {
-    E.closeView = !E.closeView;
-    $('#hZoom').setAttribute('aria-pressed', String(E.closeView));
-    $('#hZoom span').textContent = E.closeView ? '멀리' : '가까이';
-  };
   $('#act').onclick = () => { const n = EN.nearest(); if (n && !depth) interact(n); };
 
   async function interact(en) {
@@ -517,6 +527,13 @@
     if (en.kind === 'obstacle') {
       const ob = en.data;
       if (!S.learned.includes(ob.need)) {
+        // 수업 도중 나간 뒤 다른 지역을 거쳐 돌아온 저장도 막히지 않게 한다.
+        const intro=E.area.triggers?.find(tr=>tr.id.endsWith('_in'));
+        const steps=intro&&PK.scripts[intro.s];
+        if(!ob.teach&&steps?.some(([kind,ch])=>kind==='learn'&&ch===ob.need)){
+          await run(steps);
+          return;
+        }
         if (ob.teach) { await run(PK.scripts[ob.teach]); await clearObstacle(en); return; }
         await run([['narr', ob.hint || '무언가 길을 막고 있어요.'], ['say', 'butdol', `${ob.need} 자를 배우면 지나갈 수 있을 거야. 아직 모르는 글자야!`]]); return;
       }
@@ -731,7 +748,7 @@
     e.hp = Math.max(pend ? 1 : 0, e.hp - dmg);
     const c = pos(e.obj, 0.55); floatText(c.x + rnd(-20, 20), c.y, '-' + dmg, label === 'crit' ? 'crit' : '');
     if (label && label !== 'crit') floatText(c.x, c.y - 50, label, 'lbl');
-    M.setMood(e.obj, 'hurt'); EN.act.shake(e.obj);
+    M.setMood(e.obj, 'hurt'); BATTLE_ART.react(e.obj);
     setTimeout(() => { if (e.hp > 0) M.setMood(e.obj, null); }, 700);
     if (e.hp <= 0) EN.act.ko(e.obj);
     updateUI();
@@ -748,14 +765,15 @@
     let mult = r.g.m * (h.k !== 'big' ? B.big : 1); const usedBig = B.big > 1 && h.k !== 'big';
     B.combo = r.g.gold ? (B.combo || 0) + 1 : 0;
     if (B.combo >= 2) { mult *= 1 + Math.min(5, B.combo - 1) * 0.08; const c = pos(hero, 1.2); floatText(c.x, c.y - 20, `명필 콤보 ${B.combo}!`, 'crit'); }
-    hero.userData.gesture?.("cast"); EN.act.hop(hero, 0.5); const hc = pos(hero, 0.55);
+    hero.userData.gesture?.("cast"); EN.act.hop(hero, .17); const hc = pos(hero, 0.55);
     switch (h.k) {
       case 'atk': {
         if (B.power > 0) { mult *= 1.5; B.power--; }
         mult *= B.attack; if (h.el === '火' && has('bulssi')) mult *= 1.5;
         const ts = h.all ? alive() : [target()];
         const to = h.all ? EN.worldToScreen(3, 1.2, 0.3) : pos(ts[0].obj, 0.55);
-        EN.camPush(1.3, 0.8);
+        BATTLE_ART.cast(hero,ts.map(e=>e.obj),h.el);
+        EN.camPush(.72, .8);
         await glyphFly(ch, r.from, to);
         if (!AUTO) window.LeafBook.seal(ch, to);
         if (h.pow * mult > 40 || h.all) EN.camShake(h.el === '雷' ? 0.5 : 0.25);
@@ -766,7 +784,7 @@
         for (let k = 0; k < hits; k++) {
           const tl = h.all ? alive() : [ts[0].hp > 0 && !ts[0].gone ? ts[0] : target()].filter(Boolean);
           for (const t of tl) {
-            const c = pos(t.obj, 0.55); spellFx(ch, h.el, c.x, c.y);
+            const c = pos(t.obj, 0.55); spellFx(ch, h.el, c.x, c.y); BATTLE_ART.impact(t.obj,h.el);
             let em = elMult(h.el, t.el), label = em >= 2.5 ? '먹물이 녹는다!' : em >= 2 ? '효과 만점!' : em < 1 ? '효과가 별로…' : '';
             if (t.veilKey && !t.veilOff && !h.pierce) { if (ch === t.veilKey) { t.veilOff = 2; label = t.veilKey === '風' ? '먹구름 장막을 걷어 냈다!' : '망각의 장막이 깨졌다!'; } else { em *= 0.25; label = '장막에 막혔다!'; } }
             if (h.flyBonus && t.fly) { em *= h.flyBonus; label = '땅으로 쿵!'; }
@@ -826,10 +844,10 @@
     if (e.boss && !e.charging) { e.tick++; if (e.tick % 3 === 0) { e.charging = true; updateUI(); AU.play('buff'); bmsg(`${jo(e.name, '이')} 큰 힘을 모으고 있다! 방패(山·門)나 止를 써 봐!`); EN.act.squash(e.obj); await wait(900); return; } }
     const big = e.charging; e.charging = false;
     if (!B.guardTip) { B.guardTip = 1; bmsg('적이 공격해요! 동그라미가 작아져서 딱 맞을 때 화면을 눌러 막아요!'); }
-    EN.act.squash(e.obj);
+    e.obj.userData.strike=-.52;
     const gd = await guardPrompt(big);
     EN.camPush(-1.0, 0.6);
-    await EN.act.lunge(e.obj, -1, 1.6);
+    await BATTLE_ART.strike(e.obj,hero,big);
     if (Math.random() < 0.35 || big) { const c = pos(e.obj, 1.0); floatText(c.x, c.y - 10, pick(e.lines), 'lbl'); }
     let dmg = Math.max(1, Math.round(e.atk * rnd(0.85, 1.15) * (DIFF[S.diff] || DIFF.easy).dmg * (big ? 2.2 : 1) * (e.weak ? 0.6 : 1)));
     const hc = pos(hero, 0.55); let note = '';
@@ -839,11 +857,13 @@
     else if (B.block > 0) { dmg = 0; B.block--; note = '門! 완벽하게 막았다!'; FX.ring(hc.x, hc.y, '#d9b27a', 70); AU.play('shield'); }
     else if (B.shield > 0) { dmg = Math.max(1, Math.round(dmg * 0.3)); B.shield--; note = '방패가 막았다!'; FX.ring(hc.x, hc.y, '#d9b27a', 60); AU.play('shield'); if (B.counter) { const c = pos(e.obj, 0.55); hurtEnemy(e, Math.round(B.counter * powMul()), '되받아치기!'); FX.slash(c.x, c.y); B.counter = 0; } }
     else if (has('bau') && Math.random() < 0.15) { dmg = 0; note = '바우가 막아 줬다!'; const ba = EN.BT.party.find(m => m.userData.id === 'bau'); if (ba) EN.act.hop(ba); }
-    enemyFx(e.el, hc.x, hc.y);
-    if (dmg > 0) { B.hp -= dmg; EN.act.shake(hero); if (dmg > B.max * 0.15) EN.camShake(0.35); M.setMood(hero, 'hurt'); setTimeout(() => M.setMood(hero, null), 700); floatText(hc.x + rnd(-20, 20), hc.y, '-' + dmg, 'bad'); }
+    BATTLE_ART.react(hero,!!note);
+    BATTLE_ART.impact(hero,'ink',!!note);
+    if(!note)enemyFx(e.el,hc.x,hc.y);
+    if (dmg > 0) { B.hp -= dmg; if (dmg > B.max * 0.15) EN.camShake(0.35); M.setMood(hero, 'hurt'); setTimeout(() => M.setMood(hero, null), 700); floatText(hc.x + rnd(-20, 20), hc.y, '-' + dmg, 'bad'); }
     if (note) floatText(hc.x, hc.y - 50, note, 'lbl');
     bmsg(big ? `${e.name}의 필살 공격!` : `${e.name}의 공격!`);
-    if (big) { $('#app').classList.remove('shake'); void $('#app').offsetWidth; $('#app').classList.add('shake'); }
+    if (big && !reduced && !note) { $('#app').classList.remove('shake'); void $('#app').offsetWidth; $('#app').classList.add('shake'); }
     updateUI();
     if (e.veilKey && e.veilOff > 0) { e.veilOff--; if (!e.veilOff) { await wait(400); bmsg(e.veilKey === '風' ? '먹구름 장막이 다시 생겼다!' : '망각의 장막이 다시 생겼다!'); updateUI(); } }
     await wait(500);

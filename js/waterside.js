@@ -273,7 +273,7 @@
     tree.userData.tall=4;
     return tree;
   }
-  function add(scene,area,wt,wet,time,tall){
+  function add(scene,area,wt,wet,time,tall,surface){
     if(wet&&area.id==='gp'&&wt.w===5){
       for(const [x,z,k,i] of [[103.2,-3.6,.89,71],[90.6,-4.7,.94,43],[98.3,-11.8,.85,71],[93.7,-24,.85,71],[96,15,.89,71],[105,17,1.1,43],[96.1,39,.93,71],[85.2,44,.92,43],[89,-37,1.1,71],[90,-55,.8,43],[82,-66,.94,71]]){
         tall.push(willow(scene,x,z,k,i,time));
@@ -286,7 +286,7 @@
       land.receiveShadow=true;land.name='riverbank';scene.add(land);
     }
     const river=W.ribbon(wt.pts,wt.w+2.46,'#ffffff',.039,{flow:true});
-    river.material=water(wt.w,wet,time);river.name=wet?'stream':'dry-stream';scene.add(river);
+    river.material=water(wt.w,wet,time);river.name=wet?'stream':'dry-stream';surface(scene,river,.039,wt.w);
   }
   window.WATERSIDE={add,paving};
 })();

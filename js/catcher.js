@@ -1,8 +1,38 @@
-// 집게가 내려간 실제 좌표와 인형 중심의 거리를 기준으로 잡기와 미끄러짐을 판정한다.
+// 인형의 몸통 단면과 세 갈래 집게가 닿는 방향을 함께 고려한다.
 (() => {
   const {open,clamp,ease}=PLAY,pi=Math.PI;
   const places=[[-1.97,-.76],[-.36,1.05],[1.38,-.95],[2.92,.92]];
   const themes={forest:['#207e73','#80cf9b','#173866','#ffcc62'],polar:['#5252ad','#8fa1fa','#332461','#90f9ff'],m1:['#c52f65','#ff7593','#672465','#ffd79f'],m2:['#1467a3','#47cad7','#293672','#fff5bd'],m3:['#6132b3','#b396fe','#372059','#75f5f8']};
+  // 귀와 꼬리 끝은 무게중심을 받치지 못한다. 몸통 중간 높이의 꼭짓점으로 폭과 두께를 구한다.
+  function bodySize(mesh){
+    const g=mesh.geometry,p=g.attributes.position;
+    if(!g.boundingBox)g.computeBoundingBox();
+    const {min,max}=g.boundingBox;
+    let rx=.25,rz=.25;
+    for(let i=0;i<p.count;i++){
+      const t=(p.getY(i)-min.y)/(max.y-min.y||1);
+      if(t<.21||t>.61)continue;
+      rx=Math.max(rx,Math.abs(p.getX(i)*mesh.scale.x));
+      rz=Math.max(rz,Math.abs(p.getZ(i)*mesh.scale.z));
+    }
+    return {rx:clamp(rx,.32,.62),rz:clamp(rz,.32,.62)};
+  }
+  function contact(v,x,z,core){
+    if(!v)return {centered:false,edge:false,load:[0,0,0]};
+    const a=v.toy.rotation.y,c=Math.cos(a),s=Math.sin(a);
+    const dx=x-v.x,dz=z-v.z,side=c*dx-s*dz,depth=s*dx+c*dz;
+    const fit=r=>core*clamp(.77+.51*r,.9,1.055);
+    const error=Math.hypot(side/fit(v.rx),depth/fit(v.rz));
+    const load=[];
+    for(let i=0;i<3;i++){
+      const angle=i*2*pi/3+pi/6-a;
+      const ux=Math.sin(angle),uz=Math.cos(angle);
+      const reach=Math.hypot(v.rx*ux,v.rz*uz);
+      load.push(clamp((reach-side*ux-depth*uz+.11)/.52));
+    }
+    const centered=error<=1&&Math.min(...load)>.055;
+    return {centered,edge:!centered&&error<.71/core,load};
+  }
   function cabinet(s,mid){
     const {T,scene,cam,texture,material,flat,group,box,ball,plane,cylinder,rod,ring,shadow,mesh,own,tube,light}=s;
     const [base,pastel,dark,accent]=themes[mid],cream='#fff3d7';
@@ -84,7 +114,7 @@
       toy.children[0].material=felt;
       toy.position.set(x,y,z);toy.rotation.set(-.12,-x*.105,0);
       scene.add(toy);
-      return {toy,x,y,z};
+      return {toy,x,y,z,...bodySize(toy.children[0])};
     });
     for(let i=0;i<24;i++){
       const x=((i*79)%23)/2.35-4.8,z=i%2?-2.18:2.1;
@@ -119,12 +149,16 @@
       ball(joint,gloss,0,-.86,-.36,.103,.096,.15);
       fingers.push({arm,joint});
     }
-    function place(x,y,z,grip,sway,above){
+    function place(x,y,z,grip,sway,above,load){
       rail.visible=!above;
       rail.position.z=z;car.position.x=x;head.position.y=y;
       head.rotation.z=sway;
       cable.position.y=(4.34+y)/2;cable.scale.y=Math.max(.02,4.35-y);
-      for(const {arm,joint} of fingers){arm.rotation.x=-.39+.38*grip;joint.rotation.x=.07+.07*grip}
+      for(const [i,{arm,joint}] of fingers.entries()){
+        const touch=load[i]*grip;
+        arm.rotation.x=-.39+.38*grip-.048*touch;
+        joint.rotation.x=.07+.07*grip+.091*touch;
+      }
     }
     cam.position.set(0,5.68,9.65);cam.lookAt(0,1.85,0);
     return {stars,toys,place};
@@ -148,6 +182,7 @@
       const can=demo||(s.coins>=data.cost&&s.bag.length<LIFE.BAG_MAX);
       const core=s.diff==='easy'?.44:.36,peak=3.68,keys=new Set();
       let index=-1,x=.4,z=0,y=peak,age=0,state='aim',fromX,fromZ,distance=Infinity;
+      let hold=contact(null),swing=0,speed=0;
       let stick=null,drag=null,dx=0,dz=0,above=false,angle=0,follow=0,delay=0;
       function release(){keys.clear();drag=null;stick=null;dx=dz=0;pad.firstChild.style.transform=''}
       const next=n=>{state=n;age=0;cv.dataset.state=n};
@@ -185,6 +220,7 @@
         release();above=false;btn.disabled=view.disabled=true;view.textContent='위에서';
         fromX=x;fromZ=z;distance=Infinity;
         toys.forEach((o,i)=>{const d=Math.hypot(o.x-x,o.z-z);if(d<distance){distance=d;index=i}});
+        hold=contact(toys[index],x,z,core);swing=speed=0;
         next('align');g.AU.play('click');message('집게가 내려가요.','두근두근');
       }
       btn.onclick=drop;
@@ -202,7 +238,7 @@
         frame(dt,t){
           age+=dt;
           const v=toys[index],start=(distance<.74?v.y:.02)+2.14;
-          const centered=distance<=core,edge=!centered&&distance<.71;
+          const {centered,edge,load}=hold;
           let grip=0,sway=0,held=false;
           const phase=duration=>ease(clamp(age/duration));
           switch(state){
@@ -222,8 +258,13 @@
               const k=phase(.83);grip=1;y=start+(peak-start)*k;
               if(centered)held=true;
               if(edge){
-                const lift=Math.sin(pi*clamp(age/.68));
-                v.toy.position.y=v.y+.58*lift;v.toy.rotation.z=(v.x-x)*.6*lift;
+                // 가장자리만 물면 잠깐 들린 뒤 미끄러지고 쿠션 위에서 작게 튀어 오른다.
+                const fall=Math.max(0,age-.33);
+                const bounce=clamp((age-.65)/.16);
+                const lift=Math.max(0,.48*ease(clamp(age/.33))-4.85*fall*fall)+.043*Math.sin(pi*bounce);
+                v.toy.position.y=v.y+lift;
+                v.toy.rotation.z=(v.x-x)*lift;
+                v.toy.rotation.x=-.12+(v.z-z)*lift;
               }
               if(age>=.83){
                 if(centered)next('carry');
@@ -237,24 +278,32 @@
               held=true;grip=1;
               const k=phase(.8+Math.abs(fromX+3.62)*.076);
               x=fromX+(-3.62-fromX)*k;z=fromZ+(1.05-fromZ)*k;
-              sway=-.13*Math.sin(k*2*pi);if(k===1)next('release');break;
+              // 레일의 가속과 감속을 따라 줄이 처지는 진자 운동
+              const slide=Math.sign(-3.62-fromX)*Math.min(1,Math.abs(fromX+3.62)/3);
+              const step=Math.min(dt,.04);
+              speed+=(-26*swing-5.2*speed-4*slide*Math.sin(2*pi*k))*step;
+              swing=clamp(swing+speed*step,-.145,.145);sway=swing;
+              if(k===1)next('release');break;
             }
             case 'release':
-              grip=1-phase(.24);
+              grip=1-phase(.24);sway=swing*Math.exp(-age*8);
               if(age>=.77){g.AU.play('win');finish(data.set[index]);return}
           }
           if(held||state==='release'){
             const fall=state==='release'?Math.max(0,age-.12):0;
             const k=state==='lift'?phase(.53):1;
             v.toy.position.set(x+1.6*sway+(v.x-fromX)*(1-k),y-2.14-6*fall*fall,z+(v.z-fromZ)*(1-k));
-            v.toy.rotation.z=sway;v.toy.visible=v.toy.position.y>-.27;
+            v.toy.rotation.z=sway+(v.x-fromX)*.5*Math.sin(pi*k);v.toy.visible=v.toy.position.y>-.27;
             v.toy.scale.setScalar(1-.58*clamp(fall*2));
-          }else if(v&&distance<.71)v.toy.scale.set(1,1-.045*grip,1);
+          }else if(v){
+            const pressure=(centered||edge)?grip*(state==='lift'?1-phase(.42):1):0;
+            v.toy.scale.set(1+.026*pressure,1-.061*pressure,1+.026*pressure);
+          }
           stars.forEach((o,i)=>o.rotation.z=.24*Math.sin(t*1.4+i));
           const smooth=1-Math.exp(-dt*7);
           angle+=((above?1:0)-angle)*smooth;
           follow+=((held||state==='release'?1:0)-follow)*smooth;
-          place(x,y,z,grip,sway,angle>.34);
+          place(x,y,z,grip,sway,angle>.34,load);
           target.visible=state==='aim';target.position.set(x,1.5,z);
           cam.position.set(x*.32*(1-angle),5.48+5.35*angle-.97*follow,9.65-9.6*angle-1.12*follow);
           cam.lookAt(x*(.08+.45*follow)*(1-angle),1.61*(1-angle)+.29*follow,0);

@@ -9,7 +9,7 @@
   R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
   R.shadowMap.enabled = !lowGfx; R.shadowMap.type = T.VSMShadowMap;
   R.setPixelRatio(lowGfx ? 1 : Math.min(devicePixelRatio || 1, lowEnd ? 1.5 : 2));
-  const cam = new T.PerspectiveCamera(40, 1, 0.1, 500);
+  const cam = new T.PerspectiveCamera(40, 1, 0.28, 500);
   function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
 
@@ -32,9 +32,22 @@
     m.customProgramCacheKey = () => 'water' + (flow ? 'f' : '');
     return (waterCache[key] = m);
   }
-  // 길·둑 같은 띠도 땅 다각형 위로 (높이가 높은 띠일수록 더 앞으로)
-  const lift = new Map();
-  function liftMat(m, y) { const k = m.uuid + ':' + y; if (lift.has(k)) return lift.get(k); const c = m.clone(); c.polygonOffset = true; c.polygonOffsetFactor = c.polygonOffsetUnits = -(12 + Math.round(y * 200)); lift.set(k, c); return c; }
+  // 같은 평면 위의 지도 색은 먼 거리에서 깊이 값이 같아진다. 먼저 겹침 순서를
+  // 확정해 하늘 다음, 3D 물체 이전에 그린다. 마지막 지면의 깊이는 그대로 남긴다.
+  const groundLayers=new WeakMap();
+  function surface(scene,mesh,height,priority=0){
+    const src=mesh.material;
+    let m=groundLayers.get(src);
+    if(!m){
+      m=src.clone();m.onBeforeCompile=src.onBeforeCompile;
+      m.customProgramCacheKey=()=>src.customProgramCacheKey();
+      m.depthTest=true;m.depthWrite=true;m.depthFunc=T.AlwaysDepth;
+      m.polygonOffset=false;groundLayers.set(src,m);
+    }
+    mesh.material=m;mesh.renderOrder=-9+Math.min(7,height*165)+priority*.001;
+    mesh.userData.floorLayer=height;
+    scene.add(mesh);
+  }
   const isWaterCol = c => { const h = {}; new T.Color(c).getHSL(h); return h.h > 0.45 && h.h < 0.7 && h.s > 0.35; };
   // 나뭇잎이 바람에 살랑: 묶어 그린 나무의 윗부분만 흔든다
   const swayCache = new Map();
@@ -190,9 +203,9 @@
       const im = new T.InstancedMesh(src.geometry, canopy ? swayMat(src.material) : src.material, list.length); im.castShadow = true; im.receiveShadow = true;
       list.forEach((p, i) => { tmp.position.set(p.x, 0, p.z); tmp.rotation.set(0, p.ry || 0, 0); tmp.scale.setScalar(p.s || 1); tmp.updateMatrix(); m.multiplyMatrices(tmp.matrix, src.matrixWorld); im.setMatrixAt(i, m); });
       scene.add(im);
-      if(list.length>20)batches.push({mesh:im,base:im.instanceMatrix.array.slice()});
+      if(list.length>20||proto.userData.tall)batches.push({mesh:im,base:im.instanceMatrix.array.slice()});
     });
-    if(batches.length)(scene.userData.plantSets??=[]).push({list,batches,drawn:[]});
+    if(batches.length)(scene.userData.plantSets??=[]).push({list,batches,drawn:[],height:proto.userData.tall||0});
   }
   // 구형 Three.js의 InstancedMesh는 화면 밖 나무까지 모두 그린다.
   // 원본 배열을 보존하고 화면에 걸치는 나무 목록이 바뀌면 행렬을 갱신한다.
@@ -203,12 +216,20 @@
     cam.updateMatrixWorld();
     viewMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     viewFrustum.setFromProjectionMatrix(viewMatrix);
+    const h=E.hero.position,line=sightline(h.x,h.z);
     for(const set of sets){
       let cursor=0,dirty=false;
       for(const [i,p] of set.list.entries()){
         sphere.center.set(p.x,2,p.z);
         sphere.radius=5*(p.s||1)+2;
         if(!viewFrustum.intersectsSphere(sphere))continue;
+        if(set.height){
+          const x=p.x-h.x,z=p.z-h.z,k=(p.s||1);
+          const along=line.sin*x+line.cos*z;
+          const across=Math.abs(x*line.cos-z*line.sin);
+          const height=(cam.position.y-h.y-1)/Math.max(.1,Math.hypot(cam.position.x-h.x,cam.position.z-h.z));
+          if(along>0&&along<line.reach(set.height*k)&&1+height*along<set.height*k+1.05&&across<1.58*k+.5)continue;
+        }
         if(set.drawn[cursor]!==i){
           set.drawn[cursor]=i;dirty=true;
           for(const {mesh,base} of set.batches)mesh.instanceMatrix.array.set(base.subarray(i*16,i*16+16),cursor*16);
@@ -230,6 +251,7 @@
   function mergeInto(scene, meshes) {
     const groups = new Map();
     meshes.forEach(m => { if (!groups.has(m.material)) groups.set(m.material, []); groups.get(m.material).push(m); });
+    let priority=0;
     groups.forEach((list, mt) => {
       const pos = [], nor = [], idx = []; let base = 0;
       list.forEach(m => { const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index;
@@ -240,7 +262,7 @@
         for (let i = nor.length - P.count * 3; i < nor.length; i += 3) { nor[i] = 0; nor[i + 1] = 1; nor[i + 2] = 0; }
         base += P.count; g.dispose(); });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-      const m = new T.Mesh(g, mt); m.receiveShadow = true; scene.add(m);
+      const m = new T.Mesh(g, mt); m.receiveShadow = true; surface(scene,m,list[0].userData.floorY??pos[1],priority++);
     });
   }
   // 다각형(x,z 목록)을 위를 향한 삼각형으로
@@ -254,11 +276,15 @@
   }
   function inPoly(x, z, p) { let a = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) a = !a; } return a; }
   function buildGround(scene, list, ponds) {
-    list.forEach(gd => { const m = new T.Mesh(polyGeo(gd.polys, 0.004 + gd.layer * 0.0005), new T.MeshStandardMaterial({ color: gd.col, roughness: 1, polygonOffset: true, polygonOffsetFactor: 7 - gd.layer * 0.5, polygonOffsetUnits: 7 - gd.layer * 0.5 })); m.receiveShadow = true; scene.add(m); });
+    list.forEach((gd,i)=>{
+      const y=.004+gd.layer*.0005;
+      const m=new T.Mesh(polyGeo(gd.polys,y),M.mat(gd.col,{roughness:1}));
+      m.receiveShadow=true;surface(scene,m,y,i);
+    });
     if (ponds && ponds.length) {
       const pl = ponds.map(p => p.poly);
-      const bank = new T.Mesh(polyGeo(pl, 0.011), M.mat('#6f9a55', { roughness: 1 })); scene.add(bank); bank.scale.set(1, 1, 1);
-      const w = new T.Mesh(polyGeo(pl, 0.03), waterMat('#4aa8e0')); w.receiveShadow = true; scene.add(w);
+      const bank = new T.Mesh(polyGeo(pl, 0.011), M.mat('#6f9a55', { roughness: 1 })); surface(scene,bank,.011);
+      const w = new T.Mesh(polyGeo(pl, 0.03), waterMat('#4aa8e0')); w.receiveShadow = true; surface(scene,w,.029);
       pl.forEach(p => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; p.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); E.polys.push({ p, x0, x1, z0, z1 }); });
     }
   }
@@ -322,13 +348,23 @@
   }
   // 주인공 앞을 가리는 장식 건물은 낮춰서 보여 준다
   const dTmp = new T.Object3D();
+  function sightline(x,z){
+    const dx=cam.position.x-x,dz=cam.position.z-z,len=Math.hypot(dx,dz)||1;
+    const slope=len/Math.max(1,cam.position.y-groundY(z)-.9);
+    return {sin:dx/len,cos:dz/len,reach:h=>Math.min(len,h*slope+1.6)};
+  }
   function squashDecor(hx, hz) {
-    const want = new Set();
-    // 카메라에서 주인공까지 보이는 길목에 있는 건물만 낮춘다 (카메라가 뒤따라오는 동안에도 가리지 않게)
-    const cx = cam.position.x;
-    for (let gx = Math.floor((Math.min(hx, cx) - 12) / 8); gx <= Math.floor((Math.max(hx, cx) + 12) / 8); gx++) for (let gz = Math.floor((hz - 2) / 8); gz <= Math.floor((hz + 20) / 8); gz++) for (const b of (E.obbGrid[gx + ',' + gz] || [])) { const dz = b.z - hz, H = b.h + (b.rh || 0.35); if (H > 1.6 && dz > -b.hd - 0.5 && dz < H * 1.15 + 5) { const sx = hx + (cx - hx) * Math.min(1, Math.max(0, dz / CAM_Z)); if (Math.abs(b.x - sx) < b.hw + 4) want.add(b); } }
     const touched = new Set();
-    for (const b of E.decor) { const low = want.has(b); if (low === b.low) continue; b.low = low; const h = low ? 0.3 : b.h;
+    const {sin,cos,reach}=sightline(hx,hz);
+    for(const b of E.decor){
+      // 건물 자체의 방향도 반영해 시선에 투영한 가로·세로 반경을 구한다.
+      const dx=b.x-hx,dz=b.z-hz,along=dx*sin+dz*cos;
+      const x=Math.abs(cos*b.c-sin*b.s),z=Math.abs(sin*b.c+cos*b.s);
+      const wide=x*b.hw+z*b.hd,deep=z*b.hw+x*b.hd,H=b.h+(b.rh||.35);
+      const low=H>1.6 && along> -deep-.2 && along<reach(H)+deep && Math.abs(dx*cos-dz*sin)<wide+1.15;
+      if(low===b.low)continue;
+      b.low=low;
+      const h=low ? .3 : b.h;
       dTmp.position.set(b.x, 0, b.z); dTmp.rotation.set(0, -Math.atan2(b.s, b.c), 0); dTmp.scale.set(b.hw * 2, h, b.hd * 2); dTmp.updateMatrix(); b.body.setMatrixAt(b.i, dTmp.matrix);
       dTmp.position.set(b.x, h, b.z); dTmp.rotation.set(0, -Math.atan2(b.s, b.c) + b.rrot, 0); dTmp.scale.set(b.rsx, low ? 0.12 : b.rh, b.rsz); dTmp.updateMatrix(); b.roof.setMatrixAt(b.i, dTmp.matrix); touched.add(b.body); touched.add(b.roof); }
     touched.forEach(m => { m.instanceMatrix.needsUpdate = true; });
@@ -391,13 +427,15 @@
   }
 
   // 첫 걸음 전에도 동료들이 서로 겹치지 않게 이동 기록을 채운다.
+  const view=E.view={yaw:0,pitch:0,zoom:1,angle:0,tilt:0,distance:1,x:0,z:0};
   function placeParty() {
     const { x, z } = E.hero.position;
     if(E.area.slope)E.hero.position.y=groundY(z);
     // 이어하기 시 시작 지점에서 저장 위치까지 카메라가 건물 사이를 가로지르지 않는다.
-    if(Math.hypot(cam.position.x-x,cam.position.z-z-CAM_Z)>4){
+    if(Math.hypot(view.x-x,view.z-z)>4){
+      view.x=x;view.z=z;
       cam.position.set(x,CAM_Y+groundY(z),z+CAM_Z);
-      cam.lookAt(x,1+groundY(z),z);E.viewRange=CAM_Z;
+      cam.lookAt(x,1+groundY(z),z);
     }
     const points = [[x, z]];
     E.party.forEach((m, i) => {
@@ -425,15 +463,15 @@
     mode = 'explore'; E.area = area; E.S = S; E.decorMats = []; E.sunOff = [16, 30, 12]; E.ents = []; E.cols = []; E.boxes = []; E.water = []; E.bridges = []; E.polys = []; E.decor = []; E.obbGrid = {}; E.tall = []; E.tick = []; E.trail = []; E.target = null; E.focus = null; E.shrink = false;
     const th = val(area.theme, S);
     const s = makeScene(th); E.scene = s;
-    const gm = groundMat(th.ground || '#8fc96a', (area.w + 120) / 9); gm.vertexColors = true; gm.polygonOffset = true; gm.polygonOffsetFactor = gm.polygonOffsetUnits = 10;
-    const g = new T.Mesh(tintGround(new T.PlaneGeometry(area.w + 120, area.d + 120, 60, 46), area.id.length), gm); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; s.add(g);
-    (val(area.zones, S) || []).forEach(zn => { const m = new T.Mesh(new T.PlaneGeometry(zn.w, zn.d), M.mat(zn.col, { roughness: 1 })); m.rotation.x = -Math.PI / 2; m.position.set(zn.x, 0.012 + (zn.y || 0), zn.z); m.receiveShadow = true; s.add(m); });
+    const gm = groundMat(th.ground || '#8fc96a', (area.w + 120) / 9); gm.vertexColors = true;
+    const g = new T.Mesh(tintGround(new T.PlaneGeometry(area.w + 120, area.d + 120, 60, 46), area.id.length), gm); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; g.renderOrder=-9.5; s.add(g);
+    (val(area.zones, S) || []).forEach((zn,i) => { const m = new T.Mesh(new T.PlaneGeometry(zn.w, zn.d), M.mat(zn.col, { roughness: 1 })); m.rotation.x = -Math.PI / 2; m.position.set(zn.x, 0.012 + (zn.y || 0), zn.z); m.receiveShadow = true; surface(s,m,m.position.y,i); });
     if (area.ground) buildGround(s, val(area.ground, S), val(area.ponds, S));
     const rb = [];
     for(const p of area.paths||[]){
       const col=p.col||'#d9c9a0',road=W.ribbon(p.pts,p.w,col,p.y??.02);
       if(area.id==='gp')road.material=WATERSIDE.paving(col);
-      rb.push(road);
+      road.userData.floorY=p.y??.02;rb.push(road);
     }
     if(area.id==='gp'){
       const plaza=W.ribbon([[5,-4.53],[55,-4.53]],3.57,'#dfbb8e',.033);
@@ -443,13 +481,13 @@
 
     for(const wt of val(area.water,S)||[]){
       const col=wt.col||'#4aa8e0',wet=isWaterCol(col);
-      if(area.id==='gp'||area.id==='river')WATERSIDE.add(s,area,wt,wet,UT,E.tall);
+      if(area.id==='gp'||area.id==='river')WATERSIDE.add(s,area,wt,wet,UT,E.tall,surface);
       else{
         rb.push(W.ribbon(wt.pts,wt.w+3,wt.bank||'#6f9a55',.014));
         const wm=W.ribbon(wt.pts,wt.w,col,.028,{roughness:wet?.15:.95,metalness:.1,flow:wet});
         if(wet){
           if(area.slope)wm.geometry.applyMatrix4(new T.Matrix4().makeShear(0,0,0,0,0,-area.slope));
-          wm.material=waterMat(col,true);s.add(wm);
+          wm.material=waterMat(col,true);surface(s,wm,.028);
         }else rb.push(wm);
       }
       if(!wt.dry||wt.block)E.water.push(wt);
@@ -458,11 +496,13 @@
       g.rotation.x+=Math.atan(area.slope);
       for(const m of rb){
         const pos=m.geometry.attributes.position;
+        m.userData.floorY=pos.getY(0);
         for(let i=0;i<pos.count;i++)pos.setY(i,pos.getY(i)+groundY(pos.getZ(i)));
         m.geometry.computeVertexNormals();
       }
     }
     mergeInto(s, rb);
+    WAYSIDE.adorn(s,area,387);
     (area.bridges || []).forEach(b => { const o = place('bridge', b.x, b.z, b.rot || 0, { len: b.len, w: b.w }, false); void o; const L = b.len || 12, Wd = b.oldWidth || b.w || 4; const rot = Math.abs(Math.sin(b.rot || 0)) > 0.7; E.bridges.push(rot ? { x0: b.x - L / 2, x1: b.x + L / 2, z0: b.z - Wd / 2 + 0.4, z1: b.z + Wd / 2 - 0.4 } : { x0: b.x - Wd / 2 + 0.4, x1: b.x + Wd / 2 - 0.4, z0: b.z - L / 2, z1: b.z + L / 2 }); });
     (val(area.props, S) || []).forEach(([k, x, z, r, o]) => { const ob = place(k, x, z, r, o); if (o && o.id) ob.userData.pid = o.id; });
     if (area.blocks) buildDecor(s, val(area.blocks, S));
@@ -526,7 +566,7 @@
     E.puffs = [];
     E.marker = new T.Group(); const mk = M.put(E.marker, M.CONE(0.35, 0.7, '#ff3b3b', M.GLOW('#ff2020', 0.8)), [0, 0, 0], 1, [Math.PI, 0, 0]); mk.castShadow = false; E.marker.visible = false; s.add(E.marker);
     E.tapRing = new T.Mesh(new T.RingGeometry(0.4, 0.55, 24), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 })); E.tapRing.rotation.x = -Math.PI / 2; E.tapRing.position.y = 0.05; s.add(E.tapRing);
-    E.viewRange = CAM_Z;
+    Object.assign(view,{yaw:0,pitch:0,zoom:1,angle:0,tilt:0,distance:1,x:E.hero.position.x,z:E.hero.position.z});
     scene = s; cam.position.set(E.hero.position.x, CAM_Y+groundY(sp[1]), E.hero.position.z + CAM_Z); cam.lookAt(E.hero.position.x, 1+groundY(sp[1]), E.hero.position.z);
     // 지도 위 수집물이 같은 순서로 만들어진 뒤에만 새 지형의 통행 폭을 적용한다.
     (area.bridges||[]).forEach((b,i)=>{
@@ -551,7 +591,7 @@
 
   // 탭 / 클릭으로 이동
   const ray = new T.Raycaster(), ndc = new T.Vector2(), groundPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
-  canvas.addEventListener('pointerdown', e => {
+  function tapGround(e) {
     if (mode !== 'explore' || E.frozen || E.stick) return;
     ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
     let best = null, bd = 1e9;
@@ -569,11 +609,11 @@
     if (best) E.target = { x: best.x, z: best.z, ent: best };
     else if (hit) E.target = { x: hit.x, z: hit.z };
     if (E.target) { E.tapRing.position.set(E.target.x, 0.05+groundY(E.target.z), E.target.z); E.tapRing.rotation.x=-Math.PI/2+Math.atan(E.area.slope||0); E.tapRing.material.opacity = 0.9; E.tapRing.scale.setScalar(1); }
-  });
+  }
 
   function nearest() { const h = E.hero.position; let best = null, bd = 1e9; for (const en of E.ents) { if (en.kind === 'foe' || en.kind === 'trigger' || en.hidden) continue; const d = Math.hypot(h.x - en.x, h.z - en.z); if (d < en.r && d < bd) { bd = d; best = en; } } return best; }
 
-  const tmpV = new T.Vector3();
+
   function updateExplore(dt, t) {
     const h = E.hero; if (!h) return;
     if (E.onTick) { try { E.onTick(dt, t); } catch (e) { console.warn(e); } }
@@ -595,6 +635,11 @@
           if(steering.arrived&&en&&E.onArrive)E.onArrive(en);
         }else{mx=steering.dx;mz=steering.dz}
       }
+    }
+    // 방향키와 조이스틱만 카메라 기준이다. 길찾기는 처음부터 월드 좌표다.
+    if(!steering&&(mx||mz)){
+      const c=Math.cos(view.angle),s=Math.sin(view.angle);
+      [mx,mz]=[mx*c+mz*s,mz*c-mx*s];
     }
     const L = Math.hypot(mx, mz), wantMove0 = L > 0.01, ride = (E.shrink || (E.area && E.area.noRide) || E.heroPose) ? null : E.ride;
     if (E.heroPose && wantMove0 && E.onStand) E.onStand();
@@ -678,9 +723,11 @@
         if (en.bang) en.bang.position.set(en.x, (en.obj.userData.h || 1.7) * en.obj.scale.y + 1.0 + Math.sin(t * 4) * 0.15, en.z);
       } else if (en.kind === 'npc') {
         const dxh = h.position.x - en.x, dzh = h.position.z - en.z, dn = Math.hypot(dxh, dzh), base = en.data.rot || 0, want = dn < 5.5 ? Math.atan2(dxh, dzh) + (en.obj.userData.turn || 0) : base;
-        let a = want - en.obj.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); if (!E.frozen) en.obj.rotation.y += a * Math.min(1, dt * 4);
+        let a = want - en.obj.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); if(!E.frozen)en.obj.rotation.y+=a*(1-Math.exp(-dt*3.25));
+        const look=dn<5.5?Math.max(-.49,Math.min(.49,a))*.75:0;
+        en.gaze=(en.gaze||0)+(look-(en.gaze||0))*(1-Math.exp(-dt*8));
         const wave = dn < 4.5 && !en.waved; if (wave) en.waved = true; if (dn > 9) en.waved = false;
-        M.tick(en.obj, t, false, { dt, wave, still: E.frozen }); if (en.bang) en.bang.position.y = (en.obj.userData.h || 1.7) * en.obj.scale.y + 1.0 + Math.sin(t * 4) * 0.15; }
+        M.tick(en.obj,t,false,{dt,wave,look:en.gaze,still:E.frozen}); if (en.bang) en.bang.position.y = (en.obj.userData.h || 1.7) * en.obj.scale.y + 1.0 + Math.sin(t * 4) * 0.15; }
     }
     // 소품 움직임
     for (const o of E.tick) { const u = o.userData; if (u.anim) u.anim(t, dt); if (u.spin) { if (u.walk) u.spin.rotation.y += dt * 1.2; else if (u.spinOn !== false) u.spin.rotation.z += dt * 2.5; } if (u.bob) u.bob.position.y = 2.5 + Math.sin(t * 2) * 0.15; if (u.orbit) { u.orbit.rotation.y = t * 0.35; u.orbit.children.forEach((c, i) => { c.position.y = c.userData.y0 + Math.sin(t * 1.5 + i) * 0.25; }); } if (u.flicker) o.children.forEach((c, i) => { if (c.isMesh) c.scale.y = 1 + Math.sin(t * 9 + i) * 0.15; }); }
@@ -688,11 +735,19 @@
     const opening = E.area.id === 'gp' && E.frozen && E.S.flags['tr:intro'] && !E.S.flags.p_done;
     const fx = opening ? h.position.x+1.05 : E.focus ? E.focus.x : h.position.x;
     // 집 앞에서는 시선을 처마 쪽으로 조금 올려 작은 화면에도 집 이름과 현관이 함께 들어온다.
-    const porch=E.house&&!E.focus&&!opening&&!E.closeView?Math.max(0,Math.min(1,(9-Math.hypot(h.position.x-E.house.position.x,h.position.z-E.house.position.z-5))/4)):0;
-    const fz = opening ? h.position.z : E.focus ? E.focus.z : h.position.z-porch*2.15;
-    const dist = E.focus?.near ? .78 : E.closeView ? .57 : 1;
-    const range = opening ? Math.max(7, 10 / cam.aspect) : CAM_Z * dist;
-    const height = opening ? 3.15 : CAM_Y * dist;
+    const v=view, follow=1-Math.exp(-dt*3.6),rotateRate=1-Math.exp(-dt*14);
+    const locked=opening||E.focus;
+    // 360도를 여러 번 돌아도 가장 짧은 쪽으로 복귀한다.
+    const diff=(locked?0:v.yaw)-v.angle;
+    v.angle+=Math.atan2(Math.sin(diff),Math.cos(diff))*rotateRate;
+    v.tilt+=((locked?0:v.pitch)-v.tilt)*rotateRate;
+    v.distance+=((locked?1:v.zoom)-v.distance)*rotateRate;
+    const porch=E.house&&!locked?Math.max(0,Math.min(1,(9-Math.hypot(h.position.x-E.house.position.x,h.position.z-E.house.position.z-5))/4))*Math.max(0,Math.cos(v.angle))*Math.min(1,v.distance):0;
+    const fz = E.focus&&!opening ? E.focus.z : h.position.z-porch*2.15;
+    const tilt=Math.atan2(CAM_Y-.9,CAM_Z)+v.tilt;
+    const radius=Math.hypot(CAM_Y-.9,CAM_Z)*v.distance;
+    const range = opening ? Math.max(7, 10 / cam.aspect) : E.focus?.near ? CAM_Z*.78 : radius*Math.cos(tilt);
+    const height = opening ? 3.15 : E.focus?.near ? CAM_Y*.78 : .9+radius*Math.sin(tilt);
     if (opening) {
       // 서예 선생님과 아이의 얼굴이 함께 보이는 방향으로 몸을 돌린다.
       const teacher = E.ents.find(e=>e.id==='elder');
@@ -700,19 +755,23 @@
       h.rotation.y=.86;
       E.party[0].rotation.y=.55;
     }
-    tmpV.set(fx, height+groundY(fz), fz + range + (!opening && E.focus?.near ? 3.2 : 0));
-    cam.position.lerp(tmpV, Math.min(1, dt * 3.2));
-    const targetY = opening ? .47 : .9;
-    E.viewRange += (range - E.viewRange) * Math.min(1, dt * 3.2);
-    cam.lookAt(cam.position.x, targetY+groundY(cam.position.z-E.viewRange), cam.position.z - E.viewRange);
+    // 인물의 초점을 따라간 다음 원호 위에 놓아 회전 중 건물을 가로지르지 않는다.
+    v.x+=(fx-v.x)*follow;
+    v.z+=(fz+(E.focus?.near&&!opening?3.2:0)-v.z)*follow;
+    const base=groundY(v.z);
+    cam.position.set(v.x+Math.sin(v.angle)*range,base+height,v.z+Math.cos(v.angle)*range);
+    cam.lookAt(v.x,base+(opening ? .47 : .9),v.z);
     if (E.camOverride) { const o = E.camOverride, hp = h.position; cam.position.set(hp.x + o[0], o[1], hp.z + o[2]); cam.lookAt(hp.x, 0.8, hp.z); }   // 시험용 가까이 보기
-    if (E.camLook) { const c = E.camLook; cam.position.set(c.from[0], c.from[1], c.from[2]); cam.lookAt(c.at[0], c.at[1], c.at[2]); const f = c.fov || 40; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } } else if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); }   // 사진기로 보기
+    if (E.camLook) { const c = E.camLook; c.follow?.(dt); cam.position.set(c.from[0], c.from[1], c.from[2]); cam.lookAt(c.at[0], c.at[1], c.at[2]); const f = c.fov || 40; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } } else if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); }   // 사진기로 보기
     const sun = E.scene.userData.sun, so = E.sunOff; sun.position.set(h.position.x + so[0], so[1]+groundY(h.position.z), h.position.z + so[2]); sun.target.position.set(h.position.x, groundY(h.position.z), h.position.z);
     // 가리는 건물은 흐리게
     if (E.decor.length) squashDecor(h.position.x, h.position.z);
+    const sight=sightline(h.position.x,h.position.z);
     for(const b of E.tall){
-      const dz=b.position.z-h.position.z,dx=Math.abs(b.position.x-h.position.x);
-      const hide=dz>(b.userData.entry?-1.84:0)&&dz<(b.userData.tall||6)*1.1+4&&dx<(b.userData.box?b.userData.box[0]/2+1.5:4);
+      const x=b.position.x-h.position.x,z=b.position.z-h.position.z;
+      const dz=x*sight.sin+z*sight.cos,dx=Math.abs(x*sight.cos-z*sight.sin);
+      const [w,d]=b.userData.boxView||b.userData.box||[5,5],c=Math.abs(sight.cos),s=Math.abs(sight.sin);
+      const hide=dz>(b.userData.entry?-1.84:0)&&dz<sight.reach(b.userData.tall||6)+(w*s+d*c)/2&&dx<(w*c+d*s)/2+1.5;
       if(b.userData.hid===hide)continue;
       b.userData.hid=hide;
       b.traverse(o=>{
@@ -876,12 +935,14 @@
     foeIds.forEach((id, i) => { const m = M.build(id); const [x, z] = fpos[i]; m.position.set(x, 0, z); m.rotation.y = -1.0; const big = opts.boss ? 1.45 : 1; m.scale.multiplyScalar(big); s.add(m); m.userData.home = [x, z]; BT.foes.push(m); });
     scene = s;
     const asp = innerWidth / innerHeight, back = Math.max(10.5, 16.5 / asp);
-    cam.position.set(0.4, 4.2, back); BT.look = new T.Vector3(0, innerHeight < 500 ? -0.18 : 0.36, 0); cam.lookAt(BT.look); BT.camBase = cam.position.clone();
+    cam.position.set(0.4, 4.2, back); BT.look = new T.Vector3(0, innerHeight < 500 ? -0.18 : 0.36, 0); cam.lookAt(BT.look); BT.camBase = cam.position.clone(); BT.shot={push:0,pan:0,hit:0,dx:0,sx:0,sy:0};
     s.userData.sun.position.set(6, 16, 10); s.userData.sun.target.position.set(0, 0, 0);
     return BT;
   }
   function updateBattle(dt, t) {
-    BT.party.forEach(m => M.tick(m, t, false, { dt })); BT.foes.forEach(m => M.tick(m, t, false, { dt }));
+    for(const m of BT.party){M.tick(m,t,false,{dt,still:true});BATTLE_ART.pose(m,dt,t,false)}
+    for(const m of BT.foes){M.tick(m,t,false,{dt,still:true});BATTLE_ART.pose(m,dt,t,true)}
+    applyBattleCamera();
   }
 
   // ---------- 타이틀 무대 ----------
@@ -957,11 +1018,37 @@
   }
 
   function puff(x, z, col = '#f4ecdc', sz = 1) { if (!E.scene || E.puffs.length > 40) return; const m = new T.Mesh(M.geo('puff', () => new T.SphereGeometry(0.5, 10, 8)), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false })); m.position.set(x, groundY(z)+0.15, z); m.userData.sz = sz; E.scene.add(m); E.puffs.push({ m, t: 0 }); }
-  function camShake(a = 0.25, dur = 0.35) { if (mode !== 'battle' || !BT.camBase) return Promise.resolve(); const b = BT.camBase; return tween(dur, k => { const s = a * (1 - k); cam.position.set(b.x + (Math.random() - 0.5) * s, b.y + (Math.random() - 0.5) * s, b.z); cam.lookAt(BT.look); }).then(() => { cam.position.copy(b); cam.lookAt(BT.look); }); }
-  function camPush(dx, dur = 0.55) { if (mode !== 'battle' || !BT.camBase) return Promise.resolve(); const b = BT.camBase, L = BT.look; return tween(dur, k => { const s = Math.sin(k * Math.PI); cam.position.set(b.x + dx * s, b.y - 0.35 * s, b.z - 1.4 * s); cam.lookAt(L.x + dx * 0.7 * s, L.y, L.z); }).then(() => { cam.position.copy(b); cam.lookAt(L); }); }
+  // 확대와 흔들림이 동시에 카메라 위치를 덮어쓰지 않게 한 번만 적용한다.
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function camShake(a=.25,dur=.35){
+    const shot=BT.shot;
+    if(reducedMotion||mode!=='battle'||!shot)return Promise.resolve();
+    const key=++shot.hit;
+    return tween(dur,k=>{
+      if(shot.hit!==key)return;
+      shot.sx=a*.44*Math.sin(24*k)*(1-k);
+      shot.sy=a*.27*Math.sin(33*k)*(1-k);
+    });
+  }
+  function camPush(dx,dur=.55){
+    const shot=BT.shot;
+    if(reducedMotion||mode!=='battle'||!shot)return Promise.resolve();
+    const key=++shot.pan;
+    return tween(dur,k=>{
+      if(shot.pan!==key)return;
+      shot.push=Math.sin(k*Math.PI)**2;
+      shot.dx=dx*shot.push;
+    });
+  }
+  function applyBattleCamera(){
+    const {shot,camBase:b,look}=BT;
+    if(!shot)return;
+    const {push,dx,sx,sy}=shot;
+    cam.position.set(b.x+dx+sx,b.y-.28*push+sy,b.z-1.04*push);
+    cam.lookAt(look.x+dx*.54,look.y,look.z);
+  }
+
   addEventListener('keydown', e => { if (e.key === 'Shift') E.keys.run = 1; });
-  // 화면을 길게 누르고 있으면 그쪽으로 계속 달린다
-  let holdT = 0; canvas.addEventListener('pointerup', () => { clearTimeout(holdT); });
   addEventListener('keyup', e => { if (e.key === 'Shift') E.keys.run = 0; });
 
   // ---------- 화면 좌표 ----------
@@ -1034,7 +1121,7 @@
   requestAnimationFrame(loop);
 
   window.ENGINE = {
-    E, BT, TT, cam, R, removeEnt, placeParty, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked:walk.blocked, walk,
+    E, BT, TT, cam, R, tapGround, removeEnt, placeParty, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked:walk.blocked, walk,
     get mode() { return mode; }, lowGfx, setMode(m) { mode = m; }, onOverlay(f) { overlayCb = f; }, lowEnd,
     clear() { scene = null; mode = 'none'; },
     resumeExplore() { if (E.scene) { scene = E.scene; mode = 'explore'; E.keys = {}; } },

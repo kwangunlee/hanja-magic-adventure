@@ -13,6 +13,7 @@ require('../js/hero-art.js');
 require('../js/otter-art.js');
 const timer = global.setInterval;
 global.setInterval = () => {};
+require('../js/heron.js');
 require('../js/wild.js');
 global.setInterval = timer;
 

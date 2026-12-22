@@ -63,19 +63,6 @@
     [-1, 1].forEach(sd => put(head, SPH(0.018, '#100c0a', shiny), [sd * 0.085, 0.02, 0.05]));
     g.userData = { b, head }; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
   }
-  function heronModel() {
-    const g = new T.Group(), b = new T.Group(); g.add(b);
-    [-1, 1].forEach(sd => put(b, CYL(0.02, 0.02, 0.8, '#c8a870'), [sd * 0.06, 0.4, 0]));
-    put(b, SPH(0.22, '#9aa4ae'), [0, 0.95, -0.05], [0.85, 0.9, 1.5]);
-    const wings = [-1, 1].map(sd => { const w = new T.Group(); w.position.set(sd * 0.17, 1.0, -0.05); b.add(w); put(w, SPH(0.2, '#7e8894'), [sd * 0.05, 0, -0.04], [0.25, 0.8, 1.5]); w.userData.side = sd; return w; });
-    const neck = new T.Group(); neck.position.set(0, 1.08, 0.18); b.add(neck);
-    put(neck, CAP(0.045, 0.28, '#e8ecee'), [0, 0.14, 0.02], 1, [0.35, 0, 0]);
-    const head = new T.Group(); head.position.set(0, 0.32, 0.08); neck.add(head);
-    put(head, SPH(0.07, '#f4f6f6'), [0, 0, 0], [1, 0.9, 1.25]); put(head, CAP(0.012, 0.16, '#2a2a30'), [0, 0.04, -0.12], 1, [1.3, 0, 0]);
-    put(head, CONE(0.025, 0.24, '#e8b030'), [0, -0.01, 0.17], 1, [Math.PI / 2, 0, 0]);
-    [-1, 1].forEach(sd => put(head, SPH(0.014, '#100c0a', shiny), [sd * 0.05, 0.015, 0.04]));
-    g.userData = { b, neck, head, wings }; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
-  }
   function raccoonModel() {
     const g = new T.Group(), b = new T.Group(); g.add(b); const fur = '#8a7a62';
     put(b, SPH(0.26, fur), [0, 0.34, 0], [0.95, 0.85, 1.5]); put(b, SPH(0.2, '#c8b898'), [0, 0.3, 0.12], [0.8, 0.6, 1]);
@@ -122,10 +109,10 @@
     const ring = new T.RingGeometry(0.12, 0.2, 16); ring.rotateX(-Math.PI / 2);
     const wm = new T.InstancedMesh(ring, new T.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }), 40); wm.frustumCulled = false; wm.renderOrder = 3;
     const z0 = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 40; i++) wm.setMatrixAt(i, z0); s.add(wm); wake = { wm, life: new Float32Array(40), xz: new Float32Array(80), sc: new Float32Array(40), i: 0, m4: new T.Matrix4() };
-    const add = (id, obj, st) => { obj.userData.h = { otter: 0.5, duck: 0.5, heron: 1.5, raccoon: 0.7 }[id]; obj.add(blob(id === 'heron' ? 0.3 : 0.35)); s.add(obj); const en = { kind: 'animal', id, x: 0, z: 0, r: id === 'otter' ? 7 : 6, obj, w: st, hidden: true }; obj.visible = false; E.ents.push(en); A.push(en); return en; };
+    const add = (id, obj, st) => { obj.userData.h = { otter: 0.5, duck: 0.5, heron: 1.5, raccoon: 0.7 }[id]; const shadow=blob(id==='heron'?.3:.35);obj.add(shadow);if(id==='heron')obj.userData.shadow=shadow; s.add(obj); const en = { kind: 'animal', id, x: 0, z: 0, r: id === 'otter' ? 7 : 6, obj, w: st, hidden: true }; obj.visible = false; E.ents.push(en); A.push(en); return en; };
     add('otter', otterModel(), { st: 'swim', s: S0 + (S1 - S0) * 0.5, dir: 1, lat: 0, t: rnd(3, 6), alarm: 0, wary: 0, y: 0, look: 0, rock: null });
     for (let i = 0; i < 3; i++) add('duck', duckModel(), { st: 'swim', s: S0 + (S1 - S0) * (0.15 + i * 0.07), dir: i % 2 ? 1 : -1, lat: (i - 1) * 0.6, t: rnd(2, 5), alarm: 0, y: 0 });
-    { const sv = sOf(100.6, 3.5), p = at(sv, -WEST * 1.9); add('heron', heronModel(), { st: 'stand', s: sv, x: p.x, z: p.z, t: rnd(4, 8), alarm: 0, away: 0, y: 0, face: Math.atan2(-WEST * p.tx, WEST * p.tz) }); }
+    { const sv = sOf(100.6, 3.5), p = at(sv, -WEST * 1.9); add('heron', HERON.build(), { st: 'stand', newPose:true, s: sv, x: p.x, z: p.z, t: rnd(4, 8), alarm: 0, away: 0, y: 0, face: Math.atan2(-WEST * p.tx, WEST * p.tz) }); }
     { const sv = S0 + (S1 - S0) * 0.7; add('raccoon', raccoonModel(), { st: 'walk', s: sv, dir: 1, lat: WEST * 5.5, t: rnd(3, 6), alarm: 0, y: 0 }); }
     // 수달 발자국 (이야기 중에만)
     if (S.flags.otter_meet && !S.flags.otter_tracks) {
@@ -154,9 +141,10 @@
     let nearWild = false;
     for (const en of A) {
       const w = en.w, o = en.obj, u = o.userData;
+      if(E.camLook?.subject===en&&E.camLook.locked)continue;
       const ctl = en.id === 'otter' && window.OTTER ? window.OTTER.drive(en, dt, t, h) : 0;
       if (ctl) { en.hidden = ctl === 'away'; o.visible = !en.hidden; if (!en.hidden) o.position.set(en.x, w.y || 0, en.z); continue; }
-      const pres = present(en.id, S) || w.st === 'flee';
+      const pres = E.camLook?.subject===en || present(en.id, S) || w.st === 'flee' || (en.id==='heron'&&w.st==='fly');
       en.hidden = !pres || !!w.under; o.visible = !en.hidden || (w.st === 'dive' && !w.under);
       if (!pres) continue;
       const d = Math.hypot(h.x - en.x, h.z - en.z);
@@ -171,6 +159,7 @@
       }
       if (w.wary > 0) w.wary -= dt;
       ({ otter: otterTick, duck: duckTick, heron: heronTick, raccoon: raccoonTick })[en.id](en, dt, t, d, h);
+      if(en.id==='otter'){en.hidden=!!w.under;o.visible=!en.hidden}
       o.position.set(en.x, w.y || 0, en.z);
     }
     // 물살
@@ -182,58 +171,157 @@
     tagTick(E);
   }
   function startle(en, d) {
+    if(en.id==='heron'&&!['stand','strike'].includes(en.w.st))return;
     const w = en.w, g = G(); w.alarm = 0; w.wary = 30; if (en.id === 'otter' && window.OTTER) window.OTTER.onStartle();
     g.AU.play('wind');
     if (en.id === 'otter') { w.st = 'dive'; w.t = 0; w.flee = true; w.rock = null; if (d < 20) say(en, '첨벙!'); hint('수달이 놀라서 물속으로 숨었어요! 두리번거릴 땐 얼음! 하고 멈춰요.'); }
-    else if (en.id === 'heron') { w.st = 'fly'; w.t = 0; if (d < 20) say(en, '푸드덕!'); }
+    else if (en.id === 'heron') { HERON.lift(en,g.E.hero.position,at); if (d < 20) say(en, '푸드덕!'); }
     else { w.st = 'flee'; w.t = 4; w.fdir = w.dir = (Math.random() < 0.5 ? 1 : -1); if (d < 20) say(en, en.id === 'duck' ? '꽥꽥!' : '휙!'); }
   }
   let hintT = 0; function hint(msg) { const now = performance.now(); if (now < hintT) return; hintT = now + 9000; G().banner(msg, '', 2600); }
+  // 강 굽이에서 양쪽 구간의 접선을 섞는다. 꺾이는 지점에서도 옆으로 튀지 않는다.
+  function waterline(s,lat){
+    const p=at(s),a=at(s-1.5),b=at(s+1.5);
+    const len=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/len,tz=(b.z-a.z)/len;
+    return {x:p.x-tz*lat,z:p.z+tx*lat,tx,tz};
+  }
+  const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+  function nextPlay(w){
+    // 한 바퀴 안에 같은 행동을 또 뽑지 않는다. 맨 처음에도 사냥과 돌놀이를 볼 수 있다.
+    if(!w.plays?.length){
+      const first=Math.random()<.5?'stone':'hunt';
+      w.plays=[first,'groom',first==='stone'?'hunt':'stone','dive'];
+      if(Math.random()<.5)[w.plays[1],w.plays[2]]=[w.plays[2],w.plays[1]];
+    }
+    const rock=ROCKS.find(r=>Math.abs(r.s-w.s)<4.8&&(r.s-w.s)*w.dir>0);
+    if(rock&&w.lastRock!==rock&&w.lastPlay&&w.lastPlay!=='torock'){
+      w.lastRock=w.rock=rock;
+      return w.lastPlay='torock';
+    }
+    return w.lastPlay=w.plays.shift();
+  }
   function otterTick(en, dt, t, d, h) {
-    const w = en.w, u = en.obj.userData, pose = w.st;
-    // 잠수는 경과 시간, 나머지는 남은 시간을 쓴다.
-    if (pose !== 'dive') w.t -= dt;
-    if (w.look > 0) w.look -= dt;
-    const face = (x, z) => { const want = Math.atan2(x - en.x, z - en.z); en.obj.rotation.y += Math.atan2(Math.sin(want - en.obj.rotation.y), Math.cos(want - en.obj.rotation.y)) * Math.min(1, dt * 4); };
-    u.fish.visible = w.st === 'eat'; u.paws.forEach(p => p.visible = w.st === 'eat' || w.st === 'rock' || w.st === 'roll');
-    u.tail.rotation.y = Math.sin(t * (w.st === 'swim' ? 5 : 1.5)) * (w.st === 'swim' ? 0.35 : 0.12);
-    u.b.rotation.set(0, 0, 0); u.head.rotation.set(0, 0, 0);
-    if (w.st === 'swim' || w.st === 'look') {
-      if (w.st === 'swim') { w.s += w.dir * 1.25 * dt; if (w.s > S1 || w.s < S0) { w.dir *= -1; w.s = Math.max(S0, Math.min(S1, w.s)); } w.lat += (Math.sin(t * 0.7 + 1) * 0.9 - w.lat) * dt; if (Math.random() < dt * 3) spawnWake(en.x - Math.sin(en.obj.rotation.y) * 0.5, en.z - Math.cos(en.obj.rotation.y) * 0.5, 0.8); }
-      const p = at(w.s, w.lat); en.x = p.x; en.z = p.z; w.y = -0.1 + Math.sin(t * 2.2) * 0.02;
-      if (w.st === 'swim') { face(p.x + p.tx * w.dir, p.z + p.tz * w.dir); u.b.rotation.x = -0.14; } else { face(h.x, h.z); u.b.rotation.x = -.37; w.y = .045+.02*Math.sin(t*2.5); }
-      u.head.rotation.x = w.st === 'look' ? -0.2 : -0.28;
-      if (w.t <= 0) {
-        if (w.st === 'look') { w.st = 'swim'; w.t = rnd(2.5, 5); }
-        else { const r = Math.random(), rock = ROCKS.find(k => Math.abs(k.s - w.s) < 7 && (k.s - w.s) * w.dir > 0);
-          if (rock && r < 0.45) { w.st = 'torock'; w.rock = rock; }
-          else if (r < 0.7) { w.st = 'dive'; w.t = 0; w.flee = false; }
-          else { w.st = 'look'; w.t = rnd(1.6, 2.6); w.look = w.t; } }
+    const w=en.w,u=en.obj.userData,pose=w.st;
+    const lens=G().E.camLook?.subject===en;
+    dt=Math.min(dt,.06)*(lens ? .68 : 1);
+    t=w.clock=(w.clock||0)+dt;
+    if(w.pose!==pose){w.age=0;w.pose=pose}
+    w.age+=dt;
+    if(pose!=='dive')w.t-=dt;
+    if(w.look>0)w.look-=dt;
+    const change=(state,time)=>{w.st=state;w.t=time};
+    const resume=()=>change('swim',rnd(2.1,4.2));
+    const face=(dx,dz)=>{
+      const a=Math.atan2(dx,dz)-en.obj.rotation.y;
+      en.obj.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-dt*3.7));
+    };
+    const bob=Math.sin(t*2.2)*.018;
+    let level=-.095+bob;
+    u.b.rotation.set(-.14,0,0);u.head.rotation.set(-.18,0,0);
+    const stroke=(speed,width)=>{
+      if(w.s<=S0+.2)w.dir=1;
+      else if(w.s>=S1-.2)w.dir=-1;
+      const target=width*(.69*Math.sin(t*.87)+.31*Math.cos(t*1.49));
+      const side=(target-w.lat)*1.4;
+      const pace=speed*(.88+.14*Math.sin(t*2.2)+.11*Math.sin(t*4.1));
+      w.s+=pace*dt*w.dir;w.lat+=side*dt;
+      const p=waterline(w.s,w.lat);
+      en.x=p.x;en.z=p.z;
+      face(p.tx*w.dir*pace-p.tz*side,p.tz*w.dir*pace+p.tx*side);
+      u.b.rotation.z=-.17*w.dir*side;
+      w.wake=(w.wake||0)+pace*dt;
+      if(w.wake>.54){
+        w.wake=0;
+        spawnWake(en.x-Math.sin(en.obj.rotation.y)*.48,en.z-Math.cos(en.obj.rotation.y)*.48,.64*speed);
       }
-    } else if (w.st === 'torock') {
-      const rk = w.rock, dx = rk.x - en.x, dz = rk.z - en.z, L = Math.hypot(dx, dz); face(rk.x, rk.z); w.y = -0.07;
-      if (L > 0.15) { const st = Math.min(L, 1.4 * dt); en.x += dx / L * st; en.z += dz / L * st; if (Math.random() < dt * 3) spawnWake(en.x, en.z, 0.8); }
-      else { w.st = w.forceEat || Math.random() < 0.7 ? 'eat' : 'roll'; w.forceEat = false; w.t = w.st === 'eat' ? rnd(6, 9) : rnd(3.5, 5); w.climb = 0; }
-    } else if (w.st === 'eat' || w.st === 'rock' || w.st === 'roll') {
-      w.climb = Math.min(1, (w.climb || 0) + dt * 2); w.y = -0.07 + (w.rock.top + 0.07) * w.climb;
-      if (w.st === 'eat') { u.b.rotation.x = -1.0; u.head.rotation.x = 0.55 + Math.sin(t * 9) * 0.12; en.obj.rotation.y += Math.sin(t * 0.5) * dt * 0.3; }
-      else if (w.st === 'roll') { u.b.rotation.z = Math.sin(t * 2.6) * 1.4; u.b.rotation.x = -0.1; }
-      else { face(h.x, h.z); u.b.rotation.x = -0.9; u.head.rotation.x = -0.1; }
-      if (w.st !== 'rock' && Math.random() < dt * 0.35) { w.prev = w.st; w.st = 'rock'; w.t2 = rnd(1.5, 2.4); w.look = w.t2; }
-      if (w.st === 'rock') { w.t2 -= dt; if (w.t2 <= 0) { w.st = w.prev || 'eat'; } }
-      if (w.t <= 0 && w.st !== 'rock') { w.st = 'dive'; w.t = 0; w.flee = false; w.s = sOf(en.x, en.z); w.rock = null; }
-    } else if (w.st === 'dive') {
-      if (w.t === 0) { w.diveTime = w.flee ? 4.5 : rnd(2.2, 3.4); w.diveY = w.y ?? -0.07; }
-      w.t += dt; const k = w.t;
-      if (k < 0.6) { u.b.rotation.x = 0.9 * k / 0.6; w.y = T.MathUtils.lerp(w.diveY, -0.64, k / 0.6); if (k <= dt) { spawnWake(en.x, en.z, 1.6); spawnWake(en.x, en.z, 1.0); } }
-      else w.under = true;
-      if (k >= w.diveTime) {
-        const far = w.flee ? (Math.random() < 0.5 ? -1 : 1) * rnd(14, 22) : w.dir * rnd(4, 8); w.s = Math.max(S0, Math.min(S1, w.s + far)); if (w.s === S0 || w.s === S1) w.s = S0 + (S1 - S0) * Math.random();
-        const p = at(w.s, 0); en.x = p.x; en.z = p.z; w.lat = 0; w.y = -0.07; w.under = false; spawnWake(en.x, en.z, 1.4);
-        w.st = 'look'; w.t = rnd(1.4, 2.2); w.look = w.t; w.flee = false;
+    };
+    if(pose==='swim'){
+      stroke(1.24,1.25);
+      if(w.t<=0){
+        const action=nextPlay(w);
+        change(action,{hunt:3.6,stone:2.25,groom:3.4,torock:0,dive:0}[action]);
+      }
+    }else if(pose==='hunt'){
+      const lunge=ease(1-w.t/.9);
+      stroke(1.02+1.3*lunge,1.7);
+      level=-.095-.08*Math.sin(Math.PI*lunge);
+      u.head.rotation.y=.26*Math.sin(t*4)*(1-lunge);
+      u.head.rotation.x=.09-.36*lunge;
+      if(w.t<=0){spawnWake(en.x,en.z,1.16);change('catch',3.2)}
+    }else if(pose==='catch'){
+      stroke(.62,.68);level=.005+bob;
+      u.b.rotation.x=-.31;u.head.rotation.x=.18;
+      if(w.t<=0){
+        const rock=ROCKS.find(r=>Math.abs(w.s-r.s)<6);
+        if(rock){w.lastRock=w.rock=rock;w.forceEat=true;change('torock',0)}
+        else resume();
+      }
+    }else if(pose==='stone'||pose==='carry'){
+      const fetch=pose==='stone',lift=fetch?ease((w.age-.72)/1.1):ease(w.t/.82);
+      if(!fetch)stroke(.83*lift+.08,.74);
+      level=-.14+.22*lift+bob;
+      u.b.rotation.x=.05-.53*lift;
+      u.head.rotation.x=.26-.12*lift;
+      u.head.rotation.y=.19*Math.cos(3*t)*(1-lift);
+      if(w.t<=0){
+        if(fetch)change('carry',3.9);
+        else{spawnWake(en.x,en.z,.78);resume()}
+      }
+    }else if(pose==='look'||pose==='groom'){
+      const groom=pose==='groom';
+      face(h.x-en.x,h.z-en.z);
+      u.b.rotation.x=groom?-.7:-.4;
+      u.head.rotation.x=groom ? .49+.13*Math.sin(t*5):-.12;
+      level=(groom ? .065:.042)+bob;
+      if(w.t<=0)resume();
+    }else if(pose==='torock'){
+      const r=w.rock,dx=r.x-en.x,dz=r.z-en.z,L=Math.hypot(dx,dz);
+      if(L>.025){
+        face(dx,dz);
+        const k=Math.min(1,dt*1.36/L);
+        en.x+=dx*k;en.z+=dz*k;
+        if(Math.random()<dt*2)spawnWake(en.x,en.z,.7);
+      }else{
+        w.s=r.s;w.lat=r.lat;
+        const eat=w.forceEat||Math.random()<.4;
+        w.forceEat=false;change(eat?'eat':'roll',eat?rnd(4,6):3.6);
+      }
+    }else if(pose==='eat'||pose==='roll'||pose==='rock'){
+      level=w.rock.top;
+      if(pose==='roll'){u.b.rotation.z=1.55*Math.sin(t*2.5);u.b.rotation.x=-.08}
+      else{
+        face(h.x-en.x,h.z-en.z);u.b.rotation.x=-.96;
+        u.head.rotation.x=pose==='eat' ? .65+.12*Math.sin(t*9):.37;
+      }
+      if(w.t<=0){
+        if(pose==='rock'){change('dive',0);w.rock=null}
+        else{change('rock',1.8);w.look=w.t}
+      }
+    }else if(pose==='dive'){
+      if(w.t===0){
+        w.diveTime=w.flee?4.5:rnd(2.2,3.4);
+        const span=w.flee?rnd(13,17):rnd(3.5,6);
+        if(w.s+w.dir*span>S1||w.s+w.dir*span<S0)w.dir*=-1;
+        const p=waterline(w.s,w.lat);
+        w.dive={from:w.s,to:w.s+w.dir*span,lat:w.lat,dx:en.x-p.x,dz:en.z-p.z,y:w.y};
+        spawnWake(en.x,en.z,1.45);
+      }
+      w.t+=dt;
+      const a=w.dive,k=ease(w.t/w.diveTime),down=ease(w.t/.78),up=ease(1-(w.diveTime-w.t)/.78);
+      w.s=T.MathUtils.lerp(a.from,a.to,k);w.lat=a.lat*(1-k);
+      const p=waterline(w.s,w.lat);
+      en.x=p.x+a.dx*(1-k);en.z=p.z+a.dz*(1-k);
+      face(p.tx*w.dir,p.tz*w.dir);
+      w.y=T.MathUtils.lerp(a.y,-.82,down)+.86*up;
+      w.under=w.y<-.59;
+      u.b.rotation.x=.68*Math.sin(down*Math.PI)-.54*Math.sin(up*Math.PI)-.4*up;
+      if(w.t>=w.diveTime){
+        w.under=false;w.flee=false;
+        change('look',rnd(1.15,1.85));w.look=w.t;spawnWake(en.x,en.z,1.22);
       }
     }
-    if (u.eyes && u.tip) M.otterArt.animate(u, pose, dt, t);
+    if(pose!=='dive')w.y+=(level-w.y)*(1-Math.exp(-dt*6.7));
+    if(u.eyes&&u.tip)M.otterArt.animate(u,pose,dt,t,w.age,w.t,w.forceEat);
     nightLook(en);
   }
   function nightLook(en) {
@@ -252,19 +340,7 @@
     if (sp > 0 && Math.random() < dt * 1.5) spawnWake(en.x, en.z, 0.6);
     if (w.t <= 0) { if (w.st === 'flee') { w.st = 'swim'; w.t = rnd(3, 6); } else if (w.st === 'swim' && Math.random() < 0.4) { w.st = 'dabble'; w.t = rnd(1.2, 2.2); spawnWake(en.x, en.z, 0.9); } else { w.st = 'swim'; w.t = rnd(3, 7); if (Math.random() < 0.3) w.dir *= -1; } }
   }
-  function heronTick(en, dt, t, d, h) {
-    const w = en.w, u = en.obj.userData; w.t -= dt;
-    u.wings.forEach(g => { g.rotation.z = 0; }); u.neck.rotation.x = 0; u.head.rotation.x = 0;
-    if (w.st === 'fly') {
-      w.t += dt * 2; const k = w.t; w.y = Math.min(9, k * 2.2); en.x += Math.sin(w.face) * dt * 4; en.z += Math.cos(w.face) * dt * 4; u.wings.forEach(g => { g.rotation.z = -g.userData.side * Math.sin(t * 9) * 0.9; });
-      if (w.y >= 9) { w.under = true; w.st = 'away'; w.t = rnd(40, 70); }
-      return;
-    }
-    if (w.st === 'away') { if (w.t <= 0) { w.st = 'stand'; w.y = 0; en.x = w.x; en.z = w.z; w.under = false; w.t = rnd(4, 8); } return; }
-    en.x = w.x; en.z = w.z; w.y = 0; en.obj.rotation.y = w.face;
-    if (w.st === 'strike') { const k = 1 - w.t / 0.7; u.neck.rotation.x = Math.sin(k * Math.PI) * 1.3; if (w.t <= 0) { w.st = 'stand'; w.t = rnd(5, 9); spawnWake(en.x + Math.sin(w.face) * 0.6, en.z + Math.cos(w.face) * 0.6, 0.8); } }
-    else { u.head.rotation.y = Math.sin(t * 0.4) * 0.4; if (w.t <= 0) { w.st = 'strike'; w.t = 0.7; } }
-  }
+  function heronTick(en,dt,t){HERON.tick(en,dt,t,at,WEST,spawnWake)}
   function raccoonTick(en, dt, t, d, h) {
     const w = en.w, u = en.obj.userData; w.t -= dt; nightLook(en);
     const sp = w.st === 'flee' ? 3.5 : w.st === 'sniff' ? 0 : 0.9; w.s += w.dir * sp * dt; if (w.s > S1 || w.s < S0) { w.dir *= -1; w.s = Math.max(S0, Math.min(S1, w.s)); }
@@ -284,7 +360,7 @@
     const p = window.ENGINE.toScreen(ot.obj, 1.6); if (!p) { tagEl.hidden = true; return; }
     const w = ot.w, looking = w.st === 'look' || w.look > 0;
     tagEl.hidden = false; tagEl.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
-    tagEl.querySelector('.we').textContent = w.alarm>.57?'잠깐 멈춰요':looking ? '두리번 · 쉿!' : w.st === 'eat' ? '냠냠' : w.st === 'roll' ? '데굴데굴' : w.st === 'dive' ? '' : (window.OTTER ? window.OTTER.hearts() : '');
+    tagEl.querySelector('.we').textContent = w.alarm>.57?'잠깐 멈춰요':looking ? '두리번 · 쉿!' : w.st === 'eat' ? '냠냠' : w.st === 'roll' ? '데굴데굴' : w.st === 'hunt' ? '물고기 사냥' : w.st==='carry'?'돌 옮기기':w.st === 'dive' ? '' : (window.OTTER ? window.OTTER.hearts() : '');
     tagEl.classList.toggle('look', looking); const b = tagEl.querySelector('b'); b.style.width = Math.round(Math.min(1, w.alarm) * 100) + '%'; tagEl.querySelector('i').style.opacity = w.alarm > 0.05 ? 1 : 0;
   }
   function say(en, text) { const fam = window.FAM; if (fam && fam.barkAt) fam.barkAt(en, text); }
@@ -308,7 +384,11 @@
     if (p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) return 0;
     return d < 0.1 ? 3 : d < 0.22 ? 2 : 1;
   }
-  const SPECIAL = { eat: '물고기를 먹는', roll: '데굴데굴 구르는', rock: '바위 위에서 두리번거리는', look: '고개를 쏙 내민', dabble: '물구나무 서서 먹이를 찾는', strike: '물고기를 콕 잡는', sniff: '킁킁 냄새 맡는', fly: '날아오르는' };
+  const SPECIAL = {
+    swim:'물살을 가르며 헤엄치는', hunt:'물고기를 쫓는', catch:'물고기를 문', torock:'바위로 헤엄치는',
+    stone:'조약돌을 고르는', carry:'조약돌을 옮기는', groom:'앞발로 털을 고르는', dive:'물속으로 뛰어드는',
+    walk:'종종걸음으로 따라오는', sit:'곁에서 쉬는', land:'물가에 내려앉는',
+    eat: '물고기를 먹는', roll: '데굴데굴 구르는', rock: '바위 위에서 두리번거리는', look: '고개를 쏙 내민', dabble: '물구나무 서서 먹이를 찾는', strike: '물고기를 콕 잡는', sniff: '킁킁 냄새 맡는', fly: '날아오르는' };
   // 다리, 지형, 다른 캐릭터가 렌즈 앞을 가리지 않도록 촬영 순간에는 같은 수달을 물가 장면에 담는다.
   function riverLens(en,look){
     const image=window.PLAY?.pond;
@@ -359,54 +439,76 @@
     const visible=E.party.map(m=>m.visible);
     E.party.forEach(m=>m.visible=false);
     const otter=en.id==='otter',offset=otter?Math.min(3.9,Math.max(2.8,dl-.65)):dl-.6;
-    const ux=dx/dl,uz=dz/dl;
-    const look={from:[en.x-ux*offset,otter?1.92:2.1,en.z-uz*offset],at:[en.x,.3,en.z],fov:26};
+    const ux=dx/dl,uz=dx||dz?dz/dl:-1;
+    const look={subject:en,from:[en.x-ux*offset,otter?1.92:2.1,en.z-uz*offset],at:[en.x,.3,en.z],fov:26};
     if(otter)riverLens(en,look);
     E.camLook=look;document.body.classList.add('takingPhoto');
     const vf = document.createElement('div'); vf.className = 'vfind';
     vf.innerHTML = `<div class="vfc tl"></div><div class="vfc tr"></div><div class="vfc bl"></div><div class="vfc br"></div><div class="vfret"></div><div class="vftop">${esc(info.name)} 관찰 · 남은 사진 <b id="vfN">3</b>장</div><div class="vfhint" id="vfH">가운데 동그라미에 들어왔을 때 찰칵!</div><div class="vfbar"><button class="btn" type="button" id="vfX">그만</button><button class="btn" type="button" aria-pressed="false" id="vfZoom">확대</button><button class="btn red vfshot" type="button" id="vfS">찰칵!</button></div><div class="vfflash"></div>`;
     document.body.appendChild(vf);
-    const t0=performance.now(),zoom=vf.querySelector('#vfZoom');
-    let raf=0,last=t0,close=false;
+    const zoom=vf.querySelector('#vfZoom');
+    let close=false,angle=en.obj.rotation.y+.87,time=0;
+    const pose=()=>otter?en.obj.userData.pose||en.w.st:en.w.st;
+    const hint=vf.querySelector('#vfH'),shutter=vf.querySelector('#vfS');
+    let hintUntil=0;
     zoom.onclick=()=>{
       close=!close;zoom.textContent=close?'원래 크기':'확대';
       zoom.setAttribute('aria-pressed',String(close));AU.play('click');
     };
-    const follow=()=>{
-      if(done)return;
-      const now=performance.now(),t=(now-t0)/1000,blend=1-Math.exp(-(now-last)*.006);
-      last=now;
+    // 동물이 움직인 프레임 안에서 렌즈도 갱신한다. 별도 RAF를 쓰면 이전 위치가 한 장씩 섞인다.
+    look.follow=dt=>{
+      if(done||look.locked)return;
+      time+=dt;
+      const t=time,blend=1-Math.exp(-dt*6.8),action=pose();
       look.tick?.(t);
-      const ty=Math.max(0,en.w.y||0)+(otter?(en.w.st==='look'?.34:.28):en.obj.userData.h*.5);
-      const bob=otter?.075:.29;
-      look.at[0]+=(en.x+Math.sin(t*1.3)*bob-look.at[0])*blend;
-      look.at[2]+=(en.z+Math.cos(t*1.1)*bob-look.at[2])*blend;
-      look.at[1]+=(ty+.044*Math.sin(t*1.7)-look.at[1])*blend;
       if(otter){
-        look.from[0]+=(en.x-ux*offset-look.from[0])*blend*.68;
-        look.from[2]+=(en.z-uz*offset-look.from[2])*blend*.68;
+        const turn=en.obj.rotation.y+.87-angle;
+        angle+=Math.max(-.66*dt,Math.min(.66*dt,Math.atan2(Math.sin(turn),Math.cos(turn))*blend));
+        const lead=action==='hunt'?.36:action==='catch'||action==='carry'?.16:.045;
+        const high=['groom','eat','rock','sit'].includes(action);
+        const ty=Math.max(0,en.w.y||0)+(high?.55:action==='look'||action==='carry'?.38:.255);
+        const track=1-Math.exp(-dt*11);
+        look.at[0]+=(en.x+lead*Math.sin(en.obj.rotation.y)-look.at[0])*track;
+        look.at[2]+=(en.z+lead*Math.cos(en.obj.rotation.y)-look.at[2])*track;
+        look.at[1]+=(ty-look.at[1])*blend;
+        const range=offset*Math.max(1,.94/window.ENGINE.cam.aspect);
+        look.from[0]=look.at[0]+Math.sin(angle)*range;
+        look.from[2]=look.at[2]+Math.cos(angle)*range;
+        look.from[1]=look.at[1]+range*.49;
+        shutter.disabled=!!en.hidden;
+        if(t>hintUntil){
+          const title=en.hidden?'잠수 중이에요. 물결을 살펴봐요':(SPECIAL[action]||'물가에서 노는')+' 수달이';
+          if(hint.textContent!==title)hint.textContent=title;
+        }
+      }else{
+        const ty=Math.max(0,en.w.y||0)+(en.id==='heron'?1.03:en.obj.userData.h*.5);
+        look.at[0]+=(en.x+Math.sin(t*1.3)*.29-look.at[0])*blend;
+        look.at[2]+=(en.z+Math.cos(t*1.1)*.29-look.at[2])*blend;
+        look.at[1]+=(ty+.044*Math.sin(t*1.7)-look.at[1])*blend;
       }
-      look.fov+=((close?18:26)-look.fov)*blend;
-      raf=requestAnimationFrame(follow);
+      look.fov+=((close?19:26)-look.fov)*blend;
     };
-    follow();
+    look.follow(.016);
     const H = vf.querySelector('#vfH'), N = vf.querySelector('#vfN');
     const finish = () => new Promise(res => {
       vf.querySelector('#vfX').onclick = () => { AU.play('click'); res(); };
       vf.querySelector('#vfS').onclick = () => {
-        if (film <= 0) return; film--; N.textContent = film;
-        const q = shotOf(en), sp = SPECIAL[en.w.st] && q >= 2 ? SPECIAL[en.w.st] : null;
+        if (film<=0||look.locked||shutter.disabled)return;
+        film--; N.textContent=film;hintUntil=time+1.6;
+        const q = shotOf(en), sp = q>=2 ? (otter&&pose()==='dive'&&en.w.t>en.w.diveTime/2?'물 위로 떠오르는':SPECIAL[pose()]) : null;
         AU.play('click'); setTimeout(() => AU.play('buff'), 80);
         const fl = vf.querySelector('.vfflash'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
         const img = q ? capture() : null; const stars = q ? Math.min(3, q + (sp ? 1 : 0)) : 0;
         if (q && (!best || stars > best.stars)) best = { id: en.id, stars, special: sp, img };
         H.textContent = !q ? '앗, 놓쳤어요! 다시 맞춰 봐요.' : stars >= 3 ? (sp ? `✨ ${sp} 순간! 최고의 사진!` : '★★★ 딱 가운데! 멋진 사진!') : stars === 2 ? '★★ 좋아요! 조금 더 가운데로!' : '★ 찍혔지만 가장자리예요.';
-        if (film <= 0 || stars >= 3) setTimeout(res, 900);
+        if (film<=0||stars>=3){
+          look.locked=true;zoom.disabled=shutter.disabled=true;setTimeout(res,840);
+        }
       };
     });
     try{await finish()}finally{
       document.body.classList.remove('takingPhoto');look.restore?.();
-      done=true;cancelAnimationFrame(raf);vf.remove();E.camLook=null;E.frozen=false;E.hero.visible=true;
+      done=true;vf.remove();E.camLook=null;E.frozen=false;E.hero.visible=true;
       E.party.forEach((m,i)=>m.visible=visible[i]??true);
     }
     if (best) await keepPhoto(best);
@@ -414,10 +516,16 @@
   function capture() {
     try {
       const E = window.ENGINE; E.R.render(E.E.camLook?.scene||E.E.scene, E.cam);
-      const src = E.R.domElement, cw = src.width, ch = src.height, w = 320, h = 200, k = Math.min(cw / w, ch / h) * (E.E.camLook?.fov<22?.94:.78);
+      const src=E.R.domElement,cw=src.width,ch=src.height,w=480,h=300;
+      const k=Math.min(cw/w,ch/h)*(E.E.camLook?.fov<22?.99:.89);
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d');
       c.drawImage(src, cw / 2 - w * k / 2, ch / 2 - h * k / 2, w * k, h * k, 0, 0, w, h);
-      return cv.toDataURL('image/jpeg', 0.72);
+      // 세 칸에 16장씩 채워도 저장 공간을 지나치게 차지하지 않도록 압축한다.
+      const jpg=cv.toDataURL('image/jpeg',.81);
+      if(jpg.length<=44000)return jpg;
+      const thumb=document.createElement('canvas');thumb.width=352;thumb.height=220;
+      thumb.getContext('2d').drawImage(cv,0,0,352,220);
+      return thumb.toDataURL('image/jpeg',.71);
     } catch (e) { return null; }
   }
   async function keepPhoto(p) {
@@ -432,7 +540,17 @@
     if (p.id === 'otter' && first) await g.run([['narr', '하천 지킴이 선생님께 보여 드리러 가요!']]);
     g.updateQuest();
   }
-  function bestOf(id) { const w = ensure(); return w.photos.filter(x => x.id === id).sort((a, b) => b.stars - a.stars || b.day - a.day)[0] || null; }
+  // 촬영 순서대로 저장된 목록에서 동점이면 최신 사진을 액자에 건다.
+  function bestPhoto(rows,id,imageOnly=false){
+    let best=null;
+    for(const shot of rows||[]){
+      if(shot.id!==id||(imageOnly&&!shot.img))continue;
+      if(!best||shot.stars>=best.stars)best=shot;
+    }
+    return best;
+  }
+  function bestOf(id){return bestPhoto(ensure().photos,id)}
+
   function autoPhoto(en) { return keepPhoto({ id: en.id, stars: 3, special: null, img: null }); }
 
   async function interactTrack(en) {
@@ -484,7 +602,7 @@
 
   function hook() { const E = window.ENGINE && window.ENGINE.E; if (!E || !E.ticks) return; if (!E.ticks.includes(tick)) E.ticks.push(tick); if (!E.sceneHooks.includes(onScene)) E.sceneHooks.push(onScene); }
   hook(); setInterval(hook, 1000);
-  window.WILD = { openAlbum, present, WILD, bestOf, list: () => A, startle, photo, otterModel, at, sOf, spawnWake, rocks: () => ROCKS, range: () => [S0, S1], WEST };
+  window.WILD = { openAlbum, present, WILD, bestOf, bestPhoto, list: () => A, startle, photo, otterModel, at, sOf, spawnWake, rocks: () => ROCKS, range: () => [S0, S1], WEST };
 
   window.GAME_PACKS = window.GAME_PACKS || [];
   window.GAME_PACKS.push({
@@ -492,7 +610,7 @@
     names: { ranger: ['하천 지킴이 선생님'] },
     extend: {
       gp: { npcs: [{ id: 'ranger', model: 'ranger', x: 81, z: -24, rot: 1.2, req: 'p_done', talk: [{ req: '!otter_meet', s: 'ranger_meet' }, { req: '!otter_tracks', s: 'ranger_tracks' }, { req: '!otter_photo', s: 'ranger_wait' }, { req: '!otter_done', s: 'ranger_photo' }, { s: 'ranger_after' }] }] },
-      home: { props: S => { const b = S.flags.otter_done && S.wild && (S.wild.photos || []).filter(x => x.id === 'otter').sort((a, c) => c.stars - a.stars)[0]; return S.flags.otter_done ? [['photoframe', -9.6, -2.85, 0, { src: b && b.img }]] : []; } }
+      home: { props: S => { const b = S.flags.otter_done && bestPhoto(S.wild?.photos,'otter',true); return S.flags.otter_done ? [['photoframe', -9.6, -2.85, 0, { src: b && b.img }]] : []; } }
     }
   });
 })();

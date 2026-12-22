@@ -69,27 +69,47 @@
   }
 
   // 기존 행동에서 정한 위치와 방향은 유지하고 관절만 보간한다.
-  function animate(u,mode,dt,t){
+  function animate(u,mode,dt,t,age=0,left=0,carryingFish=false){
     const {b,head,tail,tip,paws,eyes,fish}=u;
-    const swim=mode==='swim'||mode==='torock', walk=mode==='walk', land=walk||mode==='sit';
-    const eating=mode==='eat', upright=eating||mode==='rock'||mode==='sit';
-    const rate=walk?13:swim?5.7:eating?9:2.3;
+    const hunt=mode==='hunt',stone=mode==='stone'||mode==='carry',groom=mode==='groom';
+    const swim=hunt||mode==='catch'||mode==='carry'||mode==='swim'||mode==='torock', walk=mode==='walk', land=walk||mode==='sit';
+    const eating=mode==='eat', upright=eating||groom||mode==='rock'||mode==='sit';
+    const rate=walk?13:hunt?8.4:swim?5.7:eating?9:2.3;
     u.phase=(u.phase||0)+dt*rate;
     const ph=u.phase, beat=Math.sin(ph), breath=Math.sin(t*2.6), blend=1-Math.exp(-dt*12);
     const pitch=b.rotation.x+(swim?.055*beat:0);
-    u.pitch=mode==='dive'?pitch:T.MathUtils.lerp(u.pitch??pitch,pitch,blend);
+    const mix=(key,value)=>u[key]=T.MathUtils.lerp(u[key]??value,value,blend);
+    u.pitch=mix('pitch',pitch);
+    u.pose=mode;
     b.rotation.x=u.pitch;
-    b.rotation.y=swim?.045*beat:0;
-    b.position.y=(land?0:.009*breath)+(upright?.17*Math.abs(Math.sin(u.pitch)):0);
+    b.rotation.y=mix('swerve',swim?.055*beat:0);
+    b.rotation.z=mix('bank',b.rotation.z);
+    b.position.y=mix('height',(land?0:.009*breath)+(upright?.17*Math.abs(Math.sin(u.pitch)):0));
     head.rotation.x+=walk?.05*Math.abs(beat):swim?-.04*beat:.035*breath;
     head.rotation.z=mode==='look'||mode==='sit'?.16*Math.sin(t*2.4):0;
     if(mode==='look') head.rotation.y=.29*Math.sin(t*1.8);
+    if(groom)head.rotation.z=.22*Math.sin(ph*2);
+    head.rotation.set(mix('nod',head.rotation.x),mix('glance',head.rotation.y),mix('tilt',head.rotation.z));
     const blink=Math.max(0,1-Math.abs(t%3.7-3.45)/.095);
-    for(const eye of eyes)eye.scale.y=(1-.94*blink)*(eating?.84+.15*beat:1);
+    for(const eye of eyes)eye.scale.y=(1-.94*blink)*(eating?.84+.15*beat:groom?.6+.38*Math.cos(ph*2):1);
     tail.rotation.y=(swim?.29:walk?.22:.105)*Math.sin(ph-.55);
     tip.rotation.y=(swim?.39:.15)*Math.sin(ph-1.24);
-    tail.rotation.x=upright?-u.pitch*1.45:mode==='dive'?.42:.09+.07*beat;
+    tail.rotation.x=mix('tailTilt',upright?-u.pitch*1.45:mode==='dive'?.42:.09+.07*beat);
     tip.rotation.x=swim?.13*Math.sin(ph-1.1):0;
+    // 조약돌은 배 쪽으로 끌어올렸다가 두 앞발 사이에 받치고 천천히 내려놓는다.
+    if(stone&&!u.pebble){
+      u.pebble=group(b,0,0,0);
+      oval(u.pebble,'#667d83',0,0,0,.132,.089,.112,-.24);
+      oval(u.pebble,'#b6cec1',.003,.023,.006,.131,.018,.111,-.24);
+    }
+    const grip=Math.min(1,Math.max(0,mode==='stone'?(age-.65)/1.08:left/.82));
+    if(u.pebble){
+      u.pebble.visible=stone;
+      if(stone){
+        u.pebble.position.set(.014*beat,-.155+.136*grip,.59+.06*grip);
+        u.pebble.rotation.y=.34*beat;
+      }
+    }
     for(let i=0;i<4;i++){
       const p=paws[i],front=i<2, s=i%2?1:-1;
       const step=ph+(i===0||i===3?0:Math.PI), lift=Math.max(0,Math.cos(step));
@@ -100,6 +120,13 @@
         p.position.z+=.104*Math.sin(step);
         p.position.y+=.081*lift;
         p.rotation.x=-.32*lift;
+      }else if(stone&&front){
+        p.position.set(s*(.207-.072*grip),-.095+.096*grip,.505+.058*grip);
+        p.rotation.set(-1.03,0,-s*.49);
+      }else if(groom&&front){
+        const rub=.5+.5*Math.sin(2*ph+s*1.1);
+        p.position.set(s*(.16+.042*rub),.032+.237*rub,.579-.08*rub);
+        p.rotation.set(-1.6-.45*rub,s*.24,-s*.42);
       }else if(upright&&front){
         p.position.set(s*(eating?.109:.135),eating?-.012:.01,eating?.493:.355);
         p.rotation.x=eating?-1.05+.1*beat:-.65;
@@ -124,8 +151,14 @@
         hand.rotation.z+=a*(1.95+.56*wave);
       }
     }
-    fish.visible=eating;
-    fish.rotation.z=eating?.12*beat:0;
+    // 같은 물고기를 입 쪽으로 이동시켜 덮치는 순간에도 모양이 이어진다.
+    const chase=hunt?Math.max(0,Math.min(1,left/.95)):0;
+    fish.visible=eating||hunt||mode==='catch'||(mode==='torock'&&!!carryingFish);
+    if(fish.visible){
+      fish.position.set(.22*chase*Math.sin(t*4),-.102+.073*chase,.258+(.46+.096*Math.cos(t*5))*chase);
+      fish.rotation.set(0,chase*(-1.25+.35*beat),.15*beat);
+      fish.scale.setScalar(hunt?Math.min(1,age*3):1);
+    }
   }
   M.otterArt={build,animate};
 })();

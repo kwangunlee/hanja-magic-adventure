@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
     const errors=[];p.on('pageerror',e=>errors.push(e.message));
     const html=fs.readFileSync(process.argv[2],'utf8')
       .replace('if (scene && !document.hidden) renderFrame();','cam.updateMatrixWorld();')
-      .replace('window.__game = {','window.audit={get b(){return B},writeSpell,castSpell};window.__game = {')
+      .replace('window.__game = {','window.audit={get b(){return B},writeSpell,castSpell,renderCards};window.__game = {')
       .replace('const wait = ms => new Promise','const wait = ms => window.matrixTest?Promise.resolve():new Promise')
       .replace('rnd(0.92, 1.08)','1');
     const url='http://127.0.0.1/hanja-magic-adventure-preview/?lowgfx';
@@ -51,6 +51,20 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
     await tap('#wordClose');assert.match(await p.textContent('#surge'),/山火/);
     assert.deepEqual(await p.evaluate(()=>[audit.b.ink,audit.b.turn,__game.S.spellbook]),[4,1,['山火','火山']]);
     console.log('PASS 연습 격리, 힌트, 순서 변경, 중복, 비용, 정렬, 고정');
+    await p.evaluate(()=>{
+      Object.assign(audit.b,{ink:10,turn:2});
+      WORD_LINKS.landed(audit.b.en[0],'水力',1);
+      audit.renderCards();
+    });
+    await tap('#linkCast');
+    assert.equal((await p.textContent('[data-slot="0"]')).trim(),'雷');
+    assert.equal(await p.textContent('[data-slot="1"]'),'?');
+    assert.equal(await p.evaluate(()=>__game.S.spellbook.includes('雷光')),false);
+    await pick('光');await tap('#compose');
+    assert.match(await p.textContent('.chainNote'),/감전 ×1.5/);
+    await tap('#wordClose');
+    assert.match(await p.textContent('#linkCast'),/雷光/);
+    console.log('PASS 미발견 연계 힌트 → 직접 조합 → 연계 바로가기');
     const report=await p.evaluate(async()=>{
       const {all,words,known,lock,discover}=WORDS;
       const check=(ok,note)=>{if(!ok)throw Error(note)};
@@ -71,11 +85,11 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
         check(document.querySelector('.whead').textContent.includes(k),k+' 제목');
         document.querySelector('#wCancel').click();check((await pending).cancel,k+' 취소');
         Object.assign(b,{hp:10,max:100,ink:10,cds:{},attack:1,combo:0,big:1,power:0,shield:0,tgt:0});
-        for(const e of b.en)Object.assign(e,{hp:1000,max:1000,el:'중립',fly:false,weak:0,burn:0,stun:0});
+        for(const e of b.en)Object.assign(e,{hp:1000,max:1000,el:'중립',fly:false,weak:0,burn:0,stun:0,mark:null});
         await audit.castSpell(k,{g:{m:1,gold:false,t:'시험'}});
         for(const [i,e] of b.en.entries()){
           const hit=!i||h.all;
-          check(1000-e.hp===(hit?h.pow*(h.hits||1):0),k+' 피해 '+i);
+          check(1000-e.hp===(hit?(h.pow+(k==='一心'?4:0))*(h.hits||1):0),k+' 피해 '+i);
           check(e.burn===(hit&&h.burn?2:0)&&e.weak===(hit&&h.weak||0),k+' 상태');
           if(h.stun===1&&hit)check(e.stun===1,k+' 기절');
         }
@@ -87,6 +101,43 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
         await audit.castSpell(k,{g:{m:1,gold:false,t:'시험'}});
         check(1000-b.en[0].hp===dmg,k+' 특수 계산 '+(1000-b.en[0].hp));
       }
+      const cast=async key=>{
+        b.ink=10;const hp=b.en.map(e=>e.hp);
+        await audit.castSpell(key,{from:{x:200,y:160},g:{m:1,gold:false,t:'연계 시험'}});
+        return b.en.map((e,i)=>hp[i]-e.hp);
+      };
+      const [a,d]=b.en;
+      const clear=()=>{
+        Object.assign(b,{turn:1,tgt:0,cds:{},ink:10});
+        for(const e of b.en)Object.assign(e,{hp:1000,el:'중립',fly:false,charging:false,veilKey:null,mark:null,stun:0});
+      };
+      clear();await cast('水力');
+      check(!WORD_LINKS.suggest(b,s),'같은 턴 발동 금지');
+      b.turn=2;
+      check(WORD_LINKS.suggest(b,s).key==='雷光','뇌광 안내');
+      check(!WORD_LINKS.suggest(b,{learned:['水','力']}),'미학습 힌트');
+      const hint=WORD_LINKS.suggest(b,{learned:[...'水力雷光']});
+      check(!hint.found&&hint.key==='雷光','미발견 힌트');
+      await cast('一');b.turn=3;
+      check((await cast('雷光')).join()==='56,56'&&!a.mark&&!d.mark,'충전 후 두 대상 감전');
+      clear();await cast('水力');b.turn=4;
+      check((await cast('雷光')).join()==='37,37','만료');
+      clear();await cast('火力');b.turn++;
+      check((await cast('大風')).join()==='55,41','한 대상만 불바람');
+      b.turn++;check((await cast('大王')).join()==='90,0','연속 내려찍기');
+      clear();a.charging=true;d.charging=true;await cast('中止');
+      check(!a.charging&&a.stun===1&&d.charging,'선택한 적의 필살기만 취소');
+      b.turn++;b.tgt=1;
+      check(!WORD_LINKS.suggest(b,{learned:[...'大王'],spellbook:['大王']}),'다른 대상 추천 방지');
+      b.tgt=0;check((await cast('大王'))[0]===90,'빈틈 협공');
+      clear();await cast('中止');b.turn++;
+      check((await cast('國軍')).join()==='66,0'&&!a.mark,'국군 3연타에 한 번의 배율');
+      clear();await cast('中止');b.turn++;a.hp=1;
+      check((await cast('國軍')).join()==='1,32','연타로 대상을 바꾸면 연계 배율 종료');
+      clear();a.veilKey='光';await cast('白金');
+      check(a.hp===963&&!a.veilOff,'백금은 관통 후 장막 유지');
+      clear();__game.S.party=['bau','kkaebi','hwiri','iseul'];
+      check((await cast('一心'))[0]===44,'일심 상한');
       return [known(s).length,new Set(all.map(h=>h.shape)).size,new Set(all.map(h=>h.move)).size,all.filter(h=>[...h.key].every(c=>DATA.GRADE[c]==='8급')).length];
     });
     assert.deepEqual(report,[280,22,30,207]);assert.deepEqual(await storage(),saved);

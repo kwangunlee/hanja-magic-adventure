@@ -16,7 +16,7 @@
   function explain(ch,b,target,element) {
     const h=spell(ch), hit=attack(ch);
     const notes=[h.key?'단어 공격':group(ch).name, '먹물 '+h.cost];
-    if (h.pow) notes.push('기본 위력 '+h.pow+(h.hits?' × '+h.hits:''));
+    if (h.pow) notes.push('기본 위력 '+(h.pow+WORD_LINKS.teamBonus(ch,b.friends||0))+(h.hits?' × '+h.hits:''));
     if (h.k==='heal') notes.push('최대 체력의 '+Math.round(h.pct*100)+'%');
     if (h.k==='atk' && !h.all && target) {
       const m=element(h.el,target.el);
@@ -25,7 +25,8 @@
     }
     if (hit && (b.big>1 || b.power)) notes.push('강화 '+b.big*(b.power?1.5:1)+'배');
     const extra=hit?'':(b.hp===b.max && h.k==='heal'?'지금은 체력이 가득 찼어요.':'뒤이어 공격할 수 있어요.');
-    return {summary:notes.join(' · '),desc:h.desc.split('탐험')[0].trim(),extra:h.key?h.meaning:extra};
+    const link=h.key && WORD_LINKS.note(b,ch);
+    return {summary:notes.join(' · '),desc:h.desc.split('탐험')[0].trim(),extra:h.key?h.meaning+(link?' · '+link:''):extra};
   }
   function shelves(list,card) {
     return groups.map(g => {

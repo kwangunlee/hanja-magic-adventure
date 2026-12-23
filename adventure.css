@@ -619,3 +619,28 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
  .wordTools{font-size:13px}
 }
 .castArt{position:fixed;inset:0;pointer-events:none;width:100%;height:100%;z-index:28}
+
+/* 적의 표식과 같은 색으로 이어 쓸 단어를 표시한다. */
+.sts .linkStatus{color:#102738;background:var(--tint);text-shadow:none;border:1px solid #fff7cf}
+#turnPlan #linkCast{background:linear-gradient(#fffadf,var(--tint));color:#102738;border:1px solid #fff;min-height:35px;box-shadow:0 0 10px #97fff646}
+#turnPlan:has(#linkCast) #turnHint{color:#ffebad;word-break:keep-all}
+.inscription .chainNote{color:#813e17;font-size:.93em}
+@media(max-width:380px){
+ #drillNav a{padding:0 .45em}
+ #turnPlan:has(#linkCast) #turnHint{font-size:12px;max-width:8em}
+ #turnPlan:has(#linkCast) button{padding-inline:5px}
+}
+@media(max-height:420px){
+ .codex article:has(.chainNote) .theatre{min-height:58px}
+ .inscription .chainNote{font-size:12px}
+}
+@media(min-width:541px) and (max-width:739px){
+ #drillNav{font-size:13px;gap:2px}
+ #drillNav span{position:absolute;top:calc(100% + 3px);left:0;background:#112c35ed;border-radius:8px;padding:3px 5px}
+ #drillHP{top:calc(100% + 27px);font-size:12px;padding:2px 5px}
+ #drillNav a{min-height:31px;padding-inline:.49em}
+}
+@media(max-width:440px){
+ .ehp .nm{width:max-content;min-width:100%;max-width:96px;position:relative;left:50%;transform:translateX(-50%);font-size:11px;gap:2px}
+ .ehp .nm .el{width:17px;height:18px;flex-shrink:0;font-size:11px}
+}

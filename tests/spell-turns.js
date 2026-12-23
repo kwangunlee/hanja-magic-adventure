@@ -84,6 +84,23 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
     assert.equal(await p.locator(card('止')).count(),0);
     await replace('年','止');await cast('水');await turn(5,9,65,24);
     assert.equal(await p.locator(card('止')).getAttribute('aria-disabled'),'false');
+    await p.goto('http://127.0.0.1/index.html?practice=chain&lowgfx');
+    await p.waitForSelector('#surge');
+    assert.match(await p.textContent('#surge'),/水力/);
+    await tap('#surge');await draw('水');await draw('力');
+    await p.waitForSelector('#linkCast');
+    assert.match(await p.textContent('#linkCast'),/雷光/);
+    assert.match(await p.textContent('#turnHint'),/감전 ×1.5/);
+    assert.deepEqual(await p.evaluate(()=>probe().en.map(e=>e.hp)),[363,441]);
+    await tap('#linkCast');await p.waitForSelector('#wCancel');
+    assert.match(await p.textContent('.spellInfo'),/감전 ×1.5/);
+    await tap('#wCancel');await p.waitForSelector('#linkCast');
+    assert.equal(await p.evaluate(()=>probe().ink),10);
+    await tap('#linkCast');await draw('雷');await draw('光');
+    await p.waitForFunction(()=>document.querySelector('#turnPlan:not([hidden]) strong')?.textContent==='3턴');
+    // 37 × 1.725 × 1.2 × 1.08(연속 명필) × 1.5(감전) = 124.0758
+    assert.deepEqual(await p.evaluate(()=>probe().en.map(e=>[e.hp,!!e.mark])),[[239,false],[317,false]]);
+    assert.equal(await p.locator('.castArt').count(),0);
     assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage).filter(k=>/^hanja-(preview|adventure)/.test(k))),[]);
     assert.deepEqual(errors,[]);console.log('PASS');
   }finally{await browser.close()}

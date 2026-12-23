@@ -51,5 +51,6 @@
       map:river, toneMapped:false, fog:false, color: rain ? '#a19ec4' : '#ffffff'
     }));
     art.position.set(0,2.55,-5.8); art.scale.set(29,6.2,1); scene.add(art);
+    return art;
   };
 })();

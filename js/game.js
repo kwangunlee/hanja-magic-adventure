@@ -39,7 +39,8 @@
   const drills = [
     { id:'battle', label:'먹방울', area:'gp', enemies:['inkblob'], deck:['一','大','火'], lv:1 },
     { id:'pair', label:'두 마리', area:'gp', enemies:['ashbat','dryreed'], deck:['一','水','火','止','心'], lv:2 },
-    { id:'hanbal', label:'한발', area:'river', enemies:['hanbal'], boss:1, deck:['一','水','大','力','心','止'], lv:3 }
+    { id:'hanbal', label:'한발', area:'river', enemies:['hanbal'], boss:1, deck:['一','水','大','力','心','止'], lv:3 },
+    { id:'chain', label:'연계', area:'gp', enemies:['ashbat','dryreed'], deck:['一','水','力','雷','光','火'], lv:3 }
   ];
   const drillId = window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('practice');
   const drill = drills.find(d=>d.id===drillId);
@@ -731,7 +732,15 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       } else actBtn.hidden = true;
       $('#shrinkTag').hidden = !E.shrink;
     } else actBtn.hidden = true;
-    if (EN.mode === 'battle' && B) for (const e of B.en) { if (!e.bar) continue; if (e.hp <= 0 || e.gone) { e.bar.hidden = true; continue; } const p = EN.toScreen(e.obj, 1.08); e.bar.style.transform = `translate(${p.x}px,${Math.max(48,p.y)}px) translate(-50%,-100%)`; }
+    if (EN.mode === 'battle' && B) for (const e of B.en) {
+      if (!e.bar) continue;
+      if (e.hp <= 0 || e.gone) { e.bar.hidden = true; continue; }
+      const p = EN.toScreen(e.obj, 1.08);
+      const dx = B.en.length===2 ? Math.max(0,53-innerWidth*.08)*(e.i?1:-1) : 0;
+      const y=Math.max(e.bar.offsetHeight+5,p.y);
+      const x=Math.max(50,Math.min(innerWidth-50,p.x+dx));
+      e.bar.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    }
   });
   setInterval(() => { if (EN.mode === 'explore' && !depth) save(); }, 8000);
 
@@ -766,7 +775,13 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     const th = PK.themes[S.area === 'gp' ? 'town' : S.area](S);
     EN.loadBattle(th, ['hero', 'butdol', ...S.party], def.enemies, { boss: !!def.boss, seed: def.enemies.length + (def.id || '').length });
     const stats = GEAR.stats(S, retry);
-    B = { def, en: def.enemies.map(mkEnemy), max: stats.hp, attack: stats.attack, ink: stats.ink, big: 1, power: 0, shield: 0, block: 0, counter: 0, regen: 0, regenAmt: 0, cds: {}, used: new Set(), tgt: 0, turn: 0, evDone: {}, forceWin: false, xpMul: 1, support: '' };
+    B = { def, friends:S.party.length, en: def.enemies.map(mkEnemy), max: stats.hp, attack: stats.attack, ink: stats.ink, big: 1, power: 0, shield: 0, block: 0, counter: 0, regen: 0, regenAmt: 0, cds: {}, used: new Set(), tgt: 0, turn: 0, evDone: {}, forceWin: false, xpMul: 1, support: '' };
+    if(drill?.id==='chain'){
+      // 연습 전용 수치로 첫 공격 뒤에도 두 적 모두 살아 있도록 한다.
+      B.ink=10; stats.regen=5;
+      for(const e of B.en){e.hp=e.max=520;e.atk=3}
+      B.en[0].boss=true;
+    }
     B.hp = stats.startHp;
     syncPocket();
     if (window.LIFE) window.LIFE.battleStart();
@@ -823,7 +838,21 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     if (B.evade === B.turn) $('#bufs').insertAdjacentHTML('beforeend','<b>先 회피</b>');
     const t = target();
     if (drill) $('#drillHP').textContent = t ? t.name + ' · ' + Math.ceil(t.hp) + '/' + t.max : '남은 적 없음';
-    B.en.forEach(e => { if (!e.bar) return; $('.bar>i', e.bar).style.width = (Math.max(0, e.hp) / e.max * 100) + '%'; $('.sts', e.bar).innerHTML = (e.stun ? '<b>멈춤</b>' : '') + (e.burn ? '<b>화상</b>' : '') + (e.weak ? '<b>작아짐</b>' : '') + (e.charging ? '<b>힘 모으는 중!</b>' : '') + (e.veilKey && !e.veilOff ? '<b>장막</b>' : ''); e.bar.classList.toggle('tgt', e === t && alive().length > 1); });
+    B.en.forEach(e => {
+      if (!e.bar) return;
+      $('.bar>i', e.bar).style.width = (Math.max(0, e.hp) / e.max * 100) + '%';
+      $('.sts', e.bar).innerHTML = (e.stun ? '<b>멈춤</b>' : '') + (e.burn ? '<b>화상</b>' : '') +
+        (e.weak ? '<b>약화</b>' : '') + (e.charging ? '<b>힘 모으는 중!</b>' : '') +
+        (e.veilKey && !e.veilOff ? '<b>장막</b>' : '');
+      const mark=WORD_LINKS.current(e,B.turn);
+      if(mark){
+        const badge=document.createElement('b');
+        badge.className='linkStatus';badge.style.setProperty('--tint',mark.color);
+        badge.textContent=mark.tag+' '+(e.mark.turn+3-B.turn);
+        $('.sts',e.bar).appendChild(badge);
+      }
+      e.bar.classList.toggle('tgt', e === t && alive().length > 1);
+    });
   }
   let cardRes = null;
   const pocketButton = $('#battlePocket');
@@ -839,10 +868,10 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       renderCards(); updateUI(); syncPocket(); $('#turnHint').textContent = text;
     });
   };
-  function openWords(inBattle=false) {
+  function openWords(inBattle=false,lead=null) {
     if (inBattle && (!cardRes || !ov.hidden)) return;
     AU.play('click');
-    WORD_BOOK.open({s:S,b:inBattle?B:null,modal,closeModal,save,trial:!!drill,
+    WORD_BOOK.open({s:S,b:inBattle?B:null,modal,closeModal,save,trial:!!drill,lead,library:drill?.id==='chain',
       after:()=>{ if (inBattle) { if (cardRes) renderCards(); } else openBook(); },
       cast:key=>chooseSpell(key,false)});
   }
@@ -896,22 +925,33 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     const plan=$('#turnPlan');
     const found=WORDS.known(S);
     const quick=found.includes(S.pinnedSpell)?S.pinnedSpell:found[0];
-    const hint=B.support ? B.support+' 완료 · 공격을 골라요' :
+    const offer=WORD_LINKS.suggest(B,S);
+    const first=drill?.id==='chain' && B.turn===1 && !B.support;
+    const hint=offer ? (offer.blocked ? offer.blocked + (B.ink<WORDS.words[offer.key].cost?' · 一로 충전':'') :
+      offer.rule.tag+' '+offer.left+'턴 · '+offer.rule.name+' ×'+offer.rule.factor) :
+      first?'水力 다음에 雷光을 써 봐요':B.support ? B.support+' 완료 · 공격을 골라요' :
       (list.some(c=>!SPELLS.attack(c)) ? '보조 1회 → 공격 1회' : '공격할 글자를 눌러요');
     let action='<button id="endTurn">턴 마치기</button>';
     if (!B.support) {
-      action='<button id="wordMix" aria-label="단어 조합과 마법도감">단어 조합</button>';
-      if (quick) {
+      action='<button id="wordMix" aria-label="단어 조합과 마법도감">'+(drill?.id==='chain'?'마법도감':'단어 조합')+'</button>';
+      if (offer) {
+        const label=offer.found?offer.key+' · '+WORDS.words[offer.key].cost:offer.rule.clue+' 힌트';
+        action+='<button id="linkCast" style="--tint:'+offer.rule.color+'">↗ '+label+'</button>';
+      } else if (quick) {
         const h=WORDS.words[quick];
         action+='<button id="surge" aria-label="'+h.name+' 먹물 '+h.cost+'" aria-disabled="'+!!WORDS.lock(S,B,quick)+'">'+quick+' · '+h.cost+'</button>';
       }
     }
     plan.innerHTML='<strong>'+B.turn+'턴</strong><span id="turnHint" aria-live="polite">'+hint+'</span>'+
-      '<small>꾹 눌러 교체</small>'+action;
+      (offer||first?'':'<small>꾹 눌러 교체</small>')+action;
     if (B.support) $('#endTurn').onclick=()=>chooseSpell(null,false);
     else {
       $('#wordMix').onclick=()=>openWords(true);
-      if (quick) $('#surge').onclick=()=>chooseSpell(quick,false);
+      if (offer) $('#linkCast').onclick=()=>{
+        if (!offer.found || offer.blocked) openWords(true,offer);
+        else chooseSpell(offer.key,false);
+      };
+      else if (quick) $('#surge').onclick=()=>chooseSpell(quick,false);
     }
     plan.hidden=false;
     bmsg('');
@@ -982,9 +1022,15 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
         const ts = h.all ? alive() : [target()];
         const to = h.all ? EN.worldToScreen(3, 1.2, 0.3) : pos(ts[0].obj, 0.55);
         const actors=ts.map(e=>e.obj);
+        const links=ts.map(e=>WORD_LINKS.match(e,ch,B.turn));
+        const joined=links.find(Boolean);
+        const team=WORD_LINKS.teamBonus(ch,S.party.length);
+        const cancelCharge=ch==='中止' && ts[0].charging;
+        let impacts;
+        if(team)for(const f of EN.BT.party.slice(1))EN.act.hop(f,.26);
         EN.camPush(.72,h.key?1:.8);
         if (INK_ART.supports(ch)) {
-          if (!AUTO) await INK_ART.play(hero,actors,ch);
+          if (!AUTO) impacts=await INK_ART.play(hero,actors,ch,links);
         } else {
           BATTLE_ART.cast(hero,actors,h.el);
           await glyphFly(ch,r.from,to);
@@ -1003,27 +1049,33 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
         if (h.beast) floatText(to.x, to.y - 90, h.beast + '!', 'crit');
         const hits = h.hits || 1;
         for (let k = 0; k < hits; k++) {
-          const tl = h.all ? alive() : [ts[0].hp > 0 && !ts[0].gone ? ts[0] : target()].filter(Boolean);
-          for (const t of tl) {
+          const tl = h.all ? ts.filter(e=>e.hp>0&&!e.gone) : [ts[0].hp > 0 && !ts[0].gone ? ts[0] : target()].filter(Boolean);
+          for (const [index,t] of tl.entries()) {
+            if(impacts&&index>0)await impacts[index];
+            const link=links[ts.indexOf(t)];
             const c = pos(t.obj, 0.55);
             if (!h.key) spellFx(ch, h.el, c.x, c.y);
             BATTLE_ART.impact(t.obj,h.el);
             let em = elMult(h.el, t.el), label = em >= 2.5 ? '먹물이 녹는다!' : em >= 2 ? '효과 만점!' : em < 1 ? '효과가 별로…' : '';
             if (t.veilKey && !t.veilOff && !h.pierce) { if (ch === t.veilKey) { t.veilOff = 2; label = t.veilKey === '風' ? '먹구름 장막을 걷어 냈다!' : '망각의 장막이 깨졌다!'; } else { em *= 0.25; label = '장막에 막혔다!'; } }
             if (h.flyBonus && t.fly) { em *= h.flyBonus; label = '땅으로 쿵!'; }
-            const dmg = Math.max(1, Math.round(h.pow * mult * em * rnd(0.92, 1.08)));
+            if(link){em*=link.factor;label=link.name+' ×'+link.factor}
+            if(cancelCharge){t.charging=false;label='필살기 취소!'}
+            const dmg = Math.max(1, Math.round((h.pow+team) * mult * em * rnd(0.92, 1.08)));
             hurtEnemy(t, dmg, hits > 1 ? '' : (label || (r.g.gold ? 'crit' : '')));
             if (hits > 1) floatText(c.x + 40, c.y - 60, NUM_READ[k] + '!', 'lbl');
+            if(!k && h.key) WORD_LINKS.landed(t,ch,B.turn);
             if (h.burn && t.hp > 0) t.burn = 2;
             if (h.weak && t.hp > 0) t.weak=Math.max(h.weak,t.weak);
-            if (h.stun && t.hp > 0 && Math.random() < h.stun) { t.stun = 1; setTimeout(() => { const cc = pos(t.obj, 0.95); floatText(cc.x, cc.y, ch === '上' ? '붕 떴다!' : '기절!', 'lbl'); }, 300); }
+            if (h.stun && t.hp > 0 && Math.random() < h.stun) { t.stun = 1; if(!cancelCharge)setTimeout(() => { const cc = pos(t.obj, 0.95); floatText(cc.x, cc.y, ch === '上' ? '붕 떴다!' : '기절!', 'lbl'); }, 300); }
             if (h.drain) healHero(dmg * h.drain);
           }
           if (!alive().length) break;
           await wait(hits > 1 ? 170 : (h.all ? 160 : 0));
         }
         if (h.pct) { healHero(B.max * h.pct); if (h.key) BATTLE_ART.rune(hero,'heal'); }
-        bmsg(`${ch} ${h.name}! ${r.g.t}`); break;
+        const extra=cancelCharge?'필살기를 끊었어요!':joined?joined.name+' 연계 ×'+joined.factor:team?'함께 모은 힘 +'+team:r.g.t;
+        bmsg(`${ch} ${h.name}! ${extra}`); break;
       }
       case 'big': B.big = h.mult; AU.play('buff'); FX.ring(hc.x, hc.y, '#ff8a6a', 50); FX.sparkle(hc.x, hc.y, '#ffb36a'); floatText(hc.x, hc.y - 40, `${ch}! 다음 공격 ${h.mult}배`, 'lbl'); bmsg(`${hunEum(ch)}(${ch})! 다음 공격의 힘이 ${h.mult}배!`); break;
       case 'power': B.power = 3; if (h.n) B.shield += h.n; AU.play('buff'); FX.ring(hc.x, hc.y, '#ffd23f', 50); FX.sparkle(hc.x, hc.y, '#ffd23f'); floatText(hc.x, hc.y - 40, ch + '! 힘이 불끈', 'lbl'); bmsg(`${hunEum(ch)}(${ch})! 다음 세 번의 공격이 1.5배!`); break;
@@ -1375,6 +1427,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   async function startDrill() {
     const {id,label,area,lv,deck,enemies,boss}=drill;
     Object.assign(S,{name:'하람',area,lv,learned:D.ORDER.slice(),deck:deck.slice(),diff:'normal'});
+    if(id==='chain')S.spellbook=WORD_LINKS.practice.slice();
     Object.assign(GEAR.ensure(S).stock,{ink:1,peach:1});
     applyGender();
     E.frozen=true;

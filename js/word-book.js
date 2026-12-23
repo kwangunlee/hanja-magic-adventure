@@ -2,7 +2,7 @@
 (() => {
   const {words,all,known,discover,lock}=WORDS;
   const H=DATA.HANJA;
-  function open({s,b,modal,closeModal,save,cast,after,trial}) {
+  function open({s,b,modal,closeModal,save,cast,after,trial,lead,library}) {
     const found=()=>known(s);
     const letters=Array.from(new Set([...s.deck,...s.learned])).filter(c=>H[c]&&s.learned.includes(c));
     const possible=all.filter(h=>[...h.key].every(c=>letters.includes(c)));
@@ -48,9 +48,11 @@
     }
     function writeResult(newWord){
       const h=active,k=h.key, blocked=lock(s,b,k);
+      const link=WORD_LINKS.note(b,k),power=h.pow+WORD_LINKS.teamBonus(k,s.party.length);
       slots.innerHTML=`<button id="replay" aria-label="연출 다시 보기">${newWord?'✦ 새 마법 발견':'▶ 다시 보기'}</button>`;
-      tip.innerHTML=`<h3><b>${k}</b> ${h.name} <small>먹물 ${h.cost} · 위력 ${h.pow}${h.hits?'×'+h.hits:''}</small></h3>
-        <p>${h.meaning}</p><p class="benefits">${h.motif} · ${h.desc}</p>`;
+      tip.innerHTML=`<h3><b>${k}</b> ${h.name} <small>먹물 ${h.cost} · 위력 ${power}${h.hits?'×'+h.hits:''}</small></h3>
+        <p>${h.meaning}</p><p class="benefits">${h.motif} · ${h.desc}</p>
+        ${link?'<p class="chainNote">↗ '+link+'</p>':''}`;
       buttons.innerHTML=button('pinWord',s.pinnedSpell===k?'★ 고정됨':'☆ 고정')+
         (b?button('castWord',blocked||'두 글자 쓰기',!!blocked):button('mixMore','더 조합하기'));
       $('#pinWord').onclick=()=>{
@@ -129,7 +131,17 @@
     };
     for(const t of m.querySelectorAll('[data-tab]'))t.onclick=()=>reset(t.dataset.tab);
     $('#wordClose').onclick=close;m.onkeydown=e=>{if(e.key==='Escape')close()};
-    reset('mix');$('#wordClose').focus({preventScroll:true});
+    reset(library||lead?.found?'list':'mix');
+    if(lead){
+      const k=lead.key;
+      if(lead.found)active=words[k];
+      else{
+        selection=k[0];
+        clue=lead.rule.name+' 힌트 · '+words[k].meaning+' (둘째 글자는 ‘'+H[k[1]].eum+'’)';
+      }
+      display();
+    }
+    $('#wordClose').focus({preventScroll:true});
   }
   window.WORD_BOOK={open};
 })();

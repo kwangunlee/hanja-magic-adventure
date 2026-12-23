@@ -28,6 +28,10 @@
     ink:{cost:2,pow:20,inkGain:1}, pool:{cost:3,pow:23,inkGain:2,cd:1},
     dawn:{cost:4,pow:28,all:1}, shine:{cost:4,pow:34}, gleam:{cost:3,pow:24}
   };
+  const special={
+    '火山':'용암 분출','大水':'홍수','大風':'회오리 낙하','雷光':'이어지는 번개',
+    '白金':'백금 창','中止':'봉인','大王':'임금의 검','山水':'산과 폭포','一心':'마음 모으기'
+  };
   const words=Object.create(null);
   function add(key,name,shape,move,meaning) {
     if (words[key] || !moves[move] || !shapes[shape] || key.length!==2 || ![...key].every(c=>DATA.HANJA[c])) throw Error('단어 자료 '+key);
@@ -45,7 +49,9 @@
     if(h.pierce)text.push('장막 관통');
     if(h.flyBonus)text.push('날아다니는 적에게 '+h.flyBonus+'배');
     if(h.cd)text.push('사용 후 '+h.cd+'턴 대기');
-    words[key]={...h,key,name,shape,move,meaning,motif,el,k:'atk',desc:text.join(' · ')};
+    if(key==='中止')text.push('준비 중인 필살기 취소');
+    if(key==='一心')text.push('붓돌이와 동료 한 명당 위력 +4, 최대 +16');
+    words[key]={...h,key,name,shape,move,meaning,motif:special[key]||motif,el,k:'atk',desc:text.join(' · ')};
   }
   const list=`
 火力 화력 blaze ignite 불이 내는 힘

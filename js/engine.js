@@ -1058,7 +1058,7 @@
     for (let i = 0; i < 16; i++) { const a = Math.PI * (0.95 + r() * 1.1), d = 12 + r() * 8; const o = W.build(deco[i % deco.length], { col: th.decoCol }); o.position.set(Math.cos(a) * d * 1.3, 0, Math.sin(a) * d * 0.7 - 4); o.scale.multiplyScalar(1 + r() * 0.6); s.add(o); }
     (th.backdrop || []).forEach(([k, x, z, sc, o]) => { const b = W.build(k, o); b.position.set(x, 0, z); b.scale.setScalar(sc || 1); s.add(b); });
     pad.renderOrder = -2;
-    window.dressArena(s, town, E.S?.flags.p_rain && !E.S.flags.p_done);
+    BT.backdrop=window.dressArena(s, town, E.S?.flags.p_rain && !E.S.flags.p_done);
     if(partyIds.length)PALACE.battle(s,E.area?.id);
     BT.party = []; BT.foes = [];
     const ppos = [[-2.8, 0.8], [-4.55, -0.45], [-4.0, 1.65], [-5.72, -0.7], [-3.4, -2.0], [-5.0, 1.3], [-5.1, -2.4]];
@@ -1180,6 +1180,12 @@
     if(!shot)return;
     // 전투를 연 뒤 태블릿을 돌려도 동료와 적 모두 화면 안에 둔다.
     b.z=Math.max(10.5,16.5/cam.aspect);
+    // 세로 화면에서 카메라가 뒤로 빠져도 강가 그림의 위쪽 끝이 보이지 않게 한다.
+    if(BT.backdrop){
+      const height=Math.max(6.2,.4*b.z+2);
+      BT.backdrop.scale.set(29*height/6.2,height,1);
+      BT.backdrop.position.y=height/2-.55;
+    }
     look.y=innerHeight<500 ? -.18 : .36;
     // 세로 방향으로 멀어진 카메라 때문에 무대 전체가 안개 속에 잠기지 않게 한다.
     const retreat=Math.max(0,b.z-16.5);

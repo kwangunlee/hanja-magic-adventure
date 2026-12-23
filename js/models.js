@@ -633,16 +633,49 @@
     const tgt = moving ? 1 : 0; u.mv = u.mv === undefined ? tgt : u.mv + (tgt - u.mv) * Math.min(1, dt * 9);
     const sp0 = moving ? (o.speed === undefined ? 1 : o.speed) : 0; u.sp = u.sp === undefined ? sp0 : u.sp + (sp0 - u.sp) * Math.min(1, dt * 6);
     const k = u.mv, run = Math.max(0, Math.min(1, (u.sp - 1.15) / 0.45)), ride = o.ride || null;
-    const rate = ride === 'bike' ? 5 + u.sp * 2.2 : ride ? 3.5 : 8.5 * Math.max(0.65, Math.min(2.1, u.sp || 0.65));
-    u.gait = (u.gait || 0) + dt * rate * k;
+    const rate = ride ? 3.5 : 8.5 * Math.max(0.65, Math.min(2.1, u.sp || 0.65));
+    let advance = dt * rate * k;
+    if(ride!=='kick'||!moving) u.kickDistance=-.232;
+    else {
+      const d=(u.kickDistance??-.232)+(o.distance??dt*6.6);
+      u.kickDistance=d>3.232?d-6.464:d;
+    }
+    if (ride === 'bike' && o.distance != null) advance = o.distance * 1.05;
+    else if (!ride && u.stepLegs && o.distance != null) {
+      u.stepLength = Math.max(.37, .735*Math.min(1,u.sp+.1)) + .47*Math.max(0,Math.min(1,(u.sp-1)/.6));
+      advance = Math.PI * o.distance / u.stepLength;
+    }
+    // 보드에서 발을 구르는 동작은 출발 때만, 미끄러지는 동안은 두 발을 판 위에 둔다.
+    if(ride!=='skate'||(!moving && k<.04)) u.launch=0;
+    else u.launch=Math.min(1,(u.launch||0)+dt/.78);
+    u.gait = (u.gait || 0) + advance;
     const g = u.gait, sw = Math.sin(g), turn = Math.max(-3, Math.min(3, o.turn || 0));
     if (!u.base) u.base = { arms: u.arms.map(a => a.rotation.z), legs: u.legs.map(l => l.rotation.z) };
     let bodyY = 0, lean = 0, roll = 0, yaw = 0, sy = 1 + Math.sin(t * 2.6 + ph) * 0.018 * (1 - k), headX = 0, headY = o.look || 0, headZ = Math.sin(t * 1.3 + ph) * 0.05 * (1 - k);
     const legX = [0, 0], legZ = [0, 0], armX = [Math.sin(t * 2 + ph) * 0.05 * (1 - k), Math.sin(t * 2 + ph + 1) * 0.05 * (1 - k)], armZ = [0, 0];
     if (u.float) { bodyY = 0.12 + Math.sin(t * 2.2 + ph) * 0.08; lean = 0.18 * k; roll = -turn * 0.08; }
-    else if (ride === 'bike') { bodyY = 0.24 + Math.abs(Math.sin(g)) * 0.012; lean = 0.3; roll = -turn * 0.07; legX[0] = -1.05 + Math.sin(g) * 0.5; legX[1] = -1.05 + Math.sin(g + Math.PI) * 0.5; armX[0] = armX[1] = -1.2; armZ[0] = 0.22; armZ[1] = -0.22; headX = -0.2; }
-    else if (ride === 'kick') { const push = Math.max(0, Math.sin(g)) * k; bodyY = 0.11; lean = 0.14; roll = -turn * 0.08; legX[1] = push * 0.95; legX[0] = -push * 0.12; armX[0] = armX[1] = -1.05; armZ[0] = 0.18; armZ[1] = -0.18; headX = -0.08; }
-    else if (ride === 'skate') { bodyY = 0.08 - 0.03 * k; lean = 0.06; yaw = 1.25; roll = -turn * 0.14; legZ[0] = -0.2; legZ[1] = 0.2; legX[0] = legX[1] = 0.1; armZ[0] = -1.0 + Math.sin(t * 2.1) * 0.18; armZ[1] = 1.0 + Math.sin(t * 2.1 + 1.3) * 0.18; headY += -1.0; }
+    else if (ride === 'bike') {
+      bodyY = .198 + .009 * Math.abs(sw) * k; lean = .125; roll = -turn * .038;
+      legX[0] = -.65 + sw*.4; legX[1] = -.65 - sw*.4;
+      armX[0] = armX[1] = -1.36; armZ[0] = .25; armZ[1] = -.25;
+      headX = -.11;
+    } else if (ride === 'kick') {
+      const push = Math.max(0,1-Math.abs(u.kickDistance)*.93) * k;
+      bodyY = .184 - push*.024; lean = .078 + push*.034; roll = -turn * .038;
+      legX[0] = -.17; legX[1] = .08 + k * (.25 - .48 * Math.cos(g));
+      armX[0] = armX[1] = -1.4; armZ[0] = .25; armZ[1] = -.25;
+      headX = -.082;
+    } else if (ride === 'skate') {
+      const push = Math.sin(Math.PI*u.launch)**2;
+      bodyY = .193 - .014*k - push*.082; lean = .055 + push*.115;
+      yaw = 1.33 - push*.73; roll = -turn * .069 - push*.076;
+      legZ[0] = -.19; legZ[1] = .19;
+      const balance = .39 + .66*k;
+      armZ[0] = -balance + .12*Math.sin(t*2.1);
+      armZ[1] = balance + .12*Math.sin(t*2.1+1.3);
+      armX[0] -= turn*.1; armX[1] += turn*.1;
+      headY -= .84*yaw;
+    }
     else if (!u.legs.length && !u.arms.length) {
       // 다리 없는 녀석(먹방울 같은)은 통통 튀며 다닌다
       const hop = Math.abs(Math.sin(g * 0.75)); bodyY = hop * 0.28 * k; sy += (hop - 0.45) * 0.22 * k; lean = 0.1 * k;
@@ -698,7 +731,7 @@
         }
       }
     } else if (k > 0.3) u.act = null;
-    b.position.y = bodyY; b.rotation.set(lean, yaw, roll);
+    b.position.y = bodyY; b.rotation.set(lean, yaw, roll, ride ? 'ZXY' : 'XYZ');
     b.scale.y = sy; b.scale.x = b.scale.z = 1 - (sy - 1) * 0.6;
     u.legs.forEach((l, i) => { l.rotation.x = legX[i % 2]; l.rotation.z = (u.base.legs[i] || 0) + legZ[i % 2]; });
     u.arms.forEach((a, i) => { a.rotation.x = armX[i % 2]; a.rotation.z = (u.base.arms[i] || 0) + armZ[i % 2]; });
@@ -776,41 +809,139 @@
   Object.entries(BUGV).forEach(([k, f]) => { B['bug_' + k] = () => { const R = rig({ h: 0.4 }); f(R); R.userData.bug = true; return R; }; });
   // ---------- 탈것: 자전거 · 씽씽카 · 스케이트보드 ----------
   function rod(parent, a, b, r, col, o) { const A = new T.Vector3(...a), Bv = new T.Vector3(...b), d = Bv.clone().sub(A), L = d.length(); const mid = A.clone().add(Bv).multiplyScalar(0.5), m = put(parent, CYL(r, r, L, col, o, 10), [mid.x, mid.y, mid.z]); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); return m; }
+  // 같은 축에 붙은 부품만 묶는다. 차체·바퀴·페달은 독립적으로 움직인다.
+  function rideParts(parent, key, draw) {
+    if (window.MODELS.batchDollParts) window.MODELS.batchDollParts(parent, 'ride-' + key, draw);
+    else draw(parent);
+  }
+  const tire = '#25263d', steel = '#a4bbc9', cream = '#fff0c7', amber = '#ffac16';
+  const axle = [0, 0, Math.PI / 2], rim = [0, Math.PI / 2, 0];
+  function rideWheel(g, kind, x, z, r, accent) {
+    const wheel = put(g, new T.Group(), [x, r, z]);
+    rideParts(wheel, kind + '-wheel', p => {
+      if (kind === 'bike') {
+        put(p, TOR(r-.048, .048, tire), [0,0,0], 1, rim);
+        put(p, TOR(r-.086, .028, cream), [0,0,0], 1, rim);
+        for (let i=0; i<5; i++) put(p, SBOX(.018, .46, .014, steel), [0,0,0], 1, [i*Math.PI/5,0,0]);
+        put(p, BOX(.041,.068,.036,amber), [0,.169,0]);
+      } else {
+        put(p, CYL(r,r,.081,kind==='kick'?tire:accent), [0,0,0], 1, axle);
+        put(p, CYL(r*.73,r*.73,.089,kind==='kick'?accent:tire), [0,0,0], 1, axle);
+        put(p, CYL(.012,.012,.094,cream), [0,r*.52,0], 1, axle);
+      }
+      put(p, CYL(.033,.033,.115,kind==='bike'?accent:steel), [0,0,0], 1, axle);
+    });
+    return wheel;
+  }
+  function handlebar(p, y, z, grip) {
+    put(p, CYL(.026,.026,.74,steel), [0,y,z], 1, axle);
+    for (const s of [-1,1]) {
+      put(p, CYL(.046,.046,.175,grip), [s*.307,y,z], 1, axle);
+      put(p, CYL(.05,.05,.025,cream), [s*.39,y,z], 1, axle);
+    }
+    put(p, SPH(.049,amber), [.166,y+.046,z]);
+  }
   const RIDE = {};
   RIDE.bike = () => {
-    const g = new T.Group(), fr = '#e8452b', dk = '#2a2a32', st = '#c8ccd6', mt = { metalness: 0.45, roughness: 0.3 };
-    const wheel = z => { const w = new T.Group(); w.position.set(0, 0.27, z); g.add(w); put(w, TOR(0.24, 0.05, dk, Math.PI * 2, { roughness: 0.7 }), [0, 0, 0], 1, [0, Math.PI / 2, 0]); put(w, CYL(0.05, 0.05, 0.09, st, mt), [0, 0, 0], 1, [0, 0, Math.PI / 2]); for (let i = 0; i < 3; i++) put(w, SBOX(0.015, 0.44, 0.015, st, mt), [0, 0, 0], 1, [i * Math.PI / 3, 0, 0]); return w; };
-    const wr = wheel(-0.44), wf = wheel(0.44);
-    const R = [0, 0.27, -0.44], C = [0, 0.25, -0.02], S2 = [0, 0.6, -0.17], H = [0, 0.64, 0.3], F = [0, 0.27, 0.44];
-    rod(g, R, C, 0.025, fr, mt); rod(g, R, S2, 0.025, fr, mt); rod(g, C, S2, 0.03, fr, mt); rod(g, S2, H, 0.032, fr, mt); rod(g, C, H, 0.035, fr, mt); rod(g, H, F, 0.025, st, mt); rod(g, H, [0, 0.86, 0.34], 0.025, st, mt);
-    put(g, BOX(0.16, 0.06, 0.26, dk), [0, 0.63, -0.2]);
-    put(g, CYL(0.022, 0.022, 0.52, st, mt), [0, 0.86, 0.34], 1, [0, 0, Math.PI / 2]);
-    [-0.25, 0.25].forEach(x => put(g, CYL(0.034, 0.034, 0.1, '#ffd23f'), [x, 0.86, 0.34], 1, [0, 0, Math.PI / 2]));
-    put(g, BOX(0.3, 0.17, 0.22, '#f6f1e6'), [0, 0.68, 0.53]); put(g, BOX(0.32, 0.03, 0.24, '#8fd0ff'), [0, 0.77, 0.53]);
-    const crank = new T.Group(); crank.position.set(...C); g.add(crank); put(crank, CYL(0.07, 0.07, 0.03, st, mt), [0, 0, 0], 1, [0, 0, Math.PI / 2]);
-    [1, -1].forEach(sd => { const arm = new T.Group(); arm.rotation.x = sd > 0 ? 0 : Math.PI; crank.add(arm); put(arm, SBOX(0.02, 0.14, 0.03, st, mt), [0.06 * sd, -0.07, 0]); put(arm, SBOX(0.1, 0.025, 0.06, dk), [0.1 * sd, -0.14, 0]); });
-    put(g, SPH(0.05, '#ffffff', GLOW('#fff6c8', 0.8)), [0, 0.74, 0.62]);
-    g.userData = { kind: 'bike', wheels: [wr, wf], crank, wr: 0.27 };
+    const g = new T.Group(), red = '#da2940', saddle = '#592638';
+    const wheels = [-.53,.53].map(z => rideWheel(g,'bike',0,z,.31,red));
+    rideParts(g, 'bike', p => {
+      const rear = [0,.31,-.53], hub = [0,.278,.05], seat = [0,.566,-.15], head = [0,.65,.32];
+      for (const a of [rear,seat,head]) rod(p,a,hub,.036,red);
+      rod(p,rear,seat,.029,red);
+      rod(p,seat,head,.031,red);
+      rod(p,head,[0,.914,.25],.029,steel);
+      for (const s of [-1,1]) {
+        rod(p,head,[s*.072,.31,.53],.024,red);
+        rod(p,[.075,.31+s*.039,-.53],[.075,.278+s*.076,.05],.008,tire);
+      }
+      put(p, BOX(.24,.077,.295,saddle), [0,.577,-.16]);
+      put(p, BOX(.214,.033,.14,red), [0,.567,-.447]);
+      put(p, BOX(.115,.05,.058,'#ff3938'), [0,.576,-.515]);
+      rod(p,[0,.55,-.464],rear,.016,steel);
+      handlebar(p,.914,.25,saddle);
+      rod(p,[0,.727,.304],[0,.728,.434],.033,saddle);
+      rod(p,[0,.65,.32],[0,.696,.548],.023,steel);
+      // 바구니 윗면은 테두리 안쪽을 어둡게 칠한다.
+      put(p, BOX(.41,.18,.264,'#c67232'), [0,.761,.524]);
+      for (let i=0;i<3;i++) put(p, BOX(.434,.032,.285,'#ffa84c'), [0,.71+.054*i,.524]);
+      put(p, BOX(.461,.043,.31,cream), [0,.857,.524]);
+      put(p, SBOX(.367,.008,.23,'#805034'), [0,.879,.524]);
+      put(p, SPH(.081,tire), [0,.773,.665]);
+      put(p, SPH(.064,cream), [0,.773,.704]);
+    });
+    const crank = put(g,new T.Group(),[0,.278,.05]);
+    rideParts(crank,'crank',p=>{
+      put(p, CYL(.093,.093,.051,tire), [.07,0,0], 1, axle);
+      put(p, CYL(.058,.058,.068,amber), [.07,0,0], 1, axle);
+      for (const s of [-1,1]) put(p, BOX(.028,.112,.035,steel), [s*.094,-s*.045,0]);
+    });
+    const pedals = [-1,1].map(s=>put(crank,BOX(.147,.032,.102,tire),[s*.147,-s*.09,0]));
+    g.userData = { kind:'bike', wheels, crank, pedals, wr:.31 };
     return g;
   };
   RIDE.kick = () => {
-    const g = new T.Group(), dk = '#2a2a32', st = '#c8ccd6', mt = { metalness: 0.45, roughness: 0.3 };
-    put(g, BOX(0.22, 0.05, 0.72, '#2fbf71'), [0, 0.11, 0]); put(g, BOX(0.18, 0.012, 0.6, '#1d1714', { roughness: 1 }), [0, 0.14, -0.02]);
-    const wl = [-0.32, 0.32].map(z => { const w = new T.Group(); w.position.set(0, 0.07, z); g.add(w); put(w, CYL(0.07, 0.07, 0.06, '#ffd23f'), [0, 0, 0], 1, [0, 0, Math.PI / 2]); put(w, CYL(0.03, 0.03, 0.07, st, mt), [0, 0, 0], 1, [0, 0, Math.PI / 2]); return w; });
-    rod(g, [0, 0.1, 0.34], [0, 0.93, 0.27], 0.028, st, mt);
-    put(g, CYL(0.022, 0.022, 0.46, st, mt), [0, 0.93, 0.27], 1, [0, 0, Math.PI / 2]);
-    [-0.22, 0.22].forEach(x => put(g, CYL(0.034, 0.034, 0.1, '#ff7ab8'), [x, 0.93, 0.27], 1, [0, 0, Math.PI / 2]));
-    g.userData = { kind: 'kick', wheels: wl, wr: 0.07 };
+    const g = new T.Group(), mint = '#00b8a2', deep = '#104a60';
+    const wheels = [-.476,.476].map(z => rideWheel(g,'kick',0,z,.117,mint));
+    rideParts(g, 'kick', p => {
+      put(p, BOX(.289,.079,.824,mint), [0,.129,0]);
+      put(p, BOX(.244,.018,.739,deep), [0,.176,0]);
+      for (const s of [-1,1]) {
+        rod(p,[s*.078,.122,-.48],[s*.078,.129,-.31],.027,deep);
+        rod(p,[s*.078,.117,.476],[0,.354,.45],.023,mint);
+        put(p, SBOX(.012,.023,.566,cream), [s*.144,.127,0]);
+      }
+      put(p,TUBE('rear-guard',[[0,.179,-.33],[0,.251,-.437],[0,.237,-.545],[0,.188,-.59]],.023,mint),[0,0,0],[3.1,1,1]);
+      put(p, BOX(.105,.046,.03,'#ff582b'), [0,.205,-.587]);
+      rod(p,[0,.125,.33],[0,.32,.449],.049,mint);
+      rod(p,[0,.323,.449],[0,.926,.389],.035,steel);
+      rod(p,[0,.25,.458],[0,.63,.42],.053,mint);
+      rod(p,[0,.58,.425],[0,.646,.419],.059,amber);
+      handlebar(p,.926,.389,deep);
+      put(p, BOX(.146,.153,.065,deep), [0,.876,.428]);
+      put(p, SPH(.055,cream), [0,.878,.455]);
+    });
+    g.userData = { kind:'kick', wheels, wr:.117 };
     return g;
   };
+  // 원통 둘레를 둥근 사각형으로 넓히고 앞뒤 끝은 위로 기울인다.
+  function boardLayer(parent,width,length,height,offset,color) {
+    const shape = geo('board-'+width+'-'+length+'-'+height,()=>{
+      const g = new T.CylinderGeometry(1,1,height,64);
+      const a = g.attributes.position;
+      for(let i=0;i<a.count;i++){
+        const x=a.getX(i), z=a.getZ(i);
+        a.setXYZ(i,width*Math.sign(x)*Math.sqrt(Math.abs(x)),a.getY(i),length*Math.sign(z)*Math.sqrt(Math.abs(z)));
+      }
+      g.computeVertexNormals();
+      return g;
+    });
+    put(parent,mesh(shape,mat(color)),[0,offset,0]);
+  }
   RIDE.skate = () => {
-    const g = new T.Group(), st = '#c8ccd6', mt = { metalness: 0.45, roughness: 0.3 }, deck = new T.Group(); g.add(deck);
-    put(deck, BOX(0.27, 0.04, 0.66, '#ff7ab8'), [0, 0.11, 0]);
-    [1, -1].forEach(sd => put(deck, BOX(0.27, 0.04, 0.16, '#ff7ab8'), [0, 0.135, 0.4 * sd], 1, [-0.4 * sd, 0, 0]));
-    put(deck, BOX(0.2, 0.012, 0.3, '#ffd23f'), [0, 0.135, 0]);
-    const wl = [];
-    [0.26, -0.26].forEach(z => { put(deck, SBOX(0.2, 0.03, 0.05, st, mt), [0, 0.075, z]); [-0.11, 0.11].forEach(x => { const w = new T.Group(); w.position.set(x, 0.05, z); deck.add(w); put(w, CYL(0.045, 0.045, 0.04, '#8fd0ff'), [0, 0, 0], 1, [0, 0, Math.PI / 2]); wl.push(w); }); });
-    g.userData = { kind: 'skate', wheels: wl, wr: 0.045, deck };
+    const g = new T.Group(), deck = put(g,new T.Group()), coral = '#f84257', blue = '#243477';
+    const wheels = [];
+    for (const z of [-.384,.384]) for(const x of [-.173,.173]) wheels.push(rideWheel(g,'skate',x,z,.077,amber));
+    rideParts(g, 'trucks', p=>{
+      for (const z of [-.384,.384]) {
+        put(p, CYL(.023,.023,.358,steel), [0,.078,z], 1, axle);
+        put(p, BOX(.122,.075,.066,tire), [0,.11,z]);
+      }
+    });
+    rideParts(deck, 'board', p=>{
+      boardLayer(p,.207,.492,.047,.158,coral);
+      boardLayer(p,.198,.481,.012,.187,cream);
+      boardLayer(p,.188,.464,.013,.199,blue);
+      for(const s of [-1,1]){
+        const tip = put(p,new T.Group(),[0,.202,s*.504],1,[-s*.359,0,0]);
+        boardLayer(tip,.198,.162,.044,0,coral);
+        boardLayer(tip,.188,.152,.014,.027,cream);
+        boardLayer(tip,.178,.144,.011,.039,s>0?amber:blue);
+        put(tip, BOX(.29,.012,.036,coral), [0,.047,0]);
+        put(p, BOX(.36,.012,.037,amber), [0,.208,s*.318],1,[0,.18,0]);
+      }
+    });
+    g.userData = { kind:'skate', wheels, wr:.077, deck };
     return g;
   };
   function buildRide(kind) {

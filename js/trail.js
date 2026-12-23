@@ -8,7 +8,7 @@
     <g><path d="M24 7L32 27L24 23L16 27Z" fill="#ffcf64"/><path d="M24 41L32 27L24 23L16 27Z" fill="#fff5d7"/></g></svg>
     <span>끌어 보기</span></div>
     <div id="heading" hidden><i>➤</i><span></span></div>
-    <div id="stick" role="group" aria-label="이동 방향. 살짝 밀면 걷고 끝까지 밀면 달려요.">
+    <div id="stick" role="group" aria-label="이동 방향. 살짝 밀면 걷고 멀리 밀고 있으면 달려요.">
     <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M43 16l7-8 7 8M43 84l7 8 7-8M16 43l-8 7 8 7M84 43l8 7-8 7"/></svg><b></b></div>`);
   const compass=document.getElementById('compass'),needle=compass.querySelector('g'),hint=compass.querySelector('span');
   const pad=document.getElementById('stick'),knob=pad.querySelector('b');

@@ -21,12 +21,17 @@
   const say = (lines) => G().run(lines);
 
   // ---------- 탈것 ----------
+  const rideTip = {
+    kick: '금방 출발하고 금방 멈춰요',
+    skate: '손을 놓아도 살짝 더 굴러가요',
+    bike: '천천히 출발해 가장 빨라져요'
+  };
   async function getRide(en) {
     const g = G(), s = ensure(), id = en.id, E = g.E;
     if (!s.rides.includes(id)) s.rides.push(id); s.flags['ride_' + id] = 1; s.ride = id;
     [en.obj, en.ring, en.tag].forEach(o => o && E.scene.remove(o)); E.ents.splice(E.ents.indexOf(en), 1);
     g.EN.setRide(id); g.AU.play('level'); g.save(); updateRideBtn();
-    await g.banner(`${g.EN.RIDE_NAME[id]}를 얻었다!`, '훨씬 빨리 달릴 수 있어요', 1800);
+    await g.banner(`${g.EN.RIDE_NAME[id]}를 얻었다!`, rideTip[id], 1800);
     if (s.rides.length === 1) await say([['say', 'butdol', '우와, 신난다! 왼쪽 아래 탈것 단추를 누르면 걷기랑 바꿀 수 있어. 키보드라면 R 키야!', 'happy']]);
   }
   function cycleRide() {
@@ -34,7 +39,7 @@
     if (g.PK.areas[s.area] && g.PK.areas[s.area].noRide) { g.banner('집 안에서는 탈 수 없어요', '밖에 나가서 타요', 1200); return; }
     const opts = [null, ...s.rides], i = opts.indexOf(s.ride || null), nx = opts[(i + 1) % opts.length];
     s.ride = nx; g.EN.setRide(nx); g.AU.play('click'); g.save(); updateRideBtn();
-    g.banner(nx ? g.EN.RIDE_NAME[nx] : '걷기', nx ? '씽씽!' : '천천히 걸어요', 900);
+    g.banner(nx ? g.EN.RIDE_NAME[nx] : '걷기', nx ? rideTip[nx] : '계속 걸으면 달려요', 1200);
   }
   const RIDE_ICON = {
     walk: '<path d="M9 4a2 2 0 1 0 0 .1M8 21l2-6 3 2v4M10 15l1-5 3 2 3 1M11 10l-3 2-1 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',

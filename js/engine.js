@@ -15,7 +15,14 @@
 
   const val = (f, S) => typeof f === 'function' ? f(S) : f;
   const UT = { value: 0 };
-  const RIDE_SPEED = { bike: 2.0, kick: 1.6, skate: 1.75 }, RIDE_NAME = { bike: '자전거', kick: '씽씽카', skate: '스케이트보드' };   // 셰이더 공용 시간 (물결·나뭇잎 흔들림)
+  // 초당 이동 거리와 가속·제동 응답률. 입력 기기나 화면 주사율에 관계없이 같은 속도를 쓴다.
+  const RUN_SPEED = 5.6;
+  const RIDE_MOTION = {
+    kick:  { speed: 6.6, accel: 8,   brake: 16, turn: 11 },
+    skate: { speed: 7.6, accel: 4.3, brake: 9,  turn: 8 },
+    bike:  { speed: 9,   accel: 3,   brake: 13, turn: 7 }
+  };
+  const RIDE_NAME = { bike: '자전거', kick: '씽씽카', skate: '스케이트보드' };
   // 반짝이는 물: 물결 무늬가 천천히 흐르며 햇빛 조각이 반짝인다
   // (땅 다각형보다 위에 그려지도록 깊이를 크게 당긴다: 지도에서는 하천이 숲·공원 땅 아래에 놓여 있다)
   const waterCache = {};
@@ -418,7 +425,7 @@
   }
 
   // ---------- 탐험 ----------
-  const E = { ticks: [], sceneHooks: [], decorMats: [], sunOff: [16, 30, 12], scene: null, area: null, hero: null, party: [], ents: [], cols: [], boxes: [], water: [], bridges: [], polys: [], decor: [], obbGrid: {}, tall: [], tick: [], trail: [], target: null, keys: {}, frozen: false, onEncounter: null, onTrigger: null, focus: null, marker: null, mini: null, shrink: false, speed: 7 };
+  const E = { ticks: [], sceneHooks: [], decorMats: [], sunOff: [16, 30, 12], scene: null, area: null, hero: null, party: [], ents: [], cols: [], boxes: [], water: [], bridges: [], polys: [], decor: [], obbGrid: {}, tall: [], tick: [], trail: [], target: null, keys: {}, frozen: false, onEncounter: null, onTrigger: null, focus: null, marker: null, mini: null, shrink: false, speed: 3.5, walkTime: 0, running: false };
   const walk = WALK.create(E, inPoly);
   const keyMap = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   addEventListener('keydown', e => { if (keyMap[e.code] && mode === 'explore' && !E.frozen && !e.target.closest?.('input,textarea')) { E.keys[keyMap[e.code]] = 1; E.target = null; e.preventDefault(); } });
@@ -439,7 +446,9 @@
     (E.wins || []).forEach(o => { o.material.color.set(k > 0.5 ? '#bfe6ff' : k > 0.2 ? '#f0b080' : '#2a3a6a'); o.material.emissive.set(k > 0.5 ? '#bfe6ff' : k > 0.2 ? '#f0a060' : '#1a2a5a'); o.material.emissiveIntensity = 0.15 + k * 0.25; });
   }
   function setRide(kind) {
-    E.ride = kind && RIDE_SPEED[kind] ? kind : null;
+    E.ride = Object.prototype.hasOwnProperty.call(RIDE_MOTION, kind) ? kind : null;
+    E.walkTime = 0; E.running = false;
+    E.vx = E.vz = 0;
     if (E.rideObj) { E.rideObj.parent && E.rideObj.parent.remove(E.rideObj); E.rideObj = null; }
     if (E.ride && E.hero) { E.rideObj = M.buildRide(E.ride); E.hero.add(E.rideObj); }
   }
@@ -741,11 +750,20 @@
     if (E.heroPose && wantMove0 && E.onStand) E.onStand();
     const wantMove = wantMove0 && !E.heroPose;
     if (E.rideObj) E.rideObj.visible = !!ride;
-    // 원하는 속도까지 부드럽게 빨라지고, 멈출 때도 살짝 미끄러지듯 선다 (탈것은 더 미끄럽다)
-    const far = E.target && Math.hypot(E.target.x - h.position.x, E.target.z - h.position.z) > 7; E.running = !ride && !E.sneak && (E.keys.run || far || stick?.power>.89) && !E.shrink;
-    const top = E.speed * (stick ? stick.power : 1) * (E.shrink ? 0.7 : 1) * (ride ? RIDE_SPEED[ride] : E.running ? 1.55 : 1);
-    const tvx = wantMove ? mx / L * top : 0, tvz = wantMove ? mz / L * top : 0, acc = wantMove ? (ride ? 4.5 : 11) : (ride ? 3 : 14);
-    E.vx += (tvx - E.vx) * Math.min(1, dt * acc); E.vz += (tvz - E.vz) * Math.min(1, dt * acc);
+    // 약하게 밀면 계속 걸을 수 있다. 멈추거나 야생동물에게 다가가면 다시 걷기부터 시작한다.
+    const mount = RIDE_MOTION[ride], power = stick ? stick.power : 1;
+    const canRun = wantMove && !mount && !E.sneak && !E.shrink && power >= 0.8;
+    E.walkTime = canRun ? Math.min(1.6, E.walkTime + dt) : 0;
+    const ramp = canRun && E.keys.run ? 1 : Math.max(0, (E.walkTime - 1) / 0.6);
+    E.running = ramp > 0;
+    const pace = E.speed + (RUN_SPEED - E.speed) * ramp * ramp * (3 - 2 * ramp);
+    const top = power * (E.shrink ? 0.7 : 1) * (mount ? mount.speed : pace);
+    const tvx = wantMove ? mx / L * top : 0, tvz = wantMove ? mz / L * top : 0;
+    // 반대로 꺾을 때도 먼저 제동해 좁은 골목에서 관성으로 지나치지 않게 한다.
+    const braking = !wantMove || E.vx * mx + E.vz * mz < 0;
+    const response = braking ? (mount?.brake ?? 19) : (mount?.accel ?? 12);
+    const blend = E.frozen || E.heroPose ? 1 : 1 - Math.exp(-dt * response);
+    E.vx += (tvx - E.vx) * blend; E.vz += (tvz - E.vz) * blend;
     if(steering?.len!=null&&dt>0){
       // 코너에서 이전 방향의 관성 때문에 벽으로 되돌아가는 것을 막는다.
       const speed=Math.min(steering.len/dt,top,Math.max(top*.34,Math.hypot(E.vx,E.vz)));
@@ -760,6 +778,7 @@
       vel=Math.hypot(E.vx,E.vz);
     }
     const moving = Math.hypot(h.position.x-x0,h.position.z-z0)>dt*.2;
+    if (!moving) { E.walkTime = 0; E.running = false; }
     E.blockedTime=E.target&&wantMove&&!moving?(E.blockedTime||0)+dt:0;
     if(E.blockedTime>.19){
       E.blockedTime=0;
@@ -768,7 +787,7 @@
     }
     let turn = 0;
     if (moving) {
-      const want = Math.atan2(E.vx, E.vz); let d = want - h.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); const step = d * Math.min(1, dt * (ride ? 7 : 12)); h.rotation.y += step; turn = step / Math.max(dt, 1e-3);
+      const want = Math.atan2(E.vx, E.vz); let d = want - h.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); const step = d * Math.min(1, dt * (mount?.turn ?? 12)); h.rotation.y += step; turn = step / Math.max(dt, 1e-3);
       const last = E.trail[0]; if (Math.hypot(last[0] - h.position.x, last[1] - h.position.z) > 0.25) { E.trail.unshift([h.position.x, h.position.z]); E.trail.length = 80; }
     }
     E.turn = (E.turn || 0) + (turn - (E.turn || 0)) * Math.min(1, dt * 8);
@@ -776,8 +795,17 @@
     const moved = Math.hypot(h.position.x - x0, h.position.z - z0);
     const neighbor=(!moving&&!ride&&!E.heroPose)?nearbyActor(h):null;
     const gaze=attend(h,neighbor,dt,.82);
-    M.tick(h,t,moving,{dt,speed:vel/E.speed,turn:E.turn,ride,pose:E.heroPose,...gaze,...E.heroPoseOpt});
-    if (ride && E.rideObj) { const ru = E.rideObj.userData; (ru.wheels || []).forEach(w => { w.rotation.x += moved / (ru.wr || 0.25); }); if (ru.crank) ru.crank.rotation.x = h.userData.gait || 0; if (ru.deck) ru.deck.rotation.z = -E.turn * 0.06; E.rideObj.rotation.z = ride === 'skate' ? 0 : -E.turn * 0.04; }
+    M.tick(h,t,moving,{dt,speed:vel/E.speed,turn:E.turn,ride,distance:moved,pose:E.heroPose,...gaze,...E.heroPoseOpt});
+    if (ride && E.rideObj) {
+      const ru = E.rideObj.userData, bank = Math.max(-3, Math.min(3, E.turn));
+      for (const w of ru.wheels) w.rotation.x += moved / ru.wr;
+      if (ru.crank) {
+        ru.crank.rotation.x = h.userData.gait || 0;
+        for (const pedal of ru.pedals) pedal.rotation.x = -ru.crank.rotation.x;
+      }
+      if (ru.deck) ru.deck.rotation.z = -bank * 0.045;
+      else E.rideObj.rotation.z = -bank * 0.038;
+    }
     // 발밑 먼지: 걸을 때는 발걸음마다 살짝, 달리거나 탈것을 타면 더 자주
     const stepN = Math.floor((h.userData.gait || 0) / Math.PI);
     if (moving && stepN !== E.stepN) { E.stepN = stepN; if (E.running || ride || (stepN % 2 === 0)) puff(h.position.x - Math.sin(h.rotation.y) * 0.35, h.position.z - Math.cos(h.rotation.y) * 0.35, ride ? '#e9e2d4' : '#f4ecdc', ride || E.running ? 0.9 : 0.55); }

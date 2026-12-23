@@ -92,6 +92,82 @@
     bead(flower,gold,0,0,.1,.34,.34,.18,0,8);
     flower.scale.setScalar(size);
   }
+  function shoe(p,trim) {
+    bead(p,ink,0,-.343,.043,.121,.075,.177);
+    bead(p,trim,0,-.32,.11,.109,.056,.114);
+    bead(p,ivory,0,-.324,.191,.046,.027,.037);
+  }
+  // 발 디딜 곳을 먼저 정하고 허벅지와 종아리가 그 사이에서 접히도록 한다.
+  function stepLegs(root,tag,trim){
+    const u=root.userData, base=group(root), down=new T.Vector3(0,-1,0);
+    const delta=new T.Vector3(), bend=new T.Vector3(), dir=new T.Vector3();
+    const limbs=[-1,1].map(side=>{
+      const thigh=group(base), shin=group(base), foot=group(base);
+      foot.name='ankle'+side;
+      for(const part of [thigh,shin]) bead(part,ivory,0,-.108,0,.119,.192,.122);
+      const sock=group(foot,0,.343,-.043);
+      batch(sock,tag+'-shoe',p=>shoe(p,trim));
+      return {side,thigh,shin,foot};
+    });
+    base.visible=false;
+    function segment(part,end){
+      dir.subVectors(end,part.position);
+      part.scale.y=dir.length()/.216;
+      part.quaternion.setFromUnitVectors(down,dir.normalize());
+    }
+    return (o,turn,stride,run)=>{
+      const ride=o.ride, bike=ride==='bike', board=ride==='skate', g=u.gait;
+      base.visible=!!ride || (o.distance!=null && stride>.01);
+      for(const leg of u.legs)leg.visible=!base.visible;
+      if(!base.visible)return;
+      base.rotation.z=ride ? -turn*(board ? .045 : .038) : 0;
+      for(const {side:s,thigh,shin,foot} of limbs){
+        const rear=s>0;
+        foot.rotation.set(0,0,0);
+        thigh.position.set(.134*s+u.body.position.x,u.body.position.y+.411,u.body.position.z+.42*Math.sin(u.body.rotation.x));
+        if(bike){
+          foot.position.set(.147*s,.278-s*.09*Math.cos(g)+.091,.05-s*.09*Math.sin(g));
+        }else if(board){
+          // 출발할 때 뒷발로 한 번 밀고, 다시 판 위에 올려 옆으로 선다.
+          const t=u.launch, out=rear?Math.sin(t*Math.PI):0;
+          const push=out*out;
+          thigh.position.set(.031*s,u.body.position.y+.401,-.135*s);
+          foot.position.set(.026*s+.342*out,.281-.203*push,-.212*s-.259*out*Math.tanh(3.55*(t-.5)*Math.PI));
+          foot.rotation.y=(rear?1.34:.94)*(1-out);
+        }else if(ride==='kick'){
+          // 약 0.46만큼 지면을 뒤로 밀고 한 발로 활주하며 다음 발 구름을 준비한다.
+          const d=u.kickDistance;
+          const push=Math.min(.232,Math.max(-.232,d));
+          const off=Math.max(0,Math.abs(d)-.232);
+          const lift=Math.sin(Math.min(1,off/.94)*Math.PI/2)**2;
+          const z=-.058-push*Math.cos(Math.PI*.5*Math.min(1,off/3));
+          foot.position.set(rear ? .281 : -.024,rear ? .077+.153*lift*u.mv : .261,rear ? z*u.mv : .119);
+          if(rear)foot.rotation.x=lift*.18*u.mv;
+        }else{
+          // 지지 구간에서 발을 이동 거리만큼 뒤로 보내 바닥에서 미끄러지지 않게 한다.
+          const a=Math.atan2(Math.sin(g)*(-s),Math.cos(g)*(-s));
+          const contact=Math.PI*.5*(1-.52*run);
+          const swing=Math.max(0,(Math.abs(a)-contact)/(Math.PI-contact));
+          const lift=Math.sin(Math.PI*.5*swing);
+          const z=Math.min(contact,Math.abs(a))*u.stepLength/Math.PI;
+          const follow=(.065+.093*run)*Math.sin(Math.PI*swing);
+          foot.position.set(s*.134,.077+lift*lift*(.124+.095*run)*stride,
+            .043-Math.sign(a)*(z*(1-lift*lift)+follow)*stride);
+          foot.rotation.x=lift*lift*(.15+.32*run)*stride;
+        }
+        // 무릎 방향을 다리 축에 수직인 평면에 투영한다.
+        delta.subVectors(foot.position,thigh.position);
+        const half=delta.length()*.5;
+        delta.normalize();
+        bend.set(Math.sin(foot.rotation.y),0,Math.cos(foot.rotation.y));
+        bend.addScaledVector(delta,-bend.dot(delta)).normalize();
+        shin.position.lerpVectors(thigh.position,foot.position,.5)
+          .addScaledVector(bend,Math.sqrt(Math.max(0,.206*.206-half*half)));
+        segment(thigh,shin.position);
+        segment(shin,foot.position);
+      }
+    };
+  }
   function child(girl) {
     const root=M.rig({h:1.78}),u=root.userData,b=u.body,head=u.head=group(b,0,1.23);
     const top=girl?pink:blue, trim=girl?'#cb3367':navy, tag=girl?'girl':'boy';
@@ -123,6 +199,8 @@
     });
     expression(u,head,.46);
     u.child=true;
+    u.elbows=[];
+    u.stepLegs=stepLegs(root,tag,trim);
     if(girl){
       u.braid=group(head,0,.083,-.43);
       batch(u.braid,'braid',p=>{
@@ -169,12 +247,13 @@
       u.legs.push(leg); u.arms.push(arm);
       batch(leg,tag+'-leg',p=>{
         bead(p,ivory,0,-.135,0,.135,.196,.136);
-        bead(p,ink,0,-.343,.043,.121,.075,.177);
-        bead(p,trim,0,-.32,.11,.109,.056,.114);
-        bead(p,ivory,0,-.324,.191,.046,.027,.037);
+        shoe(p,trim);
       });
-      batch(arm,tag+'-arm',p=>{
-        bead(p,top,0,-.111,0,.116,.177,.12);
+      bead(arm,top,0,-.094,0,.116,.168,.12);
+      const elbow=group(arm,0,-.146);
+      u.elbows.push(elbow);
+      batch(elbow,tag+'-forearm',part=>{
+        const p=group(part,0,.146);
         put(p,M.CYL(.106,.137,.16,top),[0,-.18,0]);
         put(p,M.CYL(.138,.138,.035,trim),[0,-.247,0]);
         put(p,M.CYL(.137,.131,.037,ivory),[0,-.281,0]);
@@ -261,20 +340,24 @@
       const stride=u.mv*(free?1:0);
       u.trailTurn=(u.trailTurn||0)+(turn*stride-(u.trailTurn||0))*follow;
       if(u.head && free)u.head.rotation.y+=drift*.08*(1-u.mv)*(1-Math.min(1,Math.abs(o.look||0)*3));
-      if(u.child&&stride>0){
-        const pace=Math.sin(u.gait), run=Math.max(0,Math.min(1,(u.sp-1)/.55));
-        // 발이 앞으로 나갈 때만 살짝 들어 올리고, 어깨와 머리의 좌우 흔들림은 상쇄한다.
-        const shift=.038*pace*stride;
-        u.body.position.x=shift;
-        u.head.rotation.z-=u.body.rotation.z*.53;
-        u.head.rotation.y-=u.body.rotation.y*.68;
-        for(let i=0;i<2;i++){
-          const lift=Math.max(0,Math.cos(u.gait)*(i?1:-1));
-          u.legs[i].position.y=.42+lift*lift*(.041+run*.044)*stride;
+      if(u.child){
+        const run=Math.max(0,Math.min(1,(u.sp-1)/.6));
+        u.body.position.z=o.ride==='bike'?-.158:0;
+        u.body.position.x=.034*Math.cos(u.gait)*stride;
+        if(stride>0){
+          u.head.rotation.z-=u.body.rotation.z*.53;
+          u.head.rotation.y-=u.body.rotation.y*.68;
+          if(o.distance!=null){
+            const air=Math.sin(u.gait)**2;
+            u.body.position.y=(-.019-.045*air+run*(.153*air-.029))*stride;
+          }
         }
-      }else if(u.child){
-        u.body.position.x=0;
-        for(const leg of u.legs)leg.position.y=.42;
+        for(let i=0;i<2;i++){
+          const flex=o.distance!=null ? stride*(.17+.88*run) : 0;
+          u.arms[i].rotation.x+=flex*.38;
+          u.elbows[i].rotation.x=-flex;
+        }
+        u.stepLegs(o,turn,stride,run);
       }
       if(u.braid) {
         u.braid.rotation.x=.14+u.mv*.33+.11*swing;

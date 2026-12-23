@@ -146,7 +146,7 @@
   function person(o) {
     const R = rig({ h: 1.75 * (o.scale || 1) }), b = R.userData.body;
     const skin = o.skin || SKIN, top = o.top || '#5aa9ec', bot = o.bottom || '#f2efe8';
-    leg(R, -0.13, 0.42, 0.2, 0.1, bot, o.shoe || '#5a3a26'); leg(R, 0.13, 0.42, 0.2, 0.1, bot, o.shoe || '#5a3a26');
+    leg(R, -0.13, 0.42, 0.254, 0.1, bot, o.shoe || '#5a3a26'); leg(R, 0.13, 0.42, 0.254, 0.1, bot, o.shoe || '#5a3a26');
     if (o.skirt) put(b, CYL(0.22, 0.4, 0.38, o.skirt), [0, 0.42, 0]);
     put(b, CYL(0.25, 0.33, 0.46, top), [0, 0.66, 0]);
     if (o.coat) put(b, CYL(0.27, 0.38, 0.62, o.coat), [0, 0.6, -0.01]);
@@ -178,14 +178,32 @@
       put(gat, CYL(.274, .274, .048, '#75362d'), [0, .059, 0]);
       put(gat, SPH(.042, '#ffcc66'), [0, .061, .269]);
     }
-    if (o.beard) { put(head, CONE(0.24, 0.6, '#f4f2ee'), [0, 0.86, 0.22], 1, [Math.PI + 0.25, 0, 0]); put(head, CAP(0.05, 0.16, '#ffffff'), [-0.1, 1.06, 0.38], 1, [0, 0, 1.2]); put(head, CAP(0.05, 0.16, '#ffffff'), [0.1, 1.06, 0.38], 1, [0, 0, -1.2]); }
+    if (o.beard) {
+      // 볼에서 턱까지 길이가 다른 수염을 겹친다.
+      const beard = p => {
+        put(p,SPH(.175,'#e8e1d9'),[0,.897,.272],[1.01,1.05,.74]);
+        for (const side of [-1,1]) {
+          put(p,SPH(.127,'#fff6e8'),[side*.126,.972,.272],[.73,1.36,.79],[0,0,side*-.32]);
+          put(p,SPH(.083,'#fffdf5'),[side*.071,.892,.341],[.84,1.75,.72],[0,0,side*-.19]);
+          put(p,SPH(.078,'#fffefa'),[side*.084,1.067,.409],[1.2,.44,.61],[0,0,side*-.28]);
+        }
+        put(p,SPH(.091,'#f5ecdc'),[0,.815,.318],[.85,1.37,.79]);
+      };
+      if(window.MODELS.batchDollParts)window.MODELS.batchDollParts(head,'elder-beard',beard);
+      else beard(head);
+    }
     if (o.mustache) { put(head, CAP(0.055, 0.14, o.mustache), [-0.09, 1.07, 0.39], 1, [0, 0, 1.3]); put(head, CAP(0.055, 0.14, o.mustache), [0.09, 1.07, 0.39], 1, [0, 0, -1.3]); }
     R.userData.face = face(head, hd, { brow: o.browCol, blush: o.blush, mood: o.mood });
     if (o.glasses) { [-1, 1].forEach(s => { const gl = new T.Group(); onHead(gl, hd, s * 0.15, -0.02, 0.03); head.add(gl); put(gl, TOR(0.085, 0.014, o.glasses, Math.PI * 2, { metalness: 0.4 }), [0, 0, 0]); }); }
     if (o.whistle) put(b, SPH(0.05, '#c9c9c9', { metalness: 0.7, roughness: 0.3 }), [0.08, 0.74, 0.3]);
-    if (o.whiteBrows) { R.userData.face.keepBrows = 1; R.userData.face.brows.forEach(x => { x.visible = true; x.children[0].material = mat('#ffffff'); x.children[0].scale.set(1.3, 2, 1.2); }); }
+    if (o.whiteBrows) { R.userData.face.keepBrows = 1; R.userData.face.brows.forEach(x => { x.visible = true; x.children[0].material = mat('#ffffff'); x.children[0].geometry=geo('softBrow',()=>new T.SphereGeometry(.063,14,8)); x.children[0].scale.set(1.28,.46,.45); }); }
     // 목을 중심으로 시선을 바꾼다. 옷과 몸통은 제자리에 둔다.
     R.userData.human=o;
+    for (const {ball,hl} of R.userData.face.eyes) {
+      ball.material=mat('#311f2b',{roughness:.22});
+      // 반사광의 중심도 눈꺼풀과 함께 내려오게 한다.
+      ball.add(hl); hl.position.set(-.019,.021,.055); hl.scale.set(1.08,.86,.69);
+    }
     const neck=new T.Group();neck.position.y=1;
     b.add(neck);neck.add(head);head.position.y=-1;R.userData.neck=neck;
     R.scale.setScalar(o.scale || 1);
@@ -199,9 +217,9 @@
   B.heroGirl = () => person({ top: '#ff8fb8', skirt: '#5ab0f0', bottom: '#5ab0f0', collar: 1, bow: '#d63a3a', band: '#d63a3a', hair: 'long', hairCol: '#2a1d16' });
   B.hero = () => (HERO_G === 'girl' ? B.heroGirl : B.heroBoy)();
   B.kong = () => person({ top: '#ffd54a', skirt: '#f0566a', bottom: '#f0566a', saek: 1, collar: 1, bow: '#d63a3a', hair: 'bun', hairCol: '#3a2a22' });
-  B.elder = () => { const m = person({ top: '#f7f5ef', coat: '#f7f5ef', bottom: '#f7f5ef', hair: 'grey', gat: 1, beard: 1, mood: 'happy', whiteBrows: 1 }); put(m.userData.body, TOR(0.36, 0.04, '#3d62b8'), [0, 0.6, 0], [1, 1, 1], [Math.PI / 2, 0, 0]); return m; };
+  B.elder = () => { const m = person({ top: '#f7f5ef', coat: '#f7f5ef', bottom: '#f7f5ef', hair: 'grey', hairCol:'#d9d0c8', gat: 1, beard: 1, mood: 'normal', whiteBrows: 1 }); put(m.userData.body, TOR(0.36, 0.04, '#3d62b8'), [0, 0.6, 0], [1, 1, 1], [Math.PI / 2, 0, 0]); return m; };
   B.baker = () => person({ top: '#ffffff', apron: '#e8a24a', bottom: '#5a4a40', hat: 'chef', mustache: '#3a2a22', hair: 'short', hairCol: '#5a3a26' });
-  B.grandma = () => person({ top: '#9a6ad0', bottom: '#5a4a6a', skirt: '#5a4a6a', hair: 'bun', hairCol: '#d8d4cc', glasses: '#b8862a', mood: 'happy' });
+  B.grandma = () => person({ top: '#9a6ad0', bottom: '#5a4a6a', skirt: '#5a4a6a', hair: 'bun', hairCol: '#d8d4cc', glasses: '#b8862a', mood: 'normal' });
   B.guard = () => person({ top: '#3a5a8a', bottom: '#2a3a5a', hat: 'cap', capCol: '#2a3a5a', mustache: '#2b1d16' });
   B.coach = () => person({ top: '#e8452b', bottom: '#2a3a8a', hair: 'short', whistle: 1, band: '#ffffff' });
   B.scientist = () => person({ top: '#7ac0f0', coat: '#ffffff', bottom: '#4a5a7a', hair: 'long', hairCol: '#4a2e22', glasses: '#3a3a3a' });
@@ -606,7 +624,7 @@
       F.eyes.forEach(({ball,hl})=>{
         if(ball.userData.sy===undefined)ball.userData.sy=ball.scale.y;
         ball.scale.y=ball.userData.sy*(1-.93*blink);
-        if(hl)hl.scale.y=1-.95*blink;
+        if(hl&&hl.parent!==ball)hl.scale.y=1-.95*blink;
       });
       if (t > u.blinkAt + 0.13) u.blinkAt = t + 2 + Math.random() * 3.5;
     }
@@ -684,8 +702,22 @@
     b.scale.y = sy; b.scale.x = b.scale.z = 1 - (sy - 1) * 0.6;
     u.legs.forEach((l, i) => { l.rotation.x = legX[i % 2]; l.rotation.z = (u.base.legs[i] || 0) + legZ[i % 2]; });
     u.arms.forEach((a, i) => { a.rotation.x = armX[i % 2]; a.rotation.z = (u.base.arms[i] || 0) + armZ[i % 2]; });
-    if (u.head) (u.neck||u.head).rotation.set(headX + (k > 0.5 ? 0.04 : Math.sin(t * 0.9 + ph) * 0.03), headY, headZ);
+    if (u.head) {
+      const approach=(u.human||u.animateArt)&&!pose&&!ride;
+      const up=approach?(o.pitch||0):0;
+      const lead=approach?turn*.049*k:0;
+      (u.neck||u.head).rotation.set(headX+up+.04*k+Math.sin(t*.9+ph)*.03*(1-k),headY+lead,headZ);
+    }
     if (u.animateArt) u.animateArt(t, o, turn);
+    if ((u.human||u.animateArt) && F?.eyes) {
+      // 먼저 눈동자, 뒤이어 목과 몸통이 돌아간다. 양쪽 눈의 기준점을 매번 복구한다.
+      const gaze=pose||o.sleep||ride ? 0 : Math.max(-1,Math.min(1,(o.look||0)*2.5+turn*k*.22));
+      u.eyeTurn=(u.eyeTurn||0)+(gaze-(u.eyeTurn||0))*(1-Math.exp(-dt*18));
+      for(const {e} of F.eyes) {
+        e.userData.restX ??= e.position.x;
+        e.position.x=e.userData.restX+F.er*.19*u.eyeTurn;
+      }
+    }
     u.wings.forEach((w, i) => { w.rotation.x = Math.sin(t * (u.float ? 8 + k * 4 : 2) + ph) * 0.4 * (i ? -1 : 1); });
     if (u.tail) u.tail.rotation.z = Math.sin(t * (3 + k * 6) + ph) * (0.15 + k * 0.15);
     if (u.flame) u.flame.scale.set(1 + Math.sin(t * 13) * 0.12, 1 + Math.sin(t * 9) * 0.18, 1);
@@ -788,10 +820,28 @@
   }
   // 인물의 테두리 빛: 친구는 따뜻한 빛, 악당은 보랏빛
   const rimCache = new Map();
+  const lantern = {value:0};
   function rimMat(m, col, str) {
     const key = m.uuid + col + str; if (rimCache.has(key)) return rimCache.get(key);
     const c = m.clone();
-    c.onBeforeCompile = sh => { sh.uniforms.uRim = { value: new T.Color(col) }; sh.uniforms.uRimS = { value: str }; sh.fragmentShader = 'uniform vec3 uRim;\nuniform float uRimS;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float fr = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0); totalEmissiveRadiance += uRim * pow(fr, 2.6) * uRimS; }'); };
+    c.onBeforeCompile = sh => {
+      sh.uniforms.uRim = {value:new T.Color(col)};
+      sh.uniforms.uRimS = {value:str};
+      sh.uniforms.uLantern = str<=.3 ? lantern : {value:0};
+      sh.fragmentShader = `uniform vec3 uRim;
+uniform float uRimS, uLantern;
+` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {
+        vec3 n = normalize(normal);
+        float fr = 1.0 - clamp(dot(n, normalize(vViewPosition)), 0.0, 1.0);
+        // 화면 왼쪽 위에서 비추는 등불과 반대편 달빛. 옷의 꼭짓점 색도 보존한다.
+        float key = max(0.0, dot(n,vec3(-0.46,0.47,0.75)));
+        vec3 fill = vec3(0.145,0.135,0.193) + vec3(0.51,0.35,0.225)*key;
+        totalEmissiveRadiance += diffuseColor.rgb * uLantern * fill;
+        vec3 edge = mix(uRim, vec3(0.36,0.56,1.0), uLantern * smoothstep(-0.55,0.55,n.x));
+        totalEmissiveRadiance += edge * pow(fr,2.6) * uRimS * (1.0+0.28*uLantern);
+      }`);
+    };
     c.customProgramCacheKey = () => 'rim' + col + str;
     rimCache.set(key, c); return c;
   }
@@ -817,5 +867,12 @@
     return m;
   }
 
-  window.MODELS = { rig, face,  setHeroGender: g => { HERO_G = g === 'girl' ? 'girl' : 'boy'; }, build, buildRide, setMood, tick, mat, textTex, geo, person, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
+  function lightAnimal(root) {
+    root.traverse(o=>{
+      if(!o.isMesh||!o.material.isMeshStandardMaterial||o.material.transparent)return;
+      o.material=rimMat(o.material,'#ffc989',.115);
+      o.castShadow=true;
+    });
+  }
+  window.MODELS = { lantern, lightAnimal, rig, face,  setHeroGender: g => { HERO_G = g === 'girl' ? 'girl' : 'boy'; }, build, buildRide, setMood, tick, mat, textTex, geo, person, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
 })();

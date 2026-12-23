@@ -122,6 +122,7 @@
       }
     });
     expression(u,head,.46);
+    u.child=true;
     if(girl){
       u.braid=group(head,0,.083,-.43);
       batch(u.braid,'braid',p=>{
@@ -138,11 +139,15 @@
           blossom(g,.058,-.204,.398,.021);
         }
       });
-      lathe(u.skirt,'skirt',[[0,-.392,navy],[.4,-.392,navy],[.419,-.37,gold],[.422,-.355,ivory],[.424,-.34,blue],[.378,-.154,blue],[.266,0,navy],[0,0,blue]],16,.031);
+      lathe(u.skirt,'skirt',[[0,-.392,navy],[.4,-.392,navy],[.419,-.37,gold],[.422,-.355,ivory],[.424,-.34,blue],[.378,-.154,blue],[.321,-.111,blue],[.239,-.05,navy],[.214,0,navy],[0,0,blue]],16,.031);
     }
     batch(b,tag+'-jacket',p=>{
       put(p,M.CYL(.234,.302,.39,top),[0,.683,0]);
-      put(p,M.CYL(.294,.306,.048,trim),[0,.516,0]);
+      // 저고리 아래로 치마 주름이 삐져나오지 않게 허리 안쪽에서 주름을 모은다.
+      if(girl){
+        put(p,M.CYL(.302,.345,.062,trim,null,40),[0,.516,0]);
+        put(p,M.CYL(.342,.348,.009,gold,null,40),[0,.486,0]);
+      }else put(p,M.CYL(.294,.306,.065,trim),[0,.516,0]);
       for(const s of [-1,1]){
         bead(p,ivory,s*.084,.759,.247,.045,.174,.026,-s*.69);
         bead(p,trim,s*.121,.746,.24,.026,.17,.022,-s*.69);
@@ -251,19 +256,43 @@
       const swing=Math.sin(u.gait-.55)*u.mv, drift=Math.sin(t*2+u.phase);
       const move=o.gesture||(left?action:'');
       const pulse=left?Math.sin(left*Math.PI/.45):Math.abs(Math.sin(t*4));
-      if(u.head && !o.pose && !o.ride) u.head.rotation.y+=drift*.12*(1-u.mv);
+      const free=!o.pose&&!o.ride;
+      const follow=1-Math.exp(-Math.min(o.dt||1/60,.1)*7);
+      const stride=u.mv*(free?1:0);
+      u.trailTurn=(u.trailTurn||0)+(turn*stride-(u.trailTurn||0))*follow;
+      if(u.head && free)u.head.rotation.y+=drift*.08*(1-u.mv)*(1-Math.min(1,Math.abs(o.look||0)*3));
+      if(u.child&&stride>0){
+        const pace=Math.sin(u.gait), run=Math.max(0,Math.min(1,(u.sp-1)/.55));
+        // 발이 앞으로 나갈 때만 살짝 들어 올리고, 어깨와 머리의 좌우 흔들림은 상쇄한다.
+        const shift=.038*pace*stride;
+        u.body.position.x=shift;
+        u.head.rotation.z-=u.body.rotation.z*.53;
+        u.head.rotation.y-=u.body.rotation.y*.68;
+        for(let i=0;i<2;i++){
+          const lift=Math.max(0,Math.cos(u.gait)*(i?1:-1));
+          u.legs[i].position.y=.42+lift*lift*(.041+run*.044)*stride;
+        }
+      }else if(u.child){
+        u.body.position.x=0;
+        for(const leg of u.legs)leg.position.y=.42;
+      }
       if(u.braid) {
         u.braid.rotation.x=.14+u.mv*.33+.11*swing;
-        u.braid.rotation.z=.18*swing+.052*drift;
+        u.braid.rotation.z=.18*swing+.052*drift-.105*u.trailTurn;
       }
       if(u.skirt) {
-        u.skirt.rotation.y=.1*swing;
+        u.skirt.rotation.y=.1*swing-.058*u.trailTurn;
         u.skirt.rotation.x=o.ride==='bike'||o.pose==='sit'||o.pose==='eat'?-.72:.055*swing;
       }
       if(u.tip){
+        if(free&&!move){
+          u.body.rotation.y+=(o.look||0)*.91;
+          u.body.rotation.x+=(o.pitch||0)*.61;
+          u.body.rotation.z+=.049*drift*(1-u.mv);
+        }
         u.tip.rotation.x=.25*u.mv+.06*drift;
-        u.tip.rotation.z=turn*.09+.12*drift;
-        u.knot.rotation.z=-turn*.12+.2*drift;
+        u.tip.rotation.z=u.trailTurn*.09+.12*drift;
+        u.knot.rotation.z=-u.trailTurn*.12+.2*drift;
         u.knot.rotation.x=-.33*u.mv;
         u.sparks.rotation.y=t*1.5;
         u.sparks.position.y=.085*Math.sin(3*t);

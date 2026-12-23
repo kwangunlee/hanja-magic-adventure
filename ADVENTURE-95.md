@@ -2,6 +2,35 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 네 차례 개선 중 2차 완료 · 주인공과 주민, 관평천 동물
+
+[수정판에서 놀기](https://kwangunlee.github.io/hanja-magic-adventure-preview/) · [1차 소스](https://github.com/kwangunlee/hanja-magic-adventure/commit/f21ff59)
+
+### 화면에서 확인한 변화
+
+1차 배포본 `1ed6656`과 이번 단일 HTML에서 844×390 WebGL 화면 여덟 쌍을 확인했다. 아래 여섯 쌍은 낮은 그래픽 설정이다. 인물은 같은 카메라에서, 흰뺨검둥오리는 같은 좌표와 방향에서 비교했다. 너구리와 수달은 각각 동물을 따라가서 이동 경로에 따라 배경이 다르다.
+
+| 2차 전 | 2차 후 |
+| --- | --- |
+| ![가게 불빛 앞에서 어두운 얼굴](art/review/cast2/lantern-before.png) | ![밤에 보이는 눈동자와 옷 주름](art/review/cast2/lantern-after.png) |
+| ![주인공과 선생님의 옆모습](art/review/cast2/teacher-before.png) | ![고개를 돌린 선생님과 정돈한 수염](art/review/cast2/teacher-after.png) |
+| ![낮의 빵집 앞](art/review/cast2/boy-before.png) | ![남자아이와 붓돌이, 제빵사](art/review/cast2/boy-after.png) |
+| ![네모난 부리와 단색 날개](art/review/cast2/plumage-before.png) | ![노란 부리 끝과 청록색 거울깃](art/review/cast2/plumage-after.png) |
+| ![눈이 하얗게 빛나던 너구리](art/review/cast2/bank-before.png) | ![눈가의 무늬와 발가락, 귀가 보이는 너구리](art/review/cast2/bank-after.png) |
+| ![다리 위로 몸이 튀어나온 수달](art/review/cast2/otter-before.png) | ![열린 물길에서 헤엄치는 수달](art/review/cast2/otter-after.png) |
+
+- `js/engine.js`의 attend, nearbyActor, updateExplore에서 거리와 방향, 자세에 따라 주민과 주인공이 서로를 바라본다. 붓돌이는 멈추면 대화 상대나 주인공 쪽으로 기울어진다. drawActors와 renderFrame에서 밤의 인물 조명을 탐험 장면에 한정하고 사진 저장에도 적용한다.
+- `js/models.js`와 `js/hero-art.js`에서 주민의 눈빛과 깜빡임, 선생님의 수염과 눈썹, 신발 길이, 두 주인공의 걸음과 급회전 뒤 옷과 머리카락 움직임을 조정했다. 옆모습에서 발견한 치마 주름과 저고리의 겹침도 줄였다.
+- `js/wild.js`에서 오리와 너구리의 3D 모델을 다시 만들었다. 오리는 발을 저으며 헤엄치다 머리를 담그고, 너구리는 속도를 낮추며 냄새를 맡는다. 첫 비교에서 오리와 수달이 다리 위로 튀어나왔다. 실제 상판 폭에 따라 수면에 나올 수 있는 범위를 나누고 수달의 긴 잠수는 물속에서 다리를 건너게 했다. 수달 사진 안내 지점을 첫 등장 구간 옆 강가로 옮겼다. `js/otter.js`의 동행 종료 위치에도 같은 범위를 적용했다. 발자국 순서와 저장 형식은 유지했다.
+
+### 검수 기록과 다음 회차
+
+- `python3 dev/standalone.py /tmp/after.html`로 만든 파일과 이전 배포본을 `node tests/cast-views.js /tmp/after.html after /tmp/views` 방식으로 각각 촬영했다. 이전 파일은 두 번째 인자를 before로 준다. 고정 시간 간격으로 게임을 진행한 뒤 실제 장면을 렌더링했다. 다른 두 구도는 오리 수영과 물구나무질이다. `STANDARD=1`로 일반 그래픽의 야간 정면도 확인했다. 낮은 그래픽 야간 정면의 그리기 요청은 전후 313회, 삼각형은 342,591개에서 351,403개로 약 2.6% 증가했다.
+- `character-art`, `river-actors`, `otter-art`, `otter-motion`, `heron` 통과. 초당 20·60·120프레임 간격으로 시선과 걸음 복귀, 수달의 탐험과 촬영, 왜가리 착지를 시험했다. 각 조건에서 90초간 확인한 오리와 수달의 상판 노출은 0회였다. 강물에서 시작한 수달의 수중 통과를 각각 29·84·167프레임 확인했다. 이는 모의 시간 간격이며 기기 성능 측정값과는 다르다.
+- `lint`, `world-art`의 10개 지역·주민 22종·적 18종, `full-playthrough`의 엔딩·한자 59자, `side-quests`, `otter-story`의 사진 저장과 보고, `otter-friend`의 친밀도 5단계·동행·귀가를 확인했다. `market`은 1차와 수집물 위치, 보행 경로 26개를 대조했다. 자동 진행 중에는 매 프레임 3D 렌더링을 생략했다.
+- `players`와 `trail`에서 주인공 전환과 산길 중간 저장을 확인했다. 별도로 `node tests/preview-slots.js /tmp/before.html /tmp/after.html`에서 동일한 임시 주소로 이전판과 수정판을 차례로 열었다. 세 주인공으로 각각 입장해 이름·성별·레벨·동전·한자·잡은 곤충·가방 속 물고기와 가족판 세 키의 보존을 검사했다. 모두 별도 브라우저에서 만든 시험용 기록이다. 실제 가족의 기기나 저장에는 접근하지 않았다.
+- 자체 평가는 **96/100 유지**. 일부 근접 구도에서 붓돌이의 손이 주인공 입을 가리고 강변 뒤쪽의 멀리 있는 물체가 잘려 보인다. 휴대폰 실기기의 발열과 장시간 조작감도 미확인이다. 3차는 전투 타격감·던전·미니게임의 그래픽과 조작, 4차는 전체 진행·저장 복구·버그 수정과 종합 검수다. 이번 회차는 작업 브랜치와 별도 미리보기 저장소만 대상으로 했다.
+
 ## 네 차례 개선 중 1차 완료 · 관평동 보행로와 집
 
 [1차 수정판에서 놀기](https://kwangunlee.github.io/hanja-magic-adventure-preview/) · [이전 작업 기준](https://github.com/kwangunlee/hanja-magic-adventure/commit/a0b27558b41eb3335bbb44b18a7cfe2fc4029124)

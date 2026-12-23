@@ -674,6 +674,36 @@
   function nearest() { const h = E.hero.position; let best = null, bd = 1e9; for (const en of E.ents) { if (en.kind === 'foe' || en.kind === 'trigger' || en.hidden) continue; const d = Math.hypot(h.x - en.x, h.z - en.z); if (d < en.r && d < bd) { bd = d; best = en; } } return best; }
 
 
+  // 옆에 서면 눈이 먼저 따라가고 고개가 뒤따른다. 등 뒤를 지날 때는 정면으로 돌아온다.
+  function attend(m, target, dt, weight) {
+    const u=m.userData;
+    let yaw=0, pitch=0;
+    if (target && weight>0) {
+      const dx=target.position.x-m.position.x, dz=target.position.z-m.position.z;
+      const d=Math.hypot(dx,dz);
+      const a=Math.atan2(dx,dz)+(u.turn||0)-m.rotation.y;
+      const front=Math.max(0,Math.min(1,(Math.cos(a)+.42)*2.2));
+      const amount=front*weight*Math.min(1,d*2);
+      yaw=Math.max(-.52,Math.min(.52,Math.atan2(Math.sin(a),Math.cos(a))*.74))*amount;
+      const height=o=>o.position.y+(o.userData.h||1.7)*o.scale.y*.69;
+      pitch=Math.max(-.18,Math.min(.24,Math.atan2(height(m)-height(target),d)))*amount;
+    }
+    const mix=1-Math.exp(-dt*7.4);
+    u.gaze=(u.gaze||0)+(yaw-(u.gaze||0))*mix;
+    u.pitchTo=(u.pitchTo||0)+(pitch-(u.pitchTo||0))*mix;
+    return {look:u.gaze,pitch:u.pitchTo};
+  }
+  function nearbyActor(h) {
+    let closest=null, best=3.9;
+    for (const en of E.ents) {
+      if(en.kind!=='npc'||en.hidden||!en.obj?.visible)continue;
+      const dx=en.x-h.position.x,dz=en.z-h.position.z;
+      const d=Math.hypot(dx,dz);
+      const forward=dx*Math.sin(h.rotation.y)+dz*Math.cos(h.rotation.y);
+      if(d<best&&forward>-.32*d){closest=en.obj;best=d}
+    }
+    return closest;
+  }
   function updateExplore(dt, t) {
     const h = E.hero; if (!h) return;
     if (E.onTick) { try { E.onTick(dt, t); } catch (e) { console.warn(e); } }
@@ -738,7 +768,9 @@
     E.turn = (E.turn || 0) + (turn - (E.turn || 0)) * Math.min(1, dt * 8);
     if(E.area.slope)h.position.y=groundY(h.position.z);
     const moved = Math.hypot(h.position.x - x0, h.position.z - z0);
-    M.tick(h, t, moving, Object.assign({ dt, speed: vel / E.speed, turn: E.turn, ride, pose: E.heroPose }, E.heroPoseOpt || {}));
+    const neighbor=(!moving&&!ride&&!E.heroPose)?nearbyActor(h):null;
+    const gaze=attend(h,neighbor,dt,.82);
+    M.tick(h,t,moving,{dt,speed:vel/E.speed,turn:E.turn,ride,pose:E.heroPose,...gaze,...E.heroPoseOpt});
     if (ride && E.rideObj) { const ru = E.rideObj.userData; (ru.wheels || []).forEach(w => { w.rotation.x += moved / (ru.wr || 0.25); }); if (ru.crank) ru.crank.rotation.x = h.userData.gait || 0; if (ru.deck) ru.deck.rotation.z = -E.turn * 0.06; E.rideObj.rotation.z = ride === 'skate' ? 0 : -E.turn * 0.04; }
     // 발밑 먼지: 걸을 때는 발걸음마다 살짝, 달리거나 탈것을 타면 더 자주
     const stepN = Math.floor((h.userData.gait || 0) / Math.PI);
@@ -754,7 +786,9 @@
       let fsp = 0, ft = 0;
       if (mv) { const cap = Math.max(E.speed * 1.05, vel * 1.08) * (d > 3 ? 1.35 : 1); const sp = Math.min(d, cap * dt); fsp = sp / Math.max(dt, 1e-3); m.position.x += dx / d * sp; m.position.z += dz / d * sp; const want = Math.atan2(dx, dz) + (m.userData.turn || 0); let a = want - m.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); const st = a * Math.min(1, dt * 8); m.rotation.y += st; ft = st / Math.max(dt, 1e-3); }
       if(E.area.slope)m.position.y=groundY(m.position.z);
-      M.tick(m, t, mv && fsp > 0.3, { dt, speed: fsp / E.speed, turn: ft });
+      // 움직일 때는 앞을 보고, 멈추면 함께 이야기하는 주민 또는 주인공 쪽으로 몸을 기울인다.
+      const watch=attend(m,neighbor||h,dt,mv?0:.83);
+      M.tick(m,t,mv&&fsp>.3,{dt,speed:fsp/E.speed,turn:ft,...watch});
     });
     // 적은 돌아다니다가 가까우면 쫓아온다
     for (const en of E.ents) {
@@ -779,15 +813,17 @@
       } else if (en.kind === 'spot') { if (en.mk) { const k = (t * 0.6 + en.x) % 1; en.mk.scale.setScalar(0.6 + k * 0.9); en.mk.material.opacity = 0.8 * (1 - k); }
       } else if (en.kind === 'ride') { en.ring.rotation.z = t; en.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06); en.tag.position.y = 1.7 + Math.sin(t * 2.5) * 0.12; en.obj.rotation.y = (en.data.rot || 0.6) + Math.sin(t * 0.8) * 0.15;
       } else if (en.kind === 'npc' && en.ai) {
-        const a = en.ai; M.tick(en.obj, t, !!a.moving, Object.assign({ dt, speed: a.speed || 0.8, wave: a.wave, still: E.frozen || !!a.pose }, a.opt || {}, { pose: a.pose })); a.wave = false;
+        const a=en.ai, d=Math.hypot(en.x-h.position.x,en.z-h.position.z);
+        const look=attend(en.obj,h,dt,a.pose||a.moving?0:Math.max(0,Math.min(1,4.9-d)));
+        M.tick(en.obj,t,!!a.moving,{dt,speed:a.speed||.8,wave:a.wave,still:E.frozen||!!a.pose,...look,...a.opt,pose:a.pose});
+        a.wave=false;
         if (en.bang) en.bang.position.set(en.x, (en.obj.userData.h || 1.7) * en.obj.scale.y + 1.0 + Math.sin(t * 4) * 0.15, en.z);
       } else if (en.kind === 'npc') {
         const dxh = h.position.x - en.x, dzh = h.position.z - en.z, dn = Math.hypot(dxh, dzh), base = en.data.rot || 0, want = dn < 5.5 ? Math.atan2(dxh, dzh) + (en.obj.userData.turn || 0) : base;
         let a = want - en.obj.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); if(!E.frozen)en.obj.rotation.y+=a*(1-Math.exp(-dt*3.25));
-        const look=dn<5.5?Math.max(-.49,Math.min(.49,a))*.75:0;
-        en.gaze=(en.gaze||0)+(look-(en.gaze||0))*(1-Math.exp(-dt*8));
+        const watch=attend(en.obj,h,dt,Math.max(0,Math.min(1,5.5-dn)));
         const wave = dn < 4.5 && !en.waved; if (wave) en.waved = true; if (dn > 9) en.waved = false;
-        M.tick(en.obj,t,false,{dt,wave,look:en.gaze,still:E.frozen}); if (en.bang) en.bang.position.y = (en.obj.userData.h || 1.7) * en.obj.scale.y + 1.0 + Math.sin(t * 4) * 0.15; }
+        M.tick(en.obj,t,false,{dt,wave,...watch,still:E.frozen}); if (en.bang) en.bang.position.y = (en.obj.userData.h || 1.7) * en.obj.scale.y + 1.0 + Math.sin(t * 4) * 0.15; }
     }
     // 소품 움직임
     for (const o of E.tick) { const u = o.userData; if (u.anim) u.anim(t, dt); if (u.spin) { if (u.walk) u.spin.rotation.y += dt * 1.2; else if (u.spinOn !== false) u.spin.rotation.z += dt * 2.5; } if (u.bob) u.bob.position.y = 2.5 + Math.sin(t * 2) * 0.15; if (u.orbit) { u.orbit.rotation.y = t * 0.35; u.orbit.children.forEach((c, i) => { c.position.y = c.userData.y0 + Math.sin(t * 1.5 + i) * 0.25; }); } if (u.flicker) o.children.forEach((c, i) => { if (c.isMesh) c.scale.y = 1 + Math.sin(t * 9 + i) * 0.15; }); }
@@ -1150,15 +1186,20 @@
     } catch (e) { POST.on = false; }
   }
   const dbs = new T.Vector2();
+  // 미리보기와 사진에 같은 보조광을 쓴다. 초상화나 다른 장면에 조명이 남지 않는다.
+  function drawActors(world,camera) {
+    M.lantern.value=mode==='explore'&&world===E.scene ? window.SKY?.night()||0 : 0;
+    try { R.render(world,camera); } finally { M.lantern.value=0; }
+  }
   function renderFrame() {
     if (E.playingMini) return;
     if (E.camLook?.scene) { R.render(E.camLook.scene, cam); return; }
     cullScatter(scene);
-    if (!POST.on) { R.render(scene, cam); return; }
+    if (!POST.on) { drawActors(scene,cam); return; }
     R.getDrawingBufferSize(dbs);
     if (POST.w !== dbs.x || POST.h !== dbs.y) { POST.w = dbs.x; POST.h = dbs.y; POST.main.setSize(dbs.x, dbs.y); POST.qw = Math.max(1, dbs.x >> 2); POST.qh = Math.max(1, dbs.y >> 2); POST.a.setSize(POST.qw, POST.qh); POST.b.setSize(POST.qw, POST.qh); }
     const q = POST.quad, pass = (m, to) => { q.material = m; R.setRenderTarget(to); R.render(POST.scene, POST.cam); };
-    R.setRenderTarget(POST.main); R.render(scene, cam);
+    R.setRenderTarget(POST.main); drawActors(scene,cam);
     POST.down.uniforms.t.value = POST.main.texture; POST.down.uniforms.px.value.set(1 / dbs.x, 1 / dbs.y); pass(POST.down, POST.a);
     for (let i = 1; i <= 2; i++) { const bu = POST.blur.uniforms; bu.t.value = POST.a.texture; bu.dir.value.set(i / POST.qw, 0); pass(POST.blur, POST.b); bu.t.value = POST.b.texture; bu.dir.value.set(0, i / POST.qh); pass(POST.blur, POST.a); }
     const u = POST.fin.uniforms, want = mode === 'explore' ? (E.focus && E.focus.near ? 0.45 : 0.65) : mode === 'title' ? 0.5 : 0.3;
@@ -1184,7 +1225,7 @@
 
   window.ENGINE = {
     E, BT, TT, cam, R, tapGround, removeEnt, placeParty, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked:walk.blocked, walk,
-    get mode() { return mode; }, lowGfx, setMode(m) { mode = m; }, onOverlay(f) { overlayCb = f; }, lowEnd,
+    drawActors, get mode() { return mode; }, lowGfx, setMode(m) { mode = m; }, onOverlay(f) { overlayCb = f; }, lowEnd,
     clear() { scene = null; mode = 'none'; },
     resumeExplore() { if (E.scene) { scene = E.scene; mode = 'explore'; E.keys = {}; } },
     scene() { return scene; }

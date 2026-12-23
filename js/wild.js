@@ -53,25 +53,116 @@
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     return g;
   }
+  // 고정된 깃과 털은 관절별로 묶어 그린다. 눈 반사광만 각막과 함께 깜빡인다.
+  const part=(p,x=0,y=0,z=0)=>put(p,new T.Group(),[x,y,z]);
+  const oval=(p,c,x,y,z,a,b,d,rx=0,rz=0)=>{
+    const shape=M.geo('river-oval',()=>new T.SphereGeometry(1,14,10));
+    return put(p,new T.Mesh(shape,mat(c)),[x,y,z],[a,b,d],[rx,0,rz]);
+  };
+  function wildEye(head,x,y,z,r,tilt) {
+    const eye=part(head,x,y,z);
+    eye.rotation.y=tilt;
+    M.batchDollParts(eye,'wild-eye',p=>{
+      oval(p,'#20121b',0,0,0,.94,1,.67);
+      oval(p,'#98542b',0,-.46,.52,.59,.29,.15);
+      oval(p,'#fffbed',-.24,.31,.61,.29,.29,.11);
+      oval(p,'#ffe1be',.39,-.17,.61,.118,.118,.093);
+    });
+    eye.scale.setScalar(r);
+    eye.userData.radius=r;
+    return eye;
+  }
   function duckModel() {
-    const g = new T.Group(), b = new T.Group(); g.add(b);
-    put(b, SPH(0.22, '#6a5238'), [0, 0.12, 0], [0.9, 0.75, 1.35]); put(b, SPH(0.12, '#3a2c20'), [0, 0.16, -0.27], [1, 0.6, 1]);
-    [-1, 1].forEach(sd => put(b, SPH(0.08, '#2a6ad0', { roughness: 0.3 }), [sd * 0.17, 0.16, -0.12], [0.3, 0.5, 1]));
-    const head = new T.Group(); head.position.set(0, 0.36, 0.2); b.add(head);
-    put(head, SPH(0.11, '#5a4630'), [0, 0, 0]); put(head, SPH(0.1, '#ece2c8'), [0, -0.02, 0.03], [1.08, 0.72, 0.9]);
-    put(head, BOX(0.06, 0.035, 0.16, '#2a2a2a'), [0, -0.02, 0.15]); put(head, BOX(0.062, 0.037, 0.04, '#f2c630'), [0, -0.02, 0.22]);
-    [-1, 1].forEach(sd => put(head, SPH(0.018, '#100c0a', shiny), [sd * 0.085, 0.02, 0.05]));
-    g.userData = { b, head }; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+    const g=new T.Group(),b=part(g),head=part(b,0,.382,.216);
+    const eyes=[],feet=[],buff='#e9cd97',dark='#332331';
+    M.batchDollParts(b,'spotbill-body',p=>{
+      oval(p,'#75513b',0,.118,0,.209,.176,.355);
+      oval(p,'#ae7950',0,.126,.168,.185,.162,.207);
+      oval(p,'#c59c73',0,.244,.192,.123,.154,.119,-.24);
+      oval(p,dark,0,.189,-.308,.127,.058,.169,.24);
+      for(const side of [-1,1]){
+        oval(p,'#50332c',side*.145,.151,-.063,.077,.12,.303,.15);
+        // 접힌 날개에 흰 테두리와 짙은 청록색 거울깃이 보인다.
+        oval(p,'#ffefc9',side*.197,.149,-.127,.026,.062,.144,.17);
+        oval(p,'#16505e',side*.206,.151,-.127,.026,.046,.143,.17);
+        oval(p,'#278f8b',side*.22,.158,-.095,.014,.021,.093,.13);
+        for(let j=0;j<4;j++){
+          const z=.081-j*.055;
+          oval(p,'#d8a976',side*(.183+j*.005),.204,z,.027,.054,.085,.47);
+          oval(p,'#714832',side*(.188+j*.005),.214,z,.026,.051,.08,.47);
+        }
+        for(let j=0;j<3;j++)oval(p,'#72432b',side*(.095+.027*j),.168-j*.033,.337-.022*j,.015,.02,.011,0,side*.43);
+      }
+    });
+    M.batchDollParts(head,'spotbill-face',p=>{
+      oval(p,'#765036',0,0,0,.138,.136,.151);
+      oval(p,'#ffe6bc',0,-.037,.029,.14,.093,.135);
+      oval(p,'#45312b',0,.088,-.014,.115,.069,.132);
+      for(const s of [-1,1]){
+        oval(p,buff,.104*s,.057,.019,.035,.031,.119,-.085);
+        oval(p,'#392426',.113*s,.014,.022,.035,.024,.134,-.085);
+        oval(p,'#956341',.13*s,-.038,.031,.009,.011,.085,.03);
+      }
+      oval(p,'#31262a',0,-.034,.19,.068,.027,.115);
+      oval(p,'#1f1821',0,-.014,.19,.071,.027,.111,-.03);
+      oval(p,'#ffc632',0,-.025,.267,.066,.026,.053);
+      for(const s of [-1,1])oval(p,'#0d1017',.036*s,.008,.195,.008,.005,.013);
+    });
+    for(const s of [-1,1]){
+      eyes.push(wildEye(head,.138*s,.023,.068,.029,s*1.17));
+      const foot=part(b,s*.081,.06,-.112);
+      oval(foot,'#e88627',0,-.056,-.059,.043,.016,.084,.54);
+      feet.push(foot);
+    }
+    g.userData={b,head,eyes,feet};
+    return g;
   }
   function raccoonModel() {
-    const g = new T.Group(), b = new T.Group(); g.add(b); const fur = '#8a7a62';
-    put(b, SPH(0.26, fur), [0, 0.34, 0], [0.95, 0.85, 1.5]); put(b, SPH(0.2, '#c8b898'), [0, 0.3, 0.12], [0.8, 0.6, 1]);
-    const legs = [[-0.12, 0.2], [0.12, 0.2], [-0.12, -0.2], [0.12, -0.2]].map(([x, z]) => { const l = new T.Group(); l.position.set(x, 0.24, z); b.add(l); put(l, CAP(0.05, 0.14, '#3a3028'), [0, -0.12, 0]); return l; });
-    const head = new T.Group(); head.position.set(0, 0.45, 0.38); b.add(head);
-    put(head, SPH(0.17, fur), [0, 0, 0], [1.1, 0.95, 1]); put(head, SPH(0.08, '#e8dcc4'), [0, -0.05, 0.13], [1.2, 0.8, 1]); put(head, SPH(0.03, '#1d1714', shiny), [0, -0.03, 0.22]);
-    [-1, 1].forEach(sd => { put(head, SPH(0.07, '#2a221c'), [sd * 0.08, 0.02, 0.1], [1.2, 0.8, 0.6]); put(head, SPH(0.024, '#0c0a08', shiny), [sd * 0.08, 0.03, 0.15]).userData.eye = 1; put(head, SPH(0.06, '#3a3028'), [sd * 0.12, 0.15, -0.03], [1, 1, 0.5]); });
-    const tail = new T.Group(); tail.position.set(0, 0.36, -0.36); b.add(tail); put(tail, SPH(0.1, '#6a5a44'), [0, 0, -0.14], [0.9, 0.9, 1.9]);
-    g.userData = { b, head, legs, tail }; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+    const g=new T.Group(),b=part(g),head=part(b,0,.436,.352),tail=part(b,0,.361,-.315);
+    const fur='#996846',dark='#392431',tan='#edc48e',eyes=[],legs=[],ears=[];
+    M.batchDollParts(b,'tanuki-body',p=>{
+      oval(p,fur,0,.34,0,.252,.231,.399);
+      oval(p,'#72503a',0,.411,-.106,.23,.179,.32);
+      oval(p,tan,0,.28,.21,.177,.174,.182);
+      for(const s of [-1,1])for(let j=0;j<3;j++){
+        oval(p,'#b98956',s*(.208-j*.026),.397+j*.036,.126-j*.158,.041,.086,.111,-.64);
+      }
+    });
+    M.batchDollParts(head,'tanuki-face',p=>{
+      oval(p,fur,0,0,0,.224,.208,.2);
+      for(const s of [-1,1]){
+        oval(p,tan,.128*s,-.041,.053,.115,.105,.102,0,.32*s);
+        oval(p,dark,.118*s,.005,.126,.117,.08,.063,0,.24*s);
+        oval(p,'#ffd996',s*.093,.088,.155,.047,.019,.028,0,.2*s);
+        oval(p,'#fff0cc',.042*s,-.063,.181,.073,.054,.066);
+      }
+      oval(p,'#3c2224',0,-.041,.24,.047,.032,.029);
+      oval(p,'#cba486',-.014,-.031,.263,.012,.007,.006);
+    });
+    for(const s of [-1,1]){
+      const ear=part(head,.15*s,.138,0);
+      M.batchDollParts(ear,'tanuki-ear',p=>{
+        oval(p,dark,0,.039,0,.072,.093,.052);
+        oval(p,'#b96755',0,.042,.031,.043,.057,.026);
+      });
+      ears.push(ear);
+      eyes.push(wildEye(head,.103*s,.014,.174,.034,s*.29));
+    }
+    for(const z of [.192,-.198])for(const s of [-1,1]){
+      const leg=part(b,s*.128,.25,z);
+      M.batchDollParts(leg,'tanuki-leg',p=>{
+        oval(p,'#52352d',0,-.078,0,.067,.127,.082);
+        oval(p,dark,0,-.192,.016,.064,.054,.091);
+        for(const x of [-.025,0,.025])oval(p,'#946249',x,-.207,.086,.012,.016,.018);
+      });
+      legs.push(leg);
+    }
+    M.batchDollParts(tail,'tanuki-tail',p=>{
+      oval(p,'#855538',0,-.044,-.152,.103,.105,.207,-.2);
+      oval(p,'#49312c',0,-.092,-.307,.083,.081,.124,-.28);
+    });
+    g.userData={b,head,eyes,legs,tail,ears};
+    return g;
   }
   function blob(r) { const m = new T.Mesh(new T.CircleGeometry(r, 18), new T.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.045; return m; }
   // 하천 지킴이 선생님
@@ -98,11 +189,53 @@
   // ---------- 장면 준비 ----------
   let A = [], area = null, tagEl = null, sneakHint = 0, wake = null;
   const ROCKS = [];
+  // 수달 안내 화살표도 첫 등장 구간의 강변을 가리킨다.
+  const atBank=PTS.length?at(sOf(98.6,-1.5),WEST*5.2):{x:0,z:0};
+  // 다리의 실제 상판 폭에 회전 반경까지 남긴다. 발자국의 기준 좌표는 그대로 둔다.
+  let reaches=[];
+  function openWater(bridges){
+    let spans=[[S0,S1]];
+    for(const bridge of bridges){
+      const s=sOf(bridge.x,bridge.z), p=at(s);
+      if(Math.hypot(p.x-bridge.x,p.z-bridge.z)>bridge.len/2)continue;
+      const cross=Math.abs(bridge.rot||0)>.7;
+      const across=Math.abs(cross?p.tz:p.tx);
+      const margin=(bridge.w*.5+2.15)/Math.max(.45,across);
+      const lo=s-margin,hi=s+margin;
+      spans=spans.flatMap(([a,b])=>hi<=a||lo>=b?[[a,b]]:[[a,lo],[hi,b]].filter(([l,r])=>r-l>8));
+    }
+    return spans.length?spans:[[S0,S1]];
+  }
+  function reach(s){
+    // 강을 따라 가까운 열린 구간을 고른다. 평소에는 구간 안에서만 이동한다.
+    let near=reaches[0],best=Infinity;
+    for(const span of reaches){
+      const dist=Math.max(0,span[0]-s,s-span[1]);
+      if(dist<best){near=span;best=dist}
+    }
+    return near;
+  }
+  function surfaceS(s) {
+    const [a,b]=reach(s);
+    return T.MathUtils.clamp(s,a,b);
+  }
+  function diveEnd(w,span){
+    // 평소의 짧은 잠수는 같은 구간 안에서, 긴 잠수는 물속에서만 다리를 가로지른다.
+    for(const dir of [w.dir,-w.dir]){
+      const s=w.s+dir*span;
+      if(s===surfaceS(s)){ w.dir=dir; return s; }
+    }
+    const [a,b]=reach(w.s);
+    w.dir=w.s-a>b-w.s?-1:1;
+    return T.MathUtils.clamp(w.s+w.dir*span,a,b);
+  }
   function onScene(s, ar, S) {
     if(tagEl)tagEl.hidden=true;
     A = []; area = ar; ROCKS.length = 0; wake = null;
     if (ar.id !== 'gp' || !S.flags.p_done || !PTS.length) return;
     const E = window.ENGINE.E;
+    reaches=openWater(ar.bridges||window.GP_MAP.bridges.map(b=>({...b,w:b.w+1.2})));
+    const [start,end]=reaches[0];
     // 물 위 바위 두 개 (수달이 올라가 물고기를 먹는 자리)
     [[sOf(98.6, -1.5), -1.0], [sOf(88.6, -28.5), 1.0]].forEach(([sv, lat]) => { const p = at(sv, lat); const r = put(s, M.ROCK ? M.ROCK(0.55, '#8a8a84') : SPH(0.55, '#8a8a84'), [p.x, 0.02, p.z], [1.2, 0.5, 1]); r.receiveShadow = true; ROCKS.push({ s: sv, lat, x: p.x, z: p.z, top: 0.3 }); });
     // 물살 동그라미
@@ -110,11 +243,12 @@
     const wm = new T.InstancedMesh(ring, new T.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }), 40); wm.frustumCulled = false; wm.renderOrder = 3;
     const z0 = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 40; i++) wm.setMatrixAt(i, z0); s.add(wm); wake = { wm, life: new Float32Array(40), xz: new Float32Array(80), sc: new Float32Array(40), i: 0, m4: new T.Matrix4() };
     const add = (id, obj, st) => { obj.userData.h = { otter: 0.5, duck: 0.5, heron: 1.5, raccoon: 0.7 }[id]; const shadow=blob(id==='heron'?.3:.35);obj.add(shadow);if(id==='heron')obj.userData.shadow=shadow; s.add(obj); const en = { kind: 'animal', id, x: 0, z: 0, r: id === 'otter' ? 7 : 6, obj, w: st, hidden: true }; obj.visible = false; E.ents.push(en); A.push(en); return en; };
-    add('otter', otterModel(), { st: 'swim', s: S0 + (S1 - S0) * 0.5, dir: 1, lat: 0, t: rnd(3, 6), alarm: 0, wary: 0, y: 0, look: 0, rock: null });
-    for (let i = 0; i < 3; i++) add('duck', duckModel(), { st: 'swim', s: S0 + (S1 - S0) * (0.15 + i * 0.07), dir: i % 2 ? 1 : -1, lat: (i - 1) * 0.6, t: rnd(2, 5), alarm: 0, y: 0 });
+    add('otter', otterModel(), { st: 'swim', s: (start+end)*.5, dir: 1, lat: 0, t: rnd(3, 6), alarm: 0, wary: 0, y: 0, look: 0, rock: null });
+    for (let i = 0; i < 3; i++) add('duck', duckModel(), { st: 'swim', s: start+(end-start)*(.15+i*.29), dir: i % 2 ? 1 : -1, lat: (i - 1) * 0.6, t: rnd(2, 5), alarm: 0, y: 0 });
     { const sv = sOf(100.6, 3.5), p = at(sv, -WEST * 1.9); add('heron', HERON.build(), { st: 'stand', newPose:true, s: sv, x: p.x, z: p.z, t: rnd(4, 8), alarm: 0, away: 0, y: 0, face: Math.atan2(-WEST * p.tx, WEST * p.tz) }); }
     { const sv = S0 + (S1 - S0) * 0.7; add('raccoon', raccoonModel(), { st: 'walk', s: sv, dir: 1, lat: WEST * 5.5, t: rnd(3, 6), alarm: 0, y: 0 }); }
     // 수달 발자국 (이야기 중에만)
+    for (const en of A)if(en.id!=='heron')M.lightAnimal(en.obj);
     if (S.flags.otter_meet && !S.flags.otter_tracks) {
       const w = ensure();
       [[0.25, 2.9], [0.47, -2.9], [0.8, 2.9]].forEach(([k, lat], i) => {
@@ -219,8 +353,9 @@
     let level=-.095+bob;
     u.b.rotation.set(-.14,0,0);u.head.rotation.set(-.18,0,0);
     const stroke=(speed,width)=>{
-      if(w.s<=S0+.2)w.dir=1;
-      else if(w.s>=S1-.2)w.dir=-1;
+      const [start,end]=reach(w.s);
+      if(w.s<=start+.24)w.dir=1;
+      else if(w.s>=end-.24)w.dir=-1;
       const target=width*(.69*Math.sin(t*.87)+.31*Math.cos(t*1.49));
       const side=(target-w.lat)*1.4;
       const pace=speed*(.88+.14*Math.sin(t*2.2)+.11*Math.sin(t*4.1));
@@ -301,9 +436,9 @@
       if(w.t===0){
         w.diveTime=w.flee?4.5:rnd(2.2,3.4);
         const span=w.flee?rnd(13,17):rnd(3.5,6);
-        if(w.s+w.dir*span>S1||w.s+w.dir*span<S0)w.dir*=-1;
+        const to=diveEnd(w,span);
         const p=waterline(w.s,w.lat);
-        w.dive={from:w.s,to:w.s+w.dir*span,lat:w.lat,dx:en.x-p.x,dz:en.z-p.z,y:w.y};
+        w.dive={from:w.s,to,lat:w.lat,dx:en.x-p.x,dz:en.z-p.z,y:w.y};
         spawnWake(en.x,en.z,1.45);
       }
       w.t+=dt;
@@ -322,33 +457,79 @@
     }
     if(pose!=='dive')w.y+=(level-w.y)*(1-Math.exp(-dt*6.7));
     if(u.eyes&&u.tip)M.otterArt.animate(u,pose,dt,t,w.age,w.t,w.forceEat);
-    nightLook(en);
   }
-  function nightLook(en) {
-    const u = en.obj.userData, k = window.SKY ? window.SKY.night() : 0, on = k > 0.4;
-    if (u.glow === on) return; u.glow = on;
-    en.obj.traverse(o => { if (!o.isMesh || !o.material || !o.material.emissive || o.material.transparent) return; if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = 1; }
-      if (o.userData.eye) { o.material.emissive.set(on ? '#fff2b0' : '#000000'); o.material.emissiveIntensity = on ? 1.4 : 0; }
-      else { o.material.emissive.copy(o.material.color); o.material.emissiveIntensity = on ? 0.28 : 0; } });
+  function blink(u,t,phase) {
+    const close=Math.max(0,1-Math.abs((t+phase)%4.37-4.25)/.102);
+    for(const eye of u.eyes)eye.scale.y=eye.userData.radius*(1-.93*close);
   }
-  function duckTick(en, dt, t, d, h) {
-    const w = en.w, u = en.obj.userData; w.t -= dt;
-    const sp = w.st === 'flee' ? 3 : w.st === 'dabble' ? 0 : 0.6; w.s += w.dir * sp * dt; if (w.s > S1 || w.s < S0) { w.dir *= -1; w.s = Math.max(S0, Math.min(S1, w.s)); }
-    const p = at(w.s, w.lat + Math.sin(t * 0.4 + w.s) * 0.4); en.x = p.x; en.z = p.z; w.y = -0.02 + Math.sin(t * 2 + w.s) * 0.015;
-    const want = Math.atan2(p.tx * w.dir, p.tz * w.dir); en.obj.rotation.y += Math.atan2(Math.sin(want - en.obj.rotation.y), Math.cos(want - en.obj.rotation.y)) * Math.min(1, dt * 3);
-    u.b.rotation.x = w.st === 'dabble' ? 1.1 : 0; u.head.rotation.x = Math.sin(t * 1.3 + w.s) * 0.15;
-    if (sp > 0 && Math.random() < dt * 1.5) spawnWake(en.x, en.z, 0.6);
-    if (w.t <= 0) { if (w.st === 'flee') { w.st = 'swim'; w.t = rnd(3, 6); } else if (w.st === 'swim' && Math.random() < 0.4) { w.st = 'dabble'; w.t = rnd(1.2, 2.2); spawnWake(en.x, en.z, 0.9); } else { w.st = 'swim'; w.t = rnd(3, 7); if (Math.random() < 0.3) w.dir *= -1; } }
+  function followWater(en,dt,p,turnRate) {
+    const w=en.w, a=Math.atan2(p.tx*w.dir,p.tz*w.dir)-en.obj.rotation.y;
+    en.obj.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*(1-Math.exp(-turnRate*dt));
+    en.x=p.x;en.z=p.z;
+  }
+  function duckTick(en,dt,t) {
+    const w=en.w,u=en.obj.userData;
+    w.t-=dt;
+    const startled=w.st==='flee',dabble=w.st==='dabble';
+    const f=1-Math.exp(-dt*4.6);
+    w.pace=(w.pace??.6)+((startled?3:dabble?0:.6)-(w.pace??.6))*f;
+    w.dip=(w.dip||0)+(+dabble-(w.dip||0))*f;
+    const [a,b]=reach(w.s);
+    if(w.s<=a+.15)w.dir=1;
+    if(w.s>=b-.15)w.dir=-1;
+    w.s=T.MathUtils.clamp(w.s+w.dir*w.pace*dt,a,b);
+    const offset=w.lat+.36*Math.sin(t*.53+w.s*.41);
+    followWater(en,dt,waterline(w.s,offset),4);
+    const ph=w.paddle=(w.paddle||0)+dt*(4+w.pace*2.9),dip=ease(w.dip);
+    w.y=-.026+.014*Math.sin(t*2+w.s)-.072*dip;
+    u.b.rotation.x=1.16*dip+.026*Math.sin(ph-.8);
+    u.b.rotation.z=.048*Math.sin(ph*.5)*(1-dip);
+    u.head.rotation.x=.12*Math.sin(t*1.71+w.lat)+.31*dip;
+    u.head.rotation.y=.43*Math.sin(t*.93+w.lat*2.4)*(1-dip);
+    u.feet.forEach((foot,i)=>{foot.rotation.x=.64*Math.sin(ph+Math.PI*i)-.51*dip});
+    blink(u,t,w.lat+1);
+    w.ripples=(w.ripples||0)+dt*(w.pace+Math.abs(+dabble-w.dip)*2);
+    if(w.ripples>.51){
+      w.ripples=0;
+      spawnWake(en.x-.22*Math.sin(en.obj.rotation.y),en.z-.22*Math.cos(en.obj.rotation.y),.61);
+    }
+    if(w.t<=0){
+      if(w.st==='swim'&&Math.random()<.4) {w.st='dabble';w.t=rnd(1.2,2.2);spawnWake(en.x,en.z,.84)}
+      else {w.st='swim';w.t=rnd(3,7);if(!startled&&Math.random()<.3)w.dir*=-1}
+    }
   }
   function heronTick(en,dt,t){HERON.tick(en,dt,t,at,WEST,spawnWake)}
-  function raccoonTick(en, dt, t, d, h) {
-    const w = en.w, u = en.obj.userData; w.t -= dt; nightLook(en);
-    const sp = w.st === 'flee' ? 3.5 : w.st === 'sniff' ? 0 : 0.9; w.s += w.dir * sp * dt; if (w.s > S1 || w.s < S0) { w.dir *= -1; w.s = Math.max(S0, Math.min(S1, w.s)); }
-    const p = at(w.s, w.lat + Math.sin(w.s * 0.3) * 1.2), [x, z] = [p.x, p.z]; if (!window.ENGINE.E || true) { en.x = x; en.z = z; }
-    const want = Math.atan2(p.tx * w.dir, p.tz * w.dir); en.obj.rotation.y += Math.atan2(Math.sin(want - en.obj.rotation.y), Math.cos(want - en.obj.rotation.y)) * Math.min(1, dt * 3);
-    const ph = t * (sp > 1 ? 14 : 8); u.legs.forEach((l, i) => { l.rotation.x = sp ? Math.sin(ph + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.6 : 0; });
-    u.head.rotation.x = w.st === 'sniff' ? 0.5 + Math.sin(t * 10) * 0.08 : 0; u.tail.rotation.y = Math.sin(t * 3) * 0.3;
-    if (w.t <= 0) { if (w.st === 'flee') { w.st = 'walk'; w.t = rnd(3, 6); } else if (w.st === 'walk' && Math.random() < 0.5) { w.st = 'sniff'; w.t = rnd(1.5, 3); } else { w.st = 'walk'; w.t = rnd(3, 6); if (Math.random() < 0.35) w.dir *= -1; } }
+  function raccoonTick(en,dt,t) {
+    const w=en.w,u=en.obj.userData;
+    w.t-=dt;
+    const flee=w.st==='flee',sniff=w.st==='sniff';
+    const mix=1-Math.exp(-dt*7);
+    w.pace=(w.pace??.9)+((flee?3.5:sniff?0:.9)-(w.pace??.9))*mix;
+    w.nose=(w.nose||0)+(+sniff-(w.nose||0))*mix;
+    w.s+=w.dir*w.pace*dt;
+    if(w.s>S1||w.s<S0){w.dir*=-1;w.s=T.MathUtils.clamp(w.s,S0,S1)}
+    followWater(en,dt,waterline(w.s,w.lat+Math.sin(w.s*.3)*.92),4.1);
+    // 발을 뗀 뒤에만 발목을 올린다. 질주하거나 멈춰도 누적한 보폭을 이어 간다.
+    const move=Math.min(1,w.pace/.9),run=Math.max(0,(w.pace-.9)/2.6);
+    const phase=w.stride=(w.stride||0)+dt*move*(8.2+run*8.1);
+    u.legs.forEach((leg,i)=>{
+      const a=phase+((i===1||i===2)?Math.PI:0)+(i>1?.29:0);
+      leg.rotation.x=move*(.44+.26*run)*Math.sin(a);
+      leg.position.y=.25+move*.046*Math.max(0,Math.cos(a));
+    });
+    u.b.position.y=move*.013*Math.cos(phase*2)-.018*w.nose;
+    u.b.rotation.z=.04*move*Math.sin(phase);
+    u.head.position.y=.436-.165*w.nose-.018*move*Math.sin(2*phase-.4);
+    u.head.rotation.x=.64*w.nose+.072*Math.sin(t*9.6)*w.nose;
+    u.head.rotation.y=.186*Math.sin(t*1.85)+.17*w.nose*Math.sin(t*4.8);
+    u.tail.rotation.y=.24*Math.sin(t*3.2)+.16*Math.sin(phase-.32)*move;
+    u.tail.rotation.x=.15*run+.08*Math.sin(phase)*move;
+    u.ears.forEach((ear,i)=>ear.rotation.z=(i?1:-1)*(-.31-.22*run+.15*Math.sin(phase*.5+i)));
+    blink(u,t,.4);
+    if(w.t<=0){
+      if(w.st==='walk'&&Math.random()<.5){w.st='sniff';w.t=rnd(1.5,3)}
+      else{w.st='walk';w.t=rnd(3,6);if(!flee&&Math.random()<.35)w.dir*=-1}
+    }
   }
 
   // ---------- 머리 위 표시: 두리번(👀)과 놀람 정도 ----------
@@ -515,7 +696,7 @@
   }
   function capture() {
     try {
-      const E = window.ENGINE; E.R.render(E.E.camLook?.scene||E.E.scene, E.cam);
+      const E = window.ENGINE; E.drawActors(E.E.camLook?.scene||E.E.scene,E.cam);
       const src=E.R.domElement,cw=src.width,ch=src.height,w=480,h=300;
       const k=Math.min(cw/w,ch/h)*(E.E.camLook?.fov<22?.99:.89);
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d');
@@ -594,7 +775,7 @@
   const quests = [{ id: 'otter', title: '관평천의 수달', giver: '하천 지킴이', req: 'p_done', steps: [
     { t: '관평천 하천 지킴이 선생님을 만나자', done: 'otter_meet', at: { gp: [81, -24] } },
     { t: '물가에서 수달 발자국 3개를 찾자', done: 'otter_tracks', at: { gp: [at(S0 + (S1 - S0) * 0.25, 0).x, at(S0 + (S1 - S0) * 0.25, 0).z] } },
-    { t: '해 질 녘·새벽·밤에 수달 사진을 찍자 (두리번거릴 땐 멈추기!)', done: 'otter_photo', at: { gp: [at(S0 + (S1 - S0) * 0.5, 0).x, at(S0 + (S1 - S0) * 0.5, 0).z] } },
+    { t: '해 질 녘·새벽·밤에 수달 사진을 찍자 (두리번거릴 땐 멈추기!)', done: 'otter_photo', at: { gp: [atBank.x, atBank.z] } },
     { t: '지킴이 선생님께 사진을 보여 드리자', done: 'otter_done', at: { gp: [81, -24] } }] }];
 
   window.ENT_FN = Object.assign(window.ENT_FN || {}, { animal: interactAnimal, track: interactTrack });
@@ -602,7 +783,7 @@
 
   function hook() { const E = window.ENGINE && window.ENGINE.E; if (!E || !E.ticks) return; if (!E.ticks.includes(tick)) E.ticks.push(tick); if (!E.sceneHooks.includes(onScene)) E.sceneHooks.push(onScene); }
   hook(); setInterval(hook, 1000);
-  window.WILD = { openAlbum, present, WILD, bestOf, bestPhoto, list: () => A, startle, photo, otterModel, at, sOf, spawnWake, rocks: () => ROCKS, range: () => [S0, S1], WEST };
+  window.WILD = { openAlbum, present, WILD, bestOf, bestPhoto, list: () => A, startle, photo, otterModel, at, sOf, surfaceS, spawnWake, rocks: () => ROCKS, range: () => [S0, S1], WEST };
 
   window.GAME_PACKS = window.GAME_PACKS || [];
   window.GAME_PACKS.push({

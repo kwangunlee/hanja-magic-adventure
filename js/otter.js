@@ -102,7 +102,7 @@
     else if (v === 'stay') { stay(en); await g.run([['say', 'sudal', '알았어, 관평천에서 기다릴게!']]); }
     await showLevels();
   }
-  function stay(en) { const o = st(); o.follow = false; if (!en) return; const w = en.w, wl = W(), sv = wl.sOf(en.x, en.z), [s0, s1] = wl.range(); w.s = Math.max(s0, Math.min(s1, sv)); w.lat=0;w.rock=null;w.forceEat=false; const p = wl.at(w.s, 0); en.x = p.x; en.z = p.z; w.st = 'look'; w.t = 2; w.look = 2; w.under = false; w.y = -0.07; wl.spawnWake(en.x, en.z, 1.4); }
+  function stay(en) { const o = st(); o.follow = false; if (!en) return; const w = en.w, wl = W(), sv = wl.sOf(en.x, en.z); w.s = wl.surfaceS(sv); w.lat=0;w.rock=null;w.forceEat=false; const p = wl.at(w.s, 0); en.x = p.x; en.z = p.z; w.st = 'look'; w.t = 2; w.look = 2; w.under = false; w.y = -0.07; wl.spawnWake(en.x, en.z, 1.4); }
   async function greet(en) {
     const g = G(), td = today(); td.greet = 1; const w = en.w;
     if (w.st === 'swim' || w.st === 'look') { w.st = 'look'; w.t = 2.4; w.look = 2.4; }

@@ -268,12 +268,25 @@ body:has(.playOverlay,.prizeOverlay) #rotate{display:none}
 #stick.using{background:#164752ac;border-color:#ffe189;cursor:grabbing}
 #act{right:calc(var(--inset) + var(--pad) + 18px);min-height:52px;padding:7px 14px;max-width:45vw;word-break:keep-all;line-height:1.2}
 #act[data-bed]{animation:none;min-width:min(152px,42vw);justify-content:center;touch-action:manipulation}
-#act[data-waking]{background:#a5efdb}
+#act:not([data-waking]) #sleepClock,#act[data-waking] kbd{display:none}
+#act[data-waking]{background:#a5efdb;flex-direction:column;gap:2px;padding:5px 10px 11px}
+#sleepClock{font-size:15px;line-height:1.2;color:#114c47;white-space:nowrap}
 #act[data-waking]::after{content:"";position:absolute;left:11%;right:11%;bottom:4px;height:4px;border-radius:4px;background:#12675b;transform:scaleX(var(--remaining,1));transform-origin:left}
-#hud .mbox{z-index:3}
+/* 펼친 메뉴의 빈 여백으로도 화면을 누르고, 조이스틱은 계속 잡을 수 있게 한다. */
+#hud .mbox{z-index:3;pointer-events:none}
+#hud .mbox :is(button,#mini){pointer-events:auto}
+#hud #stick{z-index:4}
+@media(max-height:420px),(max-width:440px){
+  #hbtns .btn.ib{width:49px;height:52px;border-radius:14px;font-size:13px}
+  #hbtns .btn.ib svg{width:23px;height:23px}
+  #hbtns #hBook{width:58px}
+}
+@media(min-width:740px) and (min-height:350px) and (max-width:1110px){
+  #hud .hrow #hbtns{max-width:254px}
+}
 #heading{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#113548db;border:1px solid #ffedb0;border-radius:24px;padding:4px 11px;display:flex;align-items:center;gap:8px;color:white;font:16px Jua;pointer-events:none}
 #heading i{color:#ffdb68;font:22px/1 sans-serif}
-#hud:has(#quest[open],#shrinkTag:not([hidden])) #heading,#hud:has(.hbtns:not(.closed)) #stick,#hud:has(.hbtns:not(.closed)) #act{visibility:hidden}
+#hud:has(#quest[open],#shrinkTag:not([hidden])) #heading{visibility:hidden}
 @media(max-width:860px){#heading{left:58%}#quest:not([open]){max-width:46vw}#act kbd,.ctrlhint{display:none}}
 @media(max-height:350px){#mini{width:92px}#hud{--pad:88px}}
 @media(orientation:portrait){#heading{left:12px;top:86px;transform:none}#act{max-width:48vw;font-size:16px}}

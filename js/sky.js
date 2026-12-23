@@ -192,7 +192,7 @@
   // 새날 아침: 오늘의 요일 한자
   let weekBusy = false;
   async function weekBanner(g) {
-    const S = g.S; if (AUTO || weekBusy || !S.flags.p_done || g.depth || g.E.frozen || S.weekShown === S.day) return;
+    const S = g.S; if (AUTO || weekBusy || g.E.heroPose === 'lie' || !S.flags.p_done || g.depth || g.E.frozen || S.weekShown === S.day) return;
     weekBusy = true; S.weekShown = S.day; const w = weekOf(S), h = window.DATA.HANJA[w.ch];
     try { await g.banner(`오늘은 ${w.ch}요일!`, `${h.hun} ${h.eum}(${w.ch}) · ${w.tip}`, 2800); } finally { weekBusy = false; }
   }

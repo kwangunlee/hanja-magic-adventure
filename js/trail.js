@@ -87,6 +87,7 @@
   pad.onpointerdown=e=>{
     if(pointer!==null||E.frozen||e.button!==0)return;
     e.preventDefault();pointer=e.pointerId;pad.setPointerCapture(pointer);
+    if(E.heroPose==='lie')E.onStand();
     E.target=null;pad.classList.add('using');move(e);
   };
   pad.onpointermove=move;

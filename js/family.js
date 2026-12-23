@@ -16,7 +16,7 @@
     return s;
   }
   const hour = s => (s.time || 0) / 60;
-  function clockText(s) { const h = Math.floor(hour(s)), m = Math.floor((s.time % 60) / 10) * 10; return `${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}`; }
+  function clockText(s, precise = false) { const h = Math.floor(hour(s)), m = precise ? Math.floor(s.time % 60) : Math.floor((s.time % 60) / 10) * 10; return `${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}`; }
   function daylight(s) { const h = hour(s); if (h < 5) return 0.04; if (h < 7) return 0.04 + (h - 5) / 2 * 0.96; if (h < 17.5) return 1; if (h < 20) return 1 - (h - 17.5) / 2.5 * 0.85; if (h < 22) return 0.15 - (h - 20) / 2 * 0.11; return 0.04; }
   const isNight = s => { const h = hour(s); return h >= 20.5 || h < 5.5; };
   function newDay(s) { s.day++; s.today = {}; }
@@ -256,17 +256,24 @@
     return pos[0] === SPOT.myBed[0] && pos[1] === SPOT.myBed[1] ? bedside.slice() : pos;
   }
   function lie() {
-    const { E } = G();
+    const g = G(), E = g.E, s = ensure();
     if (E.heroPose === 'lie') { E.onStand(); return Promise.resolve(); }
     const sp = SPOT.myBed;
     E.target = null; E.vx = E.vz = 0;
     E.hero.position.set(sp[0], 0, sp[1]); E.hero.rotation.y = 0;
     E.heroPose = 'lie';
-    E.heroPoseOpt = { lieY: 0.68, sleep: false, started: performance.now(), duration: isNight(ensure()) ? 2600 : 3400 };
+    // 밤잠이 새벽을 지나도 잠든 시점의 목표 시각과 회복량을 유지한다.
+    const night = isNight(s);
+    const total = night ? (7 * 60 - s.time + 1440) % 1440 : 90;
+    E.heroPoseOpt = {
+      lieY: 0.68, sleep: false, night, total, slept: 0,
+      startTime: s.time, startEnergy: s.energy, last: performance.now() + 600
+    };
     E.onStand = () => {
       stand(bedside);
       // 일어나는 순간의 두 번째 탭이 새 잠을 시작하지 않도록 한다.
       E.bedReadyAt = performance.now() + 650;
+      g.save(); g.updateHud(); lights(s);
     };
     return Promise.resolve();
   }
@@ -284,32 +291,36 @@
     }
     if (E.heroPose !== 'lie') return;
     if (document.hidden || !document.getElementById('ov').hidden || !document.getElementById('rotate').hidden ||
-        !document.getElementById('hbtns').classList.contains('closed') || E.stick || E.target ||
+        E.stick || E.target ||
         E.keys.l || E.keys.r || E.keys.u || E.keys.d) {
       E.onStand();
       return;
     }
-    const rest = E.heroPoseOpt, night = isNight(s);
-    const elapsed = performance.now() - rest.started;
-    rest.sleep = elapsed >= 1200;
-    if (elapsed < rest.duration) return;
+    const rest = E.heroPoseOpt, now = performance.now();
+    if (now <= rest.last) return;
+    rest.sleep = true;
+    // 낮잠은 1초에 6분, 밤잠은 12분. 느린 프레임이나 화면 복귀 때 큰 도약은 막는다.
+    const seconds = Math.min(0.5, (now - rest.last) / 1000);
+    rest.last = now;
+    const before = rest.startTime + rest.slept;
+    rest.slept = Math.min(rest.total, rest.slept + seconds * (rest.night ? 12 : 6));
+    const time = rest.startTime + rest.slept;
+    if (before < 1440 && time >= 1440) newDay(s);
+    s.time = time % 1440;
+    const gain = rest.night ? 100 - rest.startEnergy : 55;
+    s.energy = Math.min(100, rest.startEnergy + gain * (rest.slept / rest.total));
+    if (rest.slept < rest.total) return;
 
-    // 먼저 자세와 입력을 복구한다. 다음 프레임에 같은 잠이 다시 시작될 수 없다.
+    // 중간에 일어나면 지난 시간과 그만큼 회복한 기운만 남고 완주 효과는 붙지 않는다.
+    if (rest.night) { s.time = 7 * 60; s.cond.well = 5; }
+    s.inkBoost = Math.max(s.inkBoost || 0, rest.night ? 5 : 2);
     E.onStand();
-    if (night) {
-      advanceTo(7 * 60);
-      s.energy = 100; s.inkBoost = Math.max(s.inkBoost || 0, 5); s.cond.well = 5;
-    } else {
-      advanceTo(s.time + 90);
-      s.energy = Math.min(100, s.energy + 55); s.inkBoost = Math.max(s.inkBoost || 0, 2);
-    }
-    g.save(); g.updateHud(); lights(s);
-    if (night) {
+    if (rest.night) {
       Object.values(fam).forEach(p => { p.evt = null; startAct(p, pick(scheduleFor(p.id, s)), s, true); });
       if (fam.mom) bark(fam.mom.en, pick(['잘 잤니? 아침 먹자~', '일어났어? 오늘도 힘내자!', '푹 잤구나! 얼굴이 반짝반짝하네.']), 3200);
       g.banner('아침 7시, 잘 잤어요!', '다음 전투 5번은 체력이 늘고 먹물을 가득 채우고 시작해요', 2600);
     } else {
-      g.banner('90분 낮잠 끝!', '기운 +55 · 다음 전투 2번 먹물 가득', 2000);
+      g.banner('90분 낮잠 끝!', `기운 ${Math.round(s.energy)} · 다음 전투 2번 먹물 가득`, 2000);
     }
   }
   async function eat(en) {

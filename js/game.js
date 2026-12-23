@@ -640,7 +640,7 @@
     if (EN.mode === 'explore' && E.marker) EN.setMarker(at ? at[0] : null, at ? at[1] : null);
   }
   function updateHud() { const n = $('#hudStats'); if (n) n.textContent = `Lv ${S.lv} · 한자 ${S.learned.length}/${D.ORDER.length} · 잎 ${Object.values(S.leaves || {}).reduce((a, b) => a + b.length, 0)} · 기운 ${typeof S.energy === 'number' ? Math.round(S.energy) : 100}${S.cond && S.cond.well > 0 ? ' · 컨디션 최고' : S.cond && S.cond.full > 0 ? ' · 든든' : ''}${window.FAM && S.flags.p_done ? ' · ' + (window.SKY ? window.SKY.weekday().ch + '요일 ' : '') + (window.SKY && S.area !== 'home' && S.area !== 'arcade' ? window.SKY.icon() + ' ' : '') + window.FAM.clockText(S) : ''}`; }
-  const actBtn = $('#act');
+  const actBtn = $('#act'), sleepClock = $('#sleepClock');
   EN.onOverlay(() => {
     if (EN.mode === 'explore') {
       const ready = !depth && !E.frozen;
@@ -650,7 +650,9 @@
       actBtn.toggleAttribute('data-waking', waking);
       if (waking) {
         const rest = E.heroPoseOpt;
-        actBtn.style.setProperty('--remaining', Math.max(0, 1 - (performance.now() - rest.started) / rest.duration));
+        actBtn.style.setProperty('--remaining', 1 - rest.slept / rest.total);
+        const info = FAM.clockText(S, true) + ' · 기운 ' + Math.round(S.energy);
+        if (sleepClock.textContent !== info) sleepClock.textContent = info;
       }
       if (n || waking) {
         const lbl = waking ? '일어나기' : n.kind === 'npc' ? `${nameOf(n.id)}에게 말 걸기` : n.kind === 'portal' ? (n.data.to === 'gp' ? '관평동으로 돌아가기' : `${n.data.label}(으)로 들어가기`) : n.kind === 'stele' ? (S.learned.includes(n.data.ch) ? '비석 읽기' : '글자 비석 조사하기') : n.kind === 'dir' ? '방위석 조사하기' : n.kind === 'obstacle' ? (S.learned.includes(n.data.need) ? `${n.data.need} 자 쓰기` : '살펴보기') : (window.LIFE && window.LIFE.label(n)) || '';
@@ -1121,7 +1123,9 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   }
   // 오른쪽 위 메뉴: 접었다 폈다 (마지막 상태를 기억)
   const menuBtn = $('#hMenu'), menuBox = $('#hbtns');
-  function setMenu(open, quiet) { menuBox.classList.toggle('closed', !open); menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); menuBtn.querySelector('span').textContent = open ? '닫기' : '메뉴'; if (open) menuBtn.classList.remove('has-dot'); try { localStorage.setItem('hanja-menu', open ? '1' : '0'); } catch (e) { } if (!quiet) AU.play('click'); }
+  function setMenu(open, quiet) {
+    if (open && E.heroPose === 'lie') E.onStand();
+    menuBox.classList.toggle('closed', !open); menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); menuBtn.querySelector('span').textContent = open ? '닫기' : '메뉴'; if (open) menuBtn.classList.remove('has-dot'); try { localStorage.setItem('hanja-menu', open ? '1' : '0'); } catch (e) { } if (!quiet) AU.play('click'); }
   menuBtn.onclick = () => setMenu(menuBox.classList.contains('closed'));
   try { setMenu(localStorage.getItem('hanja-menu') === '1', true); } catch (e) { setMenu(false, true); }
   addEventListener('keydown', e => { if (e.code === 'KeyQ' && EN.mode === 'explore' && !E.camLook && !depth && !e.target.closest?.('input,textarea') && ov.hidden) setMenu(menuBox.classList.contains('closed')); });

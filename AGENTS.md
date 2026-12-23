@@ -29,6 +29,7 @@
   - 萬 長 學 韓은 한국 획순을 확인하지 못해 순서 자유 쓰기입니다(`free`).
   - Claude 자유 대화(`js/family.js`)에서도 한자 뜻·소리는 게임 자료에 있는 것만 말하게 되어 있습니다.
 - **지도 자료** `v2/js/gpmap.js`는 생성된 파일입니다. 손으로 고치지 않습니다. OpenStreetMap(ODbL) 출처 표기를 지우지 않습니다.
+- **2부 서울 지도** `seoul/map.json`도 생성된 파일입니다(`python tools/gen_seoulmap.py`). 손으로 고치지 않고, `seoul.html` 아래쪽의 지도 출처 표기를 지우지 않습니다.
 - **아이에게 안전하게**: 무섭거나 어른스러운 내용, 개인 정보를 묻는 대사를 넣지 않습니다.
 - **주인공 성별**: 남자아이·여자아이 모두 고를 수 있습니다. 동생이 주인공을 부를 때 형·오빠·누나·언니 대신 이름(`{N}`)을 씁니다. 대사의 조사는 `{N이}` `{N가}` `{N아}` 같은 표시로 맞춥니다.
 - **새 기능은 팩으로**: 새 종류의 자리·물건은 `window.SPOT_FN[type]`, `window.ENT_FN[kind]` / `ENT_LABEL[kind]`에 등록하고, 매 장면 할 일은 `ENGINE.E.ticks`, 지역을 불러온 뒤 할 일은 `ENGINE.E.sceneHooks`에 넣습니다 (`js/sky.js`, `js/wild.js`, `js/town.js` 참고).
@@ -49,6 +50,7 @@ node tests/players.js               # 플레이어 세 칸과 남녀 주인공
 node tests/otter-friend.js          # 수달이 친밀도 → 히든 미션 → 부탁 셋 → 같이 가기 → 하룻밤
 node tests/exam-oldsave.js          # 예전 저장 불러오기 · 실전 모의고사 50문항 · 요일 · 꿀팁
 node tests/puzzles.js              # 천재 퍼즐: 답이 하나뿐인지 확인 + 화면에서 풀기 (logic·play·write·home 하나만도 가능)
+node tests/seoul-map.js            # 2부 서울 지도: 장소 카드, 끌기·확대, 南山 ↔ 火山, 휴대 전화 화면 (사진은 SM/에)
 ```
 
 `?autotest`는 대사와 쓰기를 건너뛰는 시험 모드, `?lowgfx`는 그래픽 낮춤입니다. 고친 뒤에는 세 시험이 모두 오류 없이 끝나야 합니다.

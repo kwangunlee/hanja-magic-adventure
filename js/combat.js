@@ -17,13 +17,28 @@
     const m=new T.Mesh(shape,surfaces.get(key));m.renderOrder=4;parent.add(m);
     return m;
   }
+  // 같은 모양의 파편은 색과 변환만 바꿔 표적마다 한 번에 그린다.
+  const dust=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.93,depthWrite:false,toneMapped:false});
   function show(seconds,build){
     if(skip||ENGINE.mode!=='battle')return;
     const scene=ENGINE.BT.scene,root=new T.Group();
     scene.add(root);
     const update=build(root);
-    update(0);
-    ENGINE.tween(seconds,update).then(()=>scene.remove(root));
+    const shards=root.children.filter(p=>p.geometry===gem);
+    const batch=shards.length?new T.InstancedMesh(gem,dust,shards.length):null;
+    if(batch){
+      batch.frustumCulled=false;batch.renderOrder=5;batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      for(const [i,m] of shards.entries()){batch.setColorAt(i,m.material.color);root.remove(m)}
+      root.add(batch);
+    }
+    const tick=k=>{
+      update(k);
+      if(!batch)return;
+      for(const [i,m] of shards.entries()){m.updateMatrix();batch.setMatrixAt(i,m.matrix)}
+      batch.instanceMatrix.needsUpdate=true;
+    };
+    tick(0);
+    ENGINE.tween(seconds,tick).then(()=>{scene.remove(root);batch?.dispose()});
   }
   const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
   // 공격자는 뒤꿈치에 무게를 싣고 예비동작, 내딛기, 맞닿기, 돌아오기를 순서대로 한다.
@@ -72,6 +87,10 @@
       });
     }
   }
+  // 정면에서 보이는 타격광과 바닥의 충격파를 분리한다. 재질과 도형은 전투마다 재사용한다.
+  const wave=M.geo('impactRipple',()=>new T.RingGeometry(.91,1,56));
+  const shieldRim=M.geo('wardBorder',()=>new T.TorusGeometry(1,.044,6,8));
+  const ward=M.geo('wardPane',()=>new T.CircleGeometry(1,8));
   function impact(m,el,guard=false){
     if(skip)return;
     const c=guard?gold:el==='ink'?ink:color(el);
@@ -80,22 +99,49 @@
     if(guard){start.x+=.67;start.y+=.09}
     show(reduce?.19:.43,g=>{
       g.position.copy(start);
-      const ring=add(g,hoop,c,.9);ring.rotation.y=guard?1.03:.24;
-      const shield=guard&&add(g,shell,'#92e7ff',.32);
-      const chips=Array.from({length:reduce?0:14},(_,i)=>add(g,gem,i%3?c:white,.89));
+      const halo=add(g,guard?shieldRim:hoop,guard?'#82faff':c,.94);
+      halo.rotation.y=guard?.83:.17;
+      const disc=add(g,guard?ward:wave,guard?'#3089de':c,guard?.38:.44);
+      disc.rotation.y=halo.rotation.y;
+      const crest=guard&&add(g,shieldRim,gold,.94);
+      const shield=guard&&add(g,shell,'#99eaff',.22);
+      const floor=!reduce&&add(g,wave,guard?'#65f6ff':c,.66);
+      const pieces=Array.from({length:reduce?0:16},(_,i)=>{
+        const ray=add(g,gem,i%3?c:white,.97);
+        const tip=add(g,gem,i%2?white:c,.88);
+        return {ray,tip,a:Math.PI*2*i/16+.11*Math.sin(i*41)};
+      });
+      const star=Array.from({length:reduce?0:4},(_,i)=>add(g,gem,i%2?c:white,.94));
       return k=>{
-        const grow=1-(1-k)**3;
-        const weight=smooth((1-k)*4);
-        ring.scale.setScalar((guard?.82:1.18)*grow*weight);
-        if(shield){
-          shield.scale.set(.52*weight,weight,weight);
-          shield.rotation.y=1.57;
-          ring.position.x=.24;
+        const grow=1-(1-k)**3, weight=smooth((1-k)*3);
+        // 명중 직후 잠깐 유지한 뒤 테두리 두께만 줄인다.
+        const r=(guard?.92:1.28)*(.18+.82*grow);
+        halo.scale.setScalar(r*weight);
+        disc.scale.setScalar(r*(guard?.98:.75)*weight);
+        if(floor){
+          floor.rotation.x=-Math.PI/2;
+          floor.position.y=.062-start.y;
+          floor.scale.setScalar((.22+grow*1.89)*weight);
         }
-        for(const [i,p] of chips.entries()){
-          const a=i*2.4,dx=Math.cos(a),dy=Math.sin(a),r=(.7+(i*7%5)*.16)*grow,w=(1-k)*(.15+.12*(i%2));
-          p.position.set(dx*r,dy*r+.49*k-.62*k*k,Math.sin(i*4)*grow*.61);
-          p.rotation.z=a;p.scale.set(w,w*.29,w*.32);
+        if(shield){
+          crest.rotation.y=halo.rotation.y;crest.rotation.z=Math.PI/8;
+          crest.position.set(.04,0,.04);crest.scale.setScalar(r*.81*weight);
+          shield.scale.set(.57*r,r,r).multiplyScalar(weight);
+          shield.rotation.y=1.57;
+        }
+        const fire=1-smooth((k-.11)/.51);
+        for(const [i,s] of star.entries()){
+          s.position.set(guard?.34:-.42,.04,guard?.47:.63);
+          s.rotation.z=i*Math.PI/4+.19;
+          s.scale.set((i%2?.5:.84)*fire,.081*fire,.047*fire);
+        }
+        for(const [i,{ray,tip,a}] of pieces.entries()){
+          const dx=Math.cos(a),dy=Math.sin(a),far=(.98+(i*7%5)*.22)*(guard?.84:1);
+          const d=.26+far*grow,q=.04+.05*(i%3),span=(i%2?.29:.61)*fire;
+          ray.position.set(dx*(d-span*.59),dy*(d-span*.59),.39);
+          ray.rotation.z=a;ray.scale.set(span,q*.46*fire,.035*fire);
+          tip.position.set(dx*d,dy*d+.6*k-.91*k*k,.28+Math.sin(i*4)*grow*.63);
+          tip.rotation.z=a+3*k;tip.scale.set(q,q*.44,.034).multiplyScalar(weight);
         }
       };
     });
@@ -112,12 +158,15 @@
     let kick=0,brace=0;
     if(hit){
       hit.t+=dt;
-      const k=Math.min(1,hit.t/.42),a=Math.sin(Math.PI*Math.sqrt(k))*(1-k)*1.55;
+      // 충돌 자세를 55ms 유지하고 부드럽게 되돌아온다. 피해 판정과 전투 시계는 계속 흐른다.
+      const k=Math.min(1,hit.t/.42);
+      const a=reduce?.12*(1-k):smooth(hit.t/.045)*(1-smooth((hit.t-.1)/.32));
       if(hit.guard)brace=a;else kick=a;
       if(k===1)u.reaction=null;
     }
     // tick()에서 초기화된 관절에 합성해 연타 때도 위치가 누적되지 않는다.
     if(foe){
+      b.position.x=.21*kick;
       b.rotation.x+=.045+.022*beat+.26*s-.34*kick;
       b.rotation.y+=.064*Math.sin(t*1.7+u.phase)+.11*kick;
       b.scale.y*=1+.08*s-.105*kick;
@@ -129,6 +178,7 @@
       }
     }else{
       const front=m===ENGINE.BT.party[0];
+      if(front)b.position.x=-.16*kick-.058*brace;
       b.rotation.x+=(front?.066:.032)-.24*kick+.09*brace;
       if(front){
         b.rotation.y-=.105+.04*beat;
@@ -142,5 +192,18 @@
     b.position.y+=.048*kick-.046*brace;
     b.rotation.z+=kick*(foe?-.105:.105);
   }
-  window.BATTLE_ART={strike,cast,impact,react,pose};
+  // 판정 구간과 안내 고리가 같은 시계를 쓴다. 중앙을 지날 때 완벽 방어가 된다.
+  const guardWindow={early:.55,open:.76,center:.905,close:1.05,end:1.15};
+  function guardGrade(k){
+    const w=guardWindow;
+    return k>w.open&&k<w.close?'perfect':k>w.early&&k<=w.end?'good':'miss';
+  }
+  function guardCue(el,duration){
+    const w=guardWindow;
+    const frame=(t,size,opacity)=>({offset:t/w.end,transform:'translate(-50%,-50%) scale('+(reduce?1.08:size)+')',opacity});
+    return el.querySelector('.ring').animate([frame(0,2.14,.33),frame(w.early,1.54,.7),
+      frame(w.open,1.2,1),frame(w.center,1,1),frame(w.close,.8,1),frame(w.end,.66,.28)],
+      {duration:duration*w.end,easing:'linear',fill:'forwards'});
+  }
+  window.BATTLE_ART={strike,cast,impact,react,pose,guardGrade,guardCue};
 })();

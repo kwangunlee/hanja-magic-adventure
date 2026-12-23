@@ -58,6 +58,7 @@
     if(!colors)return;
     const [dark,mid,light,accent]=colors,r=WORLD.rng(seed+id.length),sky=id==='sky',fire=id==='fire',forest=id==='forest',mount=id==='mountain';
     // 미세한 굴곡과 이음매가 있는 돌길. 가운데에는 글자와 인물 그림자를 남겨 둔다.
+    if(id==='castle')PALACE.corridor(s);
     const group=new T.Group();s.add(group);
     batch(group,'wayside-'+id,p=>{
       for(let x=-45;x<46;x+=1.64){
@@ -65,7 +66,8 @@
         const floor=sky?'#afbcd9':mount?'#817d74':forest?'#88805b':'#534061';
         const tile=sky?'#bbc4d7':mount?'#908779':forest?'#948c61':'#463553';
         const c=r()<.5?floor:tile;
-        if(!fire){
+        if(id==='castle'){r();r();r();r()} // 뒤쪽 장식의 위치는 보존한다.
+        else if(!fire){
           const half=.96+r()*.29;
           piece(p,rock,c,x,-.053,path,1.19,.103,half*1.6,0,r()*.29-.15);
           for(let j=0;j<2;j++)piece(p,rock,j?floor:tile,x+.59-j*1.16,-.061,path+(j-.5)*.75,.71,.095,half,0,r()*.21-.1);

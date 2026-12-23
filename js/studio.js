@@ -60,6 +60,13 @@
       const v=p.clone().project(cam);
       return [(v.x+1)*500,(1-v.y)*270];
     }
+    // 놀이판의 1000×540 좌표를 실제 카메라에서 수평면으로 역투영한다.
+    function onPlane(x,y,height=0){
+      cam.updateMatrixWorld();
+      const ray=vec(x/500-1,1-y/270,.5).unproject(cam).sub(cam.position);
+      if(ray.y>=-1e-7)return null;
+      return cam.position.clone().addScaledVector(ray,(height-cam.position.y)/ray.y);
+    }
     function backdrop(parent,river){
       const map=own(new T.Texture(PLAY.habitats));
       map.offset.y=river ? .506:.005;map.repeat.y=.488;map.encoding=T.sRGBEncoding;map.needsUpdate=true;
@@ -83,6 +90,6 @@
     function dispose(){
       owned.forEach(o=>o.dispose());owned.clear();renderer.renderLists.dispose();
     }
-    return {T,cv,scene,cam,own,vec,put,group,material,flat,mesh,ball,box,cylinder,rod,ring,tube,plane,texture,soft,shade,shadow,sun,light,project,draw,backdrop,dispose};
+    return {T,cv,scene,cam,own,vec,put,group,material,flat,mesh,ball,box,cylinder,rod,ring,tube,plane,texture,soft,shade,shadow,sun,light,project,onPlane,draw,backdrop,dispose};
   };
 })();

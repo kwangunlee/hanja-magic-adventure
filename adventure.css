@@ -352,3 +352,10 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
 #compass svg g{stroke:#3d382c;stroke-width:.8;stroke-linejoin:round}
 @media (max-width:860px),(pointer:coarse){#hud:not(.onHill) #compass:not([hidden]){display:block}.ctrlhint{display:none}}
 #hud:has(.hbtns:not(.closed),.tiptoast.on,#quest[open]) #compass{visibility:hidden}
+
+/* 방어 원이 겹치는 순간은 색과 글자로 함께 알린다. */
+.guard .tgt::before,.guard .tgt::after{content:'';position:absolute;inset:12px -13px;border-inline:6px solid #fff6ba;border-radius:38%;filter:drop-shadow(0 1px 2px #241539)}
+.guard .tgt::after{transform:rotate(90deg)}
+.guard.ready .tgt,.guard.ready .ring{border-color:#6fffee;box-shadow:0 0 0 3px #123553,0 0 19px #5affe6,inset 0 0 18px #63ffea}
+.guard.ready b{color:#92ffec;background:#10294de6;border-radius:22px;padding:.04em .55em;white-space:nowrap}
+@media (max-height:460px){.guard i{width:86px;height:86px}.guard b{top:48px;font-size:23px}}

@@ -1025,11 +1025,12 @@
     (th.backdrop || []).forEach(([k, x, z, sc, o]) => { const b = W.build(k, o); b.position.set(x, 0, z); b.scale.setScalar(sc || 1); s.add(b); });
     pad.renderOrder = -2;
     window.dressArena(s, town, E.S?.flags.p_rain && !E.S.flags.p_done);
+    if(partyIds.length)PALACE.battle(s,E.area?.id);
     BT.party = []; BT.foes = [];
     const ppos = [[-2.8, 0.8], [-4.55, -0.45], [-4.0, 1.65], [-5.72, -0.7], [-3.4, -2.0], [-5.0, 1.3], [-5.1, -2.4]];
     partyIds.forEach((id, i) => { const m = M.build(id); const [x, z] = ppos[i] || [-6, 0]; m.position.set(x, 0, z); m.rotation.y = 1.0 + (m.userData.turn || 0); if (i > 1) m.scale.multiplyScalar(0.85); if (id === 'bau') m.scale.multiplyScalar(0.8); s.add(m); m.userData.home = [x, z]; BT.party.push(m); });
     const n = foeIds.length;
-    const fpos = n === 1 ? [[2.8, 0]] : n === 2 ? [[1.95, 1.05], [4.14, -0.65]] : [[1.35, 1.1], [3.05, -1.15], [4.44, 1.1]];
+    const fpos = n === 1 ? [[2.8, 0]] : n === 2 ? [[1.95, 1.05], [4.14, -0.65]] : [[1.35, 1.1], [3.28, -.86], [4.78, 1.1]];
     foeIds.forEach((id, i) => { const m = M.build(id); const [x, z] = fpos[i]; m.position.set(x, 0, z); m.rotation.y = -1.0; const big = opts.boss ? 1.45 : 1; m.scale.multiplyScalar(big); s.add(m); m.userData.home = [x, z]; BT.foes.push(m); });
     scene = s;
     const asp = innerWidth / innerHeight, back = Math.max(10.5, 16.5 / asp);

@@ -2,6 +2,43 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 네 차례 개선 중 3차 완료 · 전투와 던전, 낚시와 인형뽑기
+
+[수정판에서 놀기](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html) · [낚시 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?play=fish) · [인형뽑기 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?play=claw) · [2차 소스](https://github.com/kwangunlee/hanja-magic-adventure/commit/3fa71ee)
+
+### 비교한 화면
+
+2차 미리보기 `343bdf4`와 3차 단일 HTML에서 같은 시작 상태와 시간 간격으로 실제 WebGL 화면 아홉 쌍을 비교했다. 아래는 대기 중인 전투장 한 쌍을 제외한 여덟 쌍이다. 글월나라는 844×390, 놀이판은 850×459 캔버스를 사용했다. 조작 버튼과 대사는 캔버스 바깥에 있다.
+
+| 3차 전 | 3차 후 |
+| --- | --- |
+| ![공격을 받은 먹물 기사](art/review/action3/hit-before.png) | ![불 마법의 타격광과 지면의 충격파](art/review/action3/hit-after.png) |
+| ![방어할 때의 노란 고리](art/review/action3/guard-before.png) | ![팔각 방패와 달문이 보이는 방어 장면](art/review/action3/guard-after.png) |
+| ![묵왕성 입구에서 바라본 길](art/review/action3/castle-before.png) | ![등불과 연꽃 문양이 이어지는 돌길](art/review/action3/castle-after.png) |
+| ![진입 방향에서 글자가 보이지 않던 문](art/review/action3/gate-before.png) | ![양면에 門을 새긴 성문](art/review/action3/gate-after.png) |
+| ![왼쪽을 눌러도 중앙 근처에 착수한 찌](art/review/action3/fish-before.png) | ![왼쪽에 착수하고 찌를 가리지 않는 낚싯대](art/review/action3/fish-after.png) |
+| ![감기 중인 피라미](art/review/action3/water-before.png) | ![비늘의 반사광과 휘어지는 줄, 수초](art/review/action3/water-after.png) |
+| ![정면에서 본 집게와 인형](art/review/action3/claw-before.png) | ![수직 안내선과 천 무늬, 받침대의 그림자](art/review/action3/claw-after.png) |
+| ![정면에서 드래그하고 위에서 본 집게](art/review/action3/above-before.png) | ![같은 손동작 뒤 수정된 집게 위치](art/review/action3/above-after.png) |
+
+### 수정 이유와 코드
+
+- 방어 원은 전체 시간의 57.5%에 겹쳤고 완벽 방어는 76%가 지난 뒤에 시작했다. `js/combat.js`의 guardCue와 guardGrade, `js/game.js`의 guardPrompt, `adventure.css`에서 겹치는 때를 90.5%에 맞췄다. 완벽 구간은 글자와 색으로 함께 안내한다. 키를 누른 채로 들어오는 자동 반복은 무시한다. 기존 피해량, 기회 시간, 성공 구간은 유지했다.
+- `js/combat.js`의 impact와 pose에서 짧게 밀렸다가 돌아오는 동작, 타격광, 지면 충격파와 방패를 분리했다. 파편은 표적별로 묶어서 그린 뒤 반납한다. 낮은 그래픽 옵션에서 같은 시각의 타격 장면 그리기 요청은 2차 195회, 3차 첫 시안 247회, 최종 177회였다. 평상시 전투장은 165회에서 170회로 늘었다.
+- `index.html`에 `js/palace.js`를 등록했다. `js/engine.js`의 loadBattle에서 여섯 지역별 전투 배경과 적 세 명의 간격을 조정했다. `js/wayside.js`의 adorn과 `js/world.js`의 P.gate에 묵왕성 길, 석등, 성문을 연결했다. 양면에 門이 보이며 원래 문 너비와 충돌 범위, 해제 조건은 같다. 마을의 문은 그대로다.
+- `js/studio.js`의 onPlane으로 누른 지점에서 수면이나 집게 조준면까지의 위치를 계산한다. `js/angling.js`에서 왼쪽에 던질 때 찌를 가리던 낚싯대를 옮겼다. 물고기의 꼬리 동작, 비늘의 반사광, 수초, 줄의 휘어짐을 조정했다. 다른 손가락이나 키를 떼도 처음 누른 감기가 이어진다.
+- `js/catcher.js`에서 시점 전환과 집게 이동을 분리했다. 정면에서는 수직 점선을 표시하고, 천의 무늬는 인형이 움직일 때 따라간다. 시점에 따라 집게를 직접 조준하고 세 갈래 집게의 접촉으로 잡힘과 미끄러짐을 판정한다. 동전과 보상 규칙은 유지했다.
+
+### 재현과 검수
+
+1. `python3 dev/standalone.py /tmp/after.html` 후 `node tests/action-views.js /tmp/after.html after /tmp/views`를 실행한다. 2차 HTML은 같은 방법으로 before를 쓴다. 시스템 Chromium을 쓰면 CHROME_PATH에 실행 파일을 지정한다. 기본은 가로·낮은 그래픽이며 `PORTRAIT=1`과 `STANDARD=1`로 세로, 일반 그래픽을 따로 확인했다.
+2. 1000×540 놀이판에서 정해진 한 지점과 두 드래그를 재생했다. 이전판의 찌 착수점 오차는 121.14, 정면과 위에서 본 집게의 이동 오차는 17.37과 4.39였다. 수정판의 가로와 세로에서는 세 경우 모두 소수점 둘째 자리로 0.00이었다. 조준 가능한 범위 안의 표본이며 가장자리는 이동 제한을 적용한다.
+3. `node tests/combat-cues.js`로 일반·동작 줄이기 설정과 20·60·120fps의 모의 시간 간격에서 밀림과 복귀, 효과 정리, 방어 판정 경계를 확인했다. 실제 브라우저 입력 처리기에서도 빗나감·보통·완벽·보통 순서로 판정을 확인했다.
+4. `node tests/fishing.js`의 1,236개 조건과 `playroom`의 입질 실패·줄 끊김·감기·집게 빈손과 미끄러짐·취소·성공·가방·저장·어항 검사를 통과했다. 첫 시안에서 집게 안내선이 열리지 않던 변수 참조를 바로잡고 다시 실행했다.
+5. `lint`, `world-art`의 10개 지역·주민 22종·적 18종, `full-playthrough`의 엔딩과 한자 59자, `side-quests`, `otter-story`와 `byways` 여섯 곳을 확인했다. 자동 진행에서는 매 프레임 장면과 초상화를 그리는 작업을 생략했다. 별도로 두 단일 HTML을 `tests/preview-slots.js`로 열어 세 주인공의 이름·성별·레벨·동전·한자·곤충·물고기와 가족판 세 키를 대조했다. 격리된 시험용 기록만 사용했다.
+
+자체 평가는 **96/100 유지**. 실제 휴대폰에서 장시간 조작했을 때의 발열과 입력 지연, 아이들이 방어 신호를 이해하는지와 던전 탐색의 재미는 더 확인해야 한다. 다음 **4차**는 전체 진행·저장 복구·버그 수정과 네 회차 종합 검수다. 가족판과 main은 변경하거나 병합하지 않는다.
+
 ## 네 차례 개선 중 2차 완료 · 주인공과 주민, 관평천 동물
 
 [수정판에서 놀기](https://kwangunlee.github.io/hanja-magic-adventure-preview/) · [1차 소스](https://github.com/kwangunlee/hanja-magic-adventure/commit/f21ff59)

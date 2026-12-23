@@ -875,12 +875,20 @@
       const p = pos(EN.BT.party[0], 0.55), el = document.createElement('div'); el.className = 'guard' + (big ? ' big' : '');
       el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.innerHTML = '<i class="tgt"></i><i class="ring"></i><b>막기!</b>'; document.body.appendChild(el);
       const T0 = performance.now(), Dur = big ? 1000 : 950; let done = false;
-      const judge = ts => { const k = ((ts || performance.now()) - T0) / Dur; return k > 0.76 && k < 1.05 ? 'perfect' : k > 0.55 && k <= 1.15 ? 'good' : 'miss'; };
-      const finish = r => { if (done) return; done = true; removeEventListener('pointerdown', onP, true); removeEventListener('keydown', onK, true); el.classList.add(r); el.querySelector('b').textContent = r === 'perfect' ? '완벽!' : r === 'good' ? '좋아!' : '앗!'; setTimeout(() => el.remove(), 420); res(r); };
-      const onP = e => { e.preventDefault(); e.stopPropagation(); finish(judge(e.timeStamp)); };
-      const onK = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); finish(judge(e.timeStamp)); } };
+      const judge=ts=>BATTLE_ART.guardGrade(((ts||performance.now())-T0)/Dur);
+      const cue=BATTLE_ART.guardCue(el,Dur);
+      const mark=()=>{
+        if(done)return;
+        const grade=judge();
+        el.classList.toggle('ready',grade==='perfect');
+        el.querySelector('b').textContent=grade==='perfect'?'지금!':'막기!';
+        requestAnimationFrame(mark);
+      };
+      requestAnimationFrame(mark);
+      const finish = r => { if (done) return; done = true; cue.cancel(); el.querySelector('.ring').hidden=true; el.classList.remove('ready'); removeEventListener('pointerdown', onP, true); removeEventListener('keydown', onK, true); el.classList.add(r); el.querySelector('b').textContent = r === 'perfect' ? '완벽!' : r === 'good' ? '좋아!' : '앗!'; setTimeout(() => el.remove(), 420); res(r); };
+      const onP = e => { if(e.button!==0)return; e.preventDefault(); e.stopPropagation(); finish(judge(e.timeStamp)); };
+      const onK = e => { if(e.repeat)return; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); finish(judge(e.timeStamp)); } };
       addEventListener('pointerdown', onP, true); addEventListener('keydown', onK, true);
-      el.querySelector('.ring').animate([{ transform: 'translate(-50%,-50%) scale(2.8)', opacity: 0.35 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.8)', opacity: 0.4 }], { duration: Dur * 1.15, easing: 'linear', fill: 'forwards' });
       setTimeout(() => finish('miss'), Dur * 1.2);
     });
   }

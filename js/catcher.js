@@ -39,7 +39,10 @@
     const gloss=material(base,{roughness:.18}),milk=material(cream,{roughness:.28});
     const chrome=material('#bfd9ea',{metalness:.34,roughness:.21});
     const bulb=flat('#fff9cf'),rim=flat(accent),glass=material('#b4e9ff',{opacity:.11,transparent:true,depthWrite:false,side:T.DoubleSide});
-    light('#fff6ff','#fecadf');
+    // 솜의 흰 부분과 도기의 하이라이트가 함께 날아가지 않도록 밝기를 나눈다.
+    scene.add(new T.HemisphereLight('#f4f6ff','#ffc4bf',.54));
+    s.sun('#fff4de',.82,-4,6,4);
+    s.sun('#c3eaff',.64,3,4,-4);
     scene.background=new T.Color(dark);
     const sky=texture(1024,512,(c,w,h)=>{
       c.fillStyle=PLAY.grad(c,0,h,dark,base,pastel);c.fillRect(0,0,w,h);
@@ -47,7 +50,18 @@
       for(let i=0;i<19;i++)PLAY.ellipse(c,i*61,513-i%3*21,102,88,'#fff5daaa');
     });
     plane(scene,flat('white',{map:sky}),0,2.8,-3.49,12,7);
-    box(scene,pastel,0,-.19,0,11.9,.36,7);
+    // 퀼팅 받침과 배출구 둘레에 들어오는 간접 조명
+    const quilt=texture(1024,512,(c,w,h)=>{
+      c.fillStyle=base;c.fillRect(0,0,w,h);
+      for(let row=-1;row<10;row++)for(let i=-1;i<13;i++){
+        const x=96*i+(row%2)*48,y=64*row;
+        const fade=c.createRadialGradient(x-6,y-9,4,x,y,64);
+        fade.addColorStop(0,pastel);fade.addColorStop(1,base);
+        c.fillStyle=fade;c.fillRect(x-48,y-32,96,64);
+        c.strokeStyle='#fff6ce84';c.lineWidth=2;c.setLineDash([5,4]);c.strokeRect(x-46,y-30,92,60);
+      }
+    });
+    box(scene,material('white',{map:quilt,roughness:.82}),0,-.19,0,11.9,.36,7);
     for(const k of [-1,1]){
       box(scene,glass,k*5.31,2,0,.04,5,6.1);
       for(const z of [-3.25,2.6]){
@@ -94,21 +108,32 @@
       PLAY.label(c,'선물 받는 곳',192,68,54,'#fff7c9');
     });
     plane(chute,flat('white',{map:sign}),0,.33,1.09,1.72,.43);
+    const led=flat(accent,{transparent:true,opacity:.9});
+    ring(chute,led,0,.69,0,.86,.024).rotation.x=pi/2;
+    const trim=material('#ffe39b',{metalness:.28,roughness:.36});
     const toys=LIFE_DATA.MACHINES[mid].set.map((id,i)=>{
       const [x,z]=places[i],y=z<0 ? .51:.08;
       const pad=group(scene,x,y,z);
-      cylinder(pad,milk,0,-.11,0,1,.19);
+      shadow(scene,x,.004,z,2.85,2.51);
+      cylinder(pad,trim,0,-.135,0,1,.16);
+      cylinder(pad,milk,0,-.046,0,.947,.089);
+      ring(pad,gloss,0,-.018,0,.867,.021).rotation.x=pi/2;
       cylinder(pad,gloss,0,-.38,0,.96,.4);
       ring(pad,rim,0,-.17,0,.99,.037).rotation.x=pi/2;
-      shadow(pad,0,.007,.04,1.98,1.68);
+      shadow(pad,0,.011,.04,1.98,1.68);
       const toy=TOYS.doll(id);
       // 짧은 보풀과 가장자리의 부드러운 역광
       const felt=material('white',{vertexColors:true,roughness:.96});
       felt.onBeforeCompile=shader=>{
-        shader.fragmentShader=shader.fragmentShader.replace('#include <output_fragment>',`
-          float fiber=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);
-          outgoingLight*=.79+.18*fiber;
-          outgoingLight+=vec3(.13,.09,.07)*pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
+        // 섬유 무늬를 인형 표면에 붙여 시점 변경과 흔들림에도 보풀이 따라간다.
+        shader.vertexShader='varying vec3 stitch;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+          stitch=position;`);
+        shader.fragmentShader='varying vec3 stitch;\n'+shader.fragmentShader.replace('#include <output_fragment>',`
+          vec3 q=fract(floor(stitch*155.)*vec3(.1031,.11369,.13787));
+          q+=dot(q,q.yzx+19.19);
+          float fiber=fract((q.x+q.y)*q.z);
+          outgoingLight*=.79+.12*fiber;
+          outgoingLight+=vec3(.15,.086,.057)*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
           #include <output_fragment>`);
       };
       toy.children[0].material=felt;
@@ -126,6 +151,10 @@
     for(const z of [-.16,.16])rod(rail,chrome,[-6,4.41,z],[6,4.41,z],.075);
     box(rail,gloss,0,4.61,0,12,.32,.47);
     box(rail,rim,0,4.54,.248,12,.061,.04);
+    const lamps=new T.InstancedMesh(own(new T.SphereGeometry(1,8,6)),bulb,28);
+    own(lamps);
+    for(let i=0;i<28;i++)lamps.setMatrixAt(i,new T.Matrix4().makeScale(.051,.051,.034).setPosition(i*.4-5.4,4.654,.238));
+    rail.add(lamps);
     const car=group(rail);
     box(car,chrome,0,4.33,0,1,.36,.68);
     for(const x of [-.31,.31])ball(car,dark,x,4.42,.33,.108);
@@ -151,6 +180,7 @@
     }
     function place(x,y,z,grip,sway,above,load){
       rail.visible=!above;
+      led.opacity=.64+.34*Math.cos(x*4);
       rail.position.z=z;car.position.x=x;head.position.y=y;
       head.rotation.z=sway;
       cable.position.y=(4.34+y)/2;cable.scale.y=Math.max(.02,4.35-y);
@@ -168,7 +198,7 @@
     return open({three:true,kind:'machine',title:data.name,sub:demo?'무료 체험':'동전 '+s.coins+'개 · 성공하면 '+data.cost+'개 사용',action:'뽑기!',cancel:null,
       controls:'<div class="railPad" aria-label="집게 이동"><i></i></div><button data-view aria-label="시점 전환">위에서</button>'},
     ({g,cv,stage,find,btn,finish,listen,message,point})=>{
-      const {cam,scene,flat,box,group,ring}=stage,{stars,toys,place}=cabinet(stage,mid);
+      const {T,own,cam,scene,flat,box,group,ring}=stage,{stars,toys,place}=cabinet(stage,mid);
       const pad=find('.railPad'),view=find('[data-view]'),target=group(scene);
       const line=flat('#fffba9',{depthTest:false,transparent:true,opacity:.94,depthWrite:false});
       const edgeLine=flat('#593047',{depthTest:false,transparent:true,opacity:.76,depthWrite:false});
@@ -179,12 +209,20 @@
         box(target,line,0,0,k*.42,.04,.03,.2);
       }
       target.children.forEach(m=>m.renderOrder=m.material===edgeLine?8:9);
+      // 정면에서도 집게가 어느 줄 위에 떠 있는지 수직 점선으로 보여 준다.
+      const guide=group(scene);
+      const dash=flat('#fff8a4',{transparent:true,opacity:.94,depthWrite:false});
+      const spot=ring(guide,dash,0,.075,0,.27,.028);spot.rotation.x=pi/2;
+      const dots=own(new T.InstancedMesh(own(new T.CylinderGeometry(.014,.014,.082,6)),dash,13));
+      for(let i=0;i<13;i++)dots.setMatrixAt(i,new T.Matrix4().makeTranslation(0,.16+i*.154,0));
+      guide.add(dots);
       const can=demo||(s.coins>=data.cost&&s.bag.length<LIFE.BAG_MAX);
       const core=s.diff==='easy'?.44:.36,peak=3.68,keys=new Set();
       let index=-1,x=.4,z=0,y=peak,age=0,state='aim',fromX,fromZ,distance=Infinity;
       let hold=contact(null),swing=0,speed=0;
       let stick=null,drag=null,dx=0,dz=0,above=false,angle=0,follow=0,delay=0;
-      function release(){keys.clear();drag=null;stick=null;dx=dz=0;pad.firstChild.style.transform=''}
+      function stopPad(){stick=null;dx=dz=0;pad.firstChild.style.transform=''}
+      function release(){keys.clear();drag=null;stopPad()}
       const next=n=>{state=n;age=0;cv.dataset.state=n};
       function ready(hint){
         next('aim');view.disabled=false;btn.disabled=!can;
@@ -202,17 +240,19 @@
         const n=Math.max(1,Math.hypot(dx,dz));dx/=n;dz/=n;
         pad.firstChild.style.transform='translate('+dx*r+'px,'+dz*r+'px)';
       }
-      pad.onpointerdown=e=>{if(state==='aim'){stick=e.pointerId;pad.setPointerCapture(stick);slide(e)}};
-      pad.onpointermove=slide;pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=release;
-      view.onclick=()=>{above=!above;view.textContent=above?'앞에서':'위에서';move(x,z);btn.focus({preventScroll:true})};
+      pad.onpointerdown=e=>{if(state==='aim'&&stick===null&&!drag&&e.button===0){stick=e.pointerId;pad.setPointerCapture(stick);slide(e)}};
+      pad.onpointermove=slide;pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===stick)stopPad()};
+      view.onclick=()=>{release();above=!above;view.textContent=above?'앞에서':'위에서';move(x,z);btn.focus({preventScroll:true})};
       listen(cv,'pointerdown',e=>{
-        if(state!=='aim'||drag)return;
-        const [a,b]=point(e);drag={id:e.pointerId,a,b,x,z};cv.setPointerCapture(e.pointerId);
+        if(state!=='aim'||drag||stick!==null||e.button!==0)return;
+        const from=stage.onPlane(...point(e),1.5);
+        if(!from)return;
+        drag={id:e.pointerId,from,x,z};cv.setPointerCapture(e.pointerId);
       });
       listen(cv,'pointermove',e=>{
         if(drag?.id!==e.pointerId)return;
-        const [a,b]=point(e);
-        move(drag.x+(a-drag.a)*.013,drag.z+(b-drag.b)*.013);
+        const to=stage.onPlane(...point(e),1.5);
+        if(to)move(drag.x+to.x-drag.from.x,drag.z+to.z-drag.from.z);
       });
       for(const ev of ['pointerup','pointercancel','lostpointercapture'])listen(cv,ev,e=>{if(e.pointerId===drag?.id)drag=null});
       function drop(){
@@ -301,12 +341,13 @@
           }
           stars.forEach((o,i)=>o.rotation.z=.24*Math.sin(t*1.4+i));
           const smooth=1-Math.exp(-dt*7);
-          angle+=((above?1:0)-angle)*smooth;
+          if(!drag)angle+=((above?1:0)-angle)*smooth;
           follow+=((held||state==='release'?1:0)-follow)*smooth;
           place(x,y,z,grip,sway,angle>.34,load);
           target.visible=state==='aim';target.position.set(x,1.5,z);
-          cam.position.set(x*.32*(1-angle),5.48+5.35*angle-.97*follow,9.65-9.6*angle-1.12*follow);
-          cam.lookAt(x*(.08+.45*follow)*(1-angle),1.61*(1-angle)+.29*follow,0);
+          guide.visible=state==='aim'&&angle<.62;guide.position.set(x,0,z);
+          cam.position.set(x*.32*follow*(1-angle),5.48+5.35*angle-.97*follow,9.65-9.6*angle-1.12*follow);
+          cam.lookAt(x*.53*follow*(1-angle),1.61*(1-angle)+.29*follow,0);
         }
       };
     });

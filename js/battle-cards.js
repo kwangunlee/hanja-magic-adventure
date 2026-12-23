@@ -11,12 +11,11 @@
   ].map(([name,color,kinds,path]) => ({name,color,kinds:kinds.split(' '),
     icon:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'}));
   const group = c => groups.find(g => g.kinds.includes(D.HANJA[c].k));
-  const attack = c => c === '水力' || group(c) === groups[0];
-  const surge = {k:'atk',el:'水',name:'수력',cost:4,pow:38,all:1,desc:'흐르는 물의 힘으로 모든 적을 치고, 다음 한 번의 피해를 줄여요. 두 글자를 다 쓰면 먹물이 들어요.'};
-  const spell = c => c === '水力' ? surge : D.HANJA[c];
+  const attack = c => !!WORDS.words[c] || group(c) === groups[0];
+  const spell = c => WORDS.words[c] || D.HANJA[c];
   function explain(ch,b,target,element) {
     const h=spell(ch), hit=attack(ch);
-    const notes=[ch==='水力'?'두 글자 공격':group(ch).name, '먹물 '+h.cost];
+    const notes=[h.key?'단어 공격':group(ch).name, '먹물 '+h.cost];
     if (h.pow) notes.push('기본 위력 '+h.pow+(h.hits?' × '+h.hits:''));
     if (h.k==='heal') notes.push('최대 체력의 '+Math.round(h.pct*100)+'%');
     if (h.k==='atk' && !h.all && target) {
@@ -26,7 +25,7 @@
     }
     if (hit && (b.big>1 || b.power)) notes.push('강화 '+b.big*(b.power?1.5:1)+'배');
     const extra=hit?'':(b.hp===b.max && h.k==='heal'?'지금은 체력이 가득 찼어요.':'뒤이어 공격할 수 있어요.');
-    return {summary:notes.join(' · '),desc:h.desc.split('탐험')[0].trim(),extra};
+    return {summary:notes.join(' · '),desc:h.desc.split('탐험')[0].trim(),extra:h.key?h.meaning:extra};
   }
   function shelves(list,card) {
     return groups.map(g => {

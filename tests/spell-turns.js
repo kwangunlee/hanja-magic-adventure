@@ -48,7 +48,8 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
     const cast=async c=>{await tap(card(c));await draw(c)};
     await start();
     assert.deepEqual(await p.locator('.rackName').allTextContents(),['공격','강화','상태','회복']);
-    await tap('#surge');await draw('水');await p.waitForSelector('#wCancel');await tap('#wCancel');
+    await tap('#wordMix');await tap('[data-letter="水"]');await tap('[data-letter="力"]');await tap('#compose');
+    await tap('#castWord');await draw('水');await p.waitForSelector('#wCancel');await tap('#wCancel');
     await turn(1,4,76,210);await tap('#surge');await draw('水');await draw('力');
     await turn(2,2,73,53); // 水力 38 × 1.725 × 1.2 × 2 / 방패로 11 → 3
     await start();await cast('水');await turn(2,4,65,102);

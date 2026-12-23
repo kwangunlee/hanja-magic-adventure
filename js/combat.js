@@ -115,32 +115,39 @@
       };
     });
   }
-  // 水力의 두 물결은 글자가 닿는 순간(.56초)에 하나로 합쳐진다.
-  function tide(hero,targets){
+  // 띠와 입자들은 실제 3D 공간을 돈다. 물결의 마루와 회오리는 마당 높이를 기준으로 잡는다.
+  function weave(hero,targets,h,duration,inks){
     if(reduce)return;
-    for(const obj of targets){
-      const from=hero.position.clone(),to=obj.position.clone();
-      from.y+=.9;to.y+=(obj.userData.h||1.45)*obj.scale.y*.5;
-      show(.84,g=>{
-        const crescents=Array.from({length:3},(_,i)=>add(g,hoop,i===1?white:'#55dcff',.8));
-        const spray=Array.from({length:34},(_,i)=>add(g,gem,['#64dfff','#268eff',white][i%3]));
-        return k=>{
-          const t=smooth(k*1.5),v=Math.sin(Math.PI*k);
-          g.position.lerpVectors(from,to,t);
-          g.position.y+=.56*Math.sin(t*Math.PI);
-          crescents.forEach((p,i)=>{
-            p.position.x=(i-1)*.4*v;p.rotation.set(k+i*.3,1.02+i*.15,k*4);
-            const fade=1-smooth((k-.77-i*.04)/.15);
-            p.scale.setScalar(Math.max(.001,((.5+i*.27)*v+Math.max(0,k-.67)*4)*fade));
-          });
-          spray.forEach((p,i)=>{
-            const a=k*10+i*.37,r=(.68+.22*Math.sin(i))*v;
-            p.position.set(-.08*(i%17)*v,r*Math.cos(a),r*Math.sin(a));
-            p.rotation.set(a,0,-.3);p.scale.set(.31*v,.086*v,.09*v);
-          });
-        };
-      });
-    }
+    const from=hero.position.clone();from.y+=.89;
+    const end=targets.reduce((v,o)=>v.add(o.position),new T.Vector3()).multiplyScalar(1/targets.length);
+    end.y+=.76;
+    const wind=h.shape==='gale',sea=h.shape==='wave',flame=h.el==='火';
+    const phase=h.key.charCodeAt(0)+.1*h.key.charCodeAt(1);
+    show(duration,g=>{
+      const hoops=Array.from({length:3},(_,i)=>add(g,hoop,inks[1+i%2],.68));
+      const spray=Array.from({length:42},(_,i)=>add(g,gem,i%4?inks[1+i%2]:white));
+      const mark=add(g,wave,inks[2],.7);
+      return k=>{
+        const t=smooth((k-.08)/.56),v=Math.sin(Math.PI*k),burst=smooth((k-.61)/.39);
+        g.position.lerpVectors(from,end,t);
+        mark.rotation.x=-Math.PI/2;mark.position.y=.06-g.position.y;
+        mark.scale.setScalar(Math.max(.001,(.44+burst*3)*v));
+        hoops.forEach((p,i)=>{
+          const height=(i-1)*.52;
+          p.position.set(wind?0:-.34*i,wind?height+.29:0,0);
+          p.rotation.set(wind?1.39:sea?.24:i+k,wind?.08:1.07,i*.5);
+          p.scale.setScalar(Math.max(.001,(wind?.6+.32*i:.85+.17*i)*v));
+        });
+        spray.forEach((p,i)=>{
+          const u=i/spray.length,a=phase+u*33+k*(wind?12:6);
+          const width=(.72+.28*Math.sin(i*8)+burst)*v;
+          if(wind)p.position.set(Math.cos(a)*width*(.3+u),u*2.82-.51,Math.sin(a)*width*(.3+u));
+          else p.position.set(-u*2.66*v,Math.cos(a)*width+(sea?.5:0),Math.sin(a)*width*(sea?1.7:1));
+          p.rotation.set(a,u,flame?.3:-.24);
+          p.scale.set((flame?.34:.14)*v,(sea?.109:.057)*v,.054*v);
+        });
+      };
+    });
   }
   function impact(m,el,guard=false){
     if(skip)return;
@@ -256,5 +263,5 @@
       frame(w.open,1.2,1),frame(w.center,1,1),frame(w.close,.8,1),frame(w.end,.66,.28)],
       {duration:duration*w.end,easing:'linear',fill:'forwards'});
   }
-  window.BATTLE_ART={strike,cast,tide,rune,impact,react,pose,guardGrade,guardCue};
+  window.BATTLE_ART={strike,cast,weave,rune,impact,react,pose,guardGrade,guardCue};
 })();

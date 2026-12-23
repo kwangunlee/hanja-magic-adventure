@@ -176,7 +176,23 @@
     };
   })();
   function flash(col = '#fff', ms = 260) { const f = $('#flash'); f.style.background = col; f.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: ms }); }
-  function floatText(x, y, text, cls = '') { const d = document.createElement('div'); d.className = 'flt ' + cls; d.textContent = text; document.body.appendChild(d); const dx = (Math.random() - 0.5) * 40; d.animate([{ transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.3)`, opacity: 0 }, { transform: `translate(${x + dx * 0.4}px,${y - 46}px) translate(-50%,-50%) scale(1.4)`, opacity: 1, offset: 0.16 }, { transform: `translate(${x + dx * 0.6}px,${y - 38}px) translate(-50%,-50%) scale(.92)`, offset: 0.3 }, { transform: `translate(${x + dx * 0.8}px,${y - 52}px) translate(-50%,-50%) scale(1.05)`, opacity: 1, offset: 0.62 }, { transform: `translate(${x + dx}px,${y - 92}px) translate(-50%,-50%) scale(.9)`, opacity: 0 }], { duration: 1250, easing: 'ease-out' }).onfinish = () => d.remove(); }
+  function floatText(x, y, text, cls = '') {
+    const d = document.createElement('div');
+    d.className = 'flt ' + cls;
+    d.textContent = text;
+    document.body.appendChild(d);
+    const dx = (Math.random() - .5) * 40;
+    const damage = /^-\d+$/.test(text);
+    const frame = (side, lift, scale, opacity, offset) => ({
+      transform: `translate(${x + dx * side}px,${y - lift}px) translate(-50%,-50%) scale(${scale})`,
+      opacity, offset
+    });
+    d.animate(reduced ? [frame(0,34,1,1,0),frame(0,34,1,1,.7),frame(0,34,1,0,1)] : [
+      damage ? frame(0,12,.86,1,0) : frame(0,0,.3,0,0),
+      frame(.4,46,1.4,1,.16),frame(.6,38,.92,1,.3),
+      frame(.8,52,1.05,1,.62),frame(1,92,.9,0,1)
+    ], { duration: 1250, easing: 'ease-out' }).onfinish = () => d.remove();
+  }
   function glyphFly(ch, from, to) { if (AUTO) return Promise.resolve(); return new Promise(res => { const g = document.createElement('div'); g.className = 'glyph'; g.textContent = ch; document.body.appendChild(g); const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 110 }; g.animate([{ transform: `translate(${from.x}px,${from.y}px) translate(-50%,-50%) scale(1.5)`, opacity: 1 }, { transform: `translate(${mid.x}px,${mid.y}px) translate(-50%,-50%) scale(1.15) rotate(-12deg)`, opacity: 1, offset: 0.5 }, { transform: `translate(${to.x}px,${to.y}px) translate(-50%,-50%) scale(.55) rotate(8deg)`, opacity: 0.85 }], { duration: reduced ? 150 : 560, easing: 'cubic-bezier(.45,0,.6,1)' }).onfinish = () => { g.remove(); res(); }; }); }
   function banner(text, sub, ms = 1700) { if (AUTO) { LOG.push('[알림] ' + text + (sub ? ' / ' + sub : '')); return Promise.resolve(); } if(!ov.hidden)return Promise.resolve(); document.querySelector('.banner')?.finish?.(); const b = document.createElement('div'); b.className = 'banner'; b.innerHTML = `<div>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>`; document.body.appendChild(b); const anim=b.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.12 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }); return new Promise(resolve=>{ b.finish=anim.onfinish=()=>{ b.remove();resolve(); }; }); }
 
@@ -823,18 +839,34 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       renderCards(); updateUI(); syncPocket(); $('#turnHint').textContent = text;
     });
   };
+  function openWords(inBattle=false) {
+    if (inBattle && (!cardRes || !ov.hidden)) return;
+    AU.play('click');
+    WORD_BOOK.open({s:S,b:inBattle?B:null,modal,closeModal,save,trial:!!drill,
+      after:()=>{ if (inBattle) { if (cardRes) renderCards(); } else openBook(); },
+      cast:key=>chooseSpell(key,false)});
+  }
   async function writeSpell(ch) {
     const preview=SPELLS.explain(ch,B,target(),elMult);
-    if (ch !== '水力') return writePad(ch,{preview});
-    const a = await writePad('水',{preview,title:'水力 수력 · 1/2', prompt:'흐르는 물의 힘! 水부터 써 보세요.'});
-    if (a.cancel) return a;
-    const b = await writePad('力',{preview,title:'水力 수력 · 2/2', prompt:'力을 더하면 모든 적을 치고 방패가 생겨요.'});
-    if (b.cancel) return b;
-    const gold = a.g.gold && b.g.gold;
-    return {from:b.from,g:{gold,m:(a.g.m+b.g.m)/2,t:gold?'두 글자 명필!':'수력 완성!'}};
+    const h=WORDS.words[ch];
+    if (!h) return writePad(ch,{preview});
+    const results=[];
+    for (const [i,c] of [...ch].entries()) {
+      const title=ch+' '+h.name+' · '+(i+1)+'/2';
+      const prompt=i?'마지막 글자를 완성하면 발동해요.':'먼저 '+c+'부터 써 보세요.';
+      const r=await writePad(c,{preview,title,prompt});
+      if (r.cancel) return r;
+      results.push(r);
+    }
+    const [a,b]=results, gold=a.g.gold && b.g.gold;
+    return {from:b.from,g:{gold,m:(a.g.m+b.g.m)/2,t:gold?'두 글자 명필!':h.name+' 완성!'}};
   }
   function chooseSpell(ch,locked) {
     if (!cardRes || !ov.hidden) return;
+    if (WORDS.words[ch]) {
+      const reason=WORDS.lock(S,B,ch);
+      if (reason) { $('#turnHint').textContent=reason; return; }
+    }
     if (locked) {
       const h = SPELLS.spell(ch);
       const reason = B.support && !SPELLS.attack(ch) ? '이미 보조 주문을 썼어요' :
@@ -860,17 +892,27 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       if (!reduced) button.animate([{transform:'scale(.84)',filter:'brightness(1.8)'},{transform:'none',filter:'none'}],360);
     }});
   });
-  function turnPlan(list,usable) {
+  function turnPlan(list) {
     const plan=$('#turnPlan');
-    const pair=['水','力'].every(c=>list.includes(c));
+    const found=WORDS.known(S);
+    const quick=found.includes(S.pinnedSpell)?S.pinnedSpell:found[0];
     const hint=B.support ? B.support+' 완료 · 공격을 골라요' :
       (list.some(c=>!SPELLS.attack(c)) ? '보조 1회 → 공격 1회' : '공격할 글자를 눌러요');
-    const action=B.support ? '<button id="endTurn">턴 마치기</button>' : pair ?
-      '<button id="surge" aria-label="수력, 먹물 4, 전체 공격과 방패" aria-disabled="'+!usable('水力')+'">水力 수력 · 4</button>' : '';
+    let action='<button id="endTurn">턴 마치기</button>';
+    if (!B.support) {
+      action='<button id="wordMix" aria-label="단어 조합과 마법도감">단어 조합</button>';
+      if (quick) {
+        const h=WORDS.words[quick];
+        action+='<button id="surge" aria-label="'+h.name+' 먹물 '+h.cost+'" aria-disabled="'+!!WORDS.lock(S,B,quick)+'">'+quick+' · '+h.cost+'</button>';
+      }
+    }
     plan.innerHTML='<strong>'+B.turn+'턴</strong><span id="turnHint" aria-live="polite">'+hint+'</span>'+
       '<small>꾹 눌러 교체</small>'+action;
     if (B.support) $('#endTurn').onclick=()=>chooseSpell(null,false);
-    else if (pair) $('#surge').onclick=()=>chooseSpell('水力',!usable('水力'));
+    else {
+      $('#wordMix').onclick=()=>openWords(true);
+      if (quick) $('#surge').onclick=()=>chooseSpell(quick,false);
+    }
     plan.hidden=false;
     bmsg('');
   }
@@ -885,7 +927,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     };
     if (t?.veilKey && !t.veilOff && S.learned.includes(t.veilKey) && !list.includes(t.veilKey)) list.push(t.veilKey);
     if (!list.some(c => usable(c) && D.HANJA[c].k === 'atk') && !list.includes('一')) list.unshift('一');
-    turnPlan(list,usable);
+    turnPlan(list);
     $('#cards').classList.toggle('fullDeck',list.length>=9);
     $('#cards').innerHTML = SPELLS.shelves(list, c => {
       const h = D.HANJA[c], cd = B.cds[c] || 0, col = h.el ? D.EL_COL[h.el] : KIND_COL[h.k] || '#6b4426';
@@ -915,7 +957,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   }
   function healHero(n) { if (!B) return; const h = EN.BT.party[0]; n = Math.round(n * (has('iseul') ? 1.5 : 1)); n = Math.min(n, B.max - B.hp); B.hp += n; const c = pos(h, 0.5); floatText(c.x, c.y, '+' + n, 'heal'); FX.hearts(c.x, c.y); updateUI(); }
   function spellFx(ch, el, x, y) {
-    if (el === '火') { AU.play('fire'); FX.fire(x, y, 1.2); } else if (el === '水') { AU.play('water'); FX.water(x, y, 1.2); } else if (el === '木') { AU.play('hit'); FX.leaves(x, y, 1.2); } else if (el === '土') { AU.play('hit'); FX.rocks(x, y, 1.1); } else if (el === '金') { AU.play('crit'); FX.shards(x, y); } else if (el === '雷') { AU.play('thunder'); FX.bolt(x, y); flash('#fffbe0'); } else if (el === '光' || el === '白' || el === '日') { AU.play('crit'); FX.sparkle(x, y, '#fff4b8', 20); } else if (el === '風') AU.play('wind'); else { AU.play('hit'); FX.slash(x, y); }
+    if (el === '火') { AU.play('fire'); FX.fire(x, y, 1.2); } else if (el === '水') { AU.play('water'); FX.water(x, y, 1.2); } else if (el === '木') { AU.play('hit'); FX.leaves(x, y, 1.2); } else if (el === '土') { AU.play('hit'); FX.rocks(x, y, 1.1); } else if (el === '金') { AU.play('crit'); FX.shards(x, y); } else if (el === '雷') { AU.play('thunder'); if (!reduced) FX.bolt(x, y); } else if (el === '光' || el === '白' || el === '日') { AU.play('crit'); FX.sparkle(x, y, '#fff4b8', 20); } else if (el === '風') AU.play('wind'); else { AU.play('hit'); FX.slash(x, y); }
   }
   function enemyFx(el, x, y) { if (el === '火') { AU.play('fire'); FX.fire(x, y, 0.9); } else if (el === '水') { AU.play('water'); FX.water(x, y, 0.9); } else if (el === '木') { AU.play('hit'); FX.leaves(x, y, 0.9); } else if (el === '金') { AU.play('hit'); FX.shards(x, y); } else if (el === '土') { AU.play('hit'); FX.rocks(x, y, 0.8); } else { AU.play('ink'); FX.ink(x, y); } }
   async function castSpell(ch, r) {
@@ -939,21 +981,33 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
         mult *= B.attack; if (h.el === '火' && has('bulssi')) mult *= 1.5;
         const ts = h.all ? alive() : [target()];
         const to = h.all ? EN.worldToScreen(3, 1.2, 0.3) : pos(ts[0].obj, 0.55);
-        if (ch === '水力') { B.shield++; BATTLE_ART.tide(hero,ts.map(e=>e.obj)); }
-        else BATTLE_ART.cast(hero,ts.map(e=>e.obj),h.el);
-        EN.camPush(.72, .8);
-        await glyphFly(ch, r.from, to);
-        if (!AUTO && ch !== '水力') window.LeafBook.seal(ch, to);
-        if (ch === '水力') { BATTLE_ART.rune(hero,'shield'); floatText(hc.x,hc.y-44,'물방패 +1','lbl'); }
+        const actors=ts.map(e=>e.obj);
+        EN.camPush(.72,h.key?1:.8);
+        if (INK_ART.supports(ch)) {
+          if (!AUTO) await INK_ART.play(hero,actors,ch);
+        } else {
+          BATTLE_ART.cast(hero,actors,h.el);
+          await glyphFly(ch,r.from,to);
+          if (!AUTO) window.LeafBook.seal(ch,to);
+        }
+        if (h.shield) {
+          B.shield+=h.shield;
+          BATTLE_ART.rune(hero,'shield');floatText(hc.x,hc.y-44,'방패 +'+h.shield,'lbl');
+        }
         if (h.pow * mult > 40 || h.all) EN.camShake(h.el === '雷' ? 0.5 : 0.25);
-        if (h.el === '光' || h.el === '日' || h.el === '白') { FX.rays(to.x, to.y); flash('#fff8d0', 400); }
-        if (h.el === '風') FX.wind(ts.map(t => pos(t.obj).x), to.y);
+        // 단어는 이미 표적을 따라가는 그림과 명중 파편이 있다. 전체 화면 섬광을 겹치지 않는다.
+        if (!h.key && !reduced) {
+          if (h.el === '光' || h.el === '日' || h.el === '白') FX.rays(to.x, to.y);
+          if (h.el === '風') FX.wind(ts.map(t => pos(t.obj).x), to.y);
+        }
         if (h.beast) floatText(to.x, to.y - 90, h.beast + '!', 'crit');
         const hits = h.hits || 1;
         for (let k = 0; k < hits; k++) {
           const tl = h.all ? alive() : [ts[0].hp > 0 && !ts[0].gone ? ts[0] : target()].filter(Boolean);
           for (const t of tl) {
-            const c = pos(t.obj, 0.55); spellFx(ch, h.el, c.x, c.y); BATTLE_ART.impact(t.obj,h.el);
+            const c = pos(t.obj, 0.55);
+            if (!h.key) spellFx(ch, h.el, c.x, c.y);
+            BATTLE_ART.impact(t.obj,h.el);
             let em = elMult(h.el, t.el), label = em >= 2.5 ? '먹물이 녹는다!' : em >= 2 ? '효과 만점!' : em < 1 ? '효과가 별로…' : '';
             if (t.veilKey && !t.veilOff && !h.pierce) { if (ch === t.veilKey) { t.veilOff = 2; label = t.veilKey === '風' ? '먹구름 장막을 걷어 냈다!' : '망각의 장막이 깨졌다!'; } else { em *= 0.25; label = '장막에 막혔다!'; } }
             if (h.flyBonus && t.fly) { em *= h.flyBonus; label = '땅으로 쿵!'; }
@@ -961,13 +1015,14 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
             hurtEnemy(t, dmg, hits > 1 ? '' : (label || (r.g.gold ? 'crit' : '')));
             if (hits > 1) floatText(c.x + 40, c.y - 60, NUM_READ[k] + '!', 'lbl');
             if (h.burn && t.hp > 0) t.burn = 2;
+            if (h.weak && t.hp > 0) t.weak=Math.max(h.weak,t.weak);
             if (h.stun && t.hp > 0 && Math.random() < h.stun) { t.stun = 1; setTimeout(() => { const cc = pos(t.obj, 0.95); floatText(cc.x, cc.y, ch === '上' ? '붕 떴다!' : '기절!', 'lbl'); }, 300); }
             if (h.drain) healHero(dmg * h.drain);
           }
           if (!alive().length) break;
           await wait(hits > 1 ? 170 : (h.all ? 160 : 0));
         }
-        if (h.pct) healHero(B.max * h.pct);
+        if (h.pct) { healHero(B.max * h.pct); if (h.key) BATTLE_ART.rune(hero,'heal'); }
         bmsg(`${ch} ${h.name}! ${r.g.t}`); break;
       }
       case 'big': B.big = h.mult; AU.play('buff'); FX.ring(hc.x, hc.y, '#ff8a6a', 50); FX.sparkle(hc.x, hc.y, '#ffb36a'); floatText(hc.x, hc.y - 40, `${ch}! 다음 공격 ${h.mult}배`, 'lbl'); bmsg(`${hunEum(ch)}(${ch})! 다음 공격의 힘이 ${h.mult}배!`); break;
@@ -1117,12 +1172,13 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   }
   function openBook() {
     const m = modal(`<div class="mcard" role="dialog" aria-label="한자 도감"><button class="btn sm mclose" type="button" id="bkX">닫기</button><h2>한자 도감 <small>${S.learned.length}/${D.ORDER.length}</small></h2>
-<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="btn sm gold" type="button" id="bkTest">모의 8급 시험</button>${window.EXAM ? `<button class="btn sm red" type="button" id="bkExam">실전 모의고사 50문항${S.examBest ? ` · 최고 ${S.examBest}점` : ''}</button>${S.flags.exam_pass ? '<button class="btn sm" type="button" id="bkCert">합격증</button>' : ''}` : ''}<span class="note">★ 글자가 전투 붓통에 들어가요 (최대 ${DECK_MAX}개). 글자를 누르면 연습, 별을 누르면 넣고 빼기.</span></div>
+<div class="row" style="justify-content:flex-start;margin:0 0 10px"><button class="btn sm" id="bkWords" type="button">마법도감 · ${WORDS.known(S).length}/${WORDS.all.length}</button><button class="btn sm gold" type="button" id="bkTest">모의 8급 시험</button>${window.EXAM ? `<button class="btn sm red" type="button" id="bkExam">실전 모의고사 50문항${S.examBest ? ` · 최고 ${S.examBest}점` : ''}</button>${S.flags.exam_pass ? '<button class="btn sm" type="button" id="bkCert">합격증</button>' : ''}` : ''}<span class="note">★ 글자가 전투 붓통에 들어가요 (최대 ${DECK_MAX}개). 글자를 누르면 연습, 별을 누르면 넣고 빼기.</span></div>
 ${window.LeafBook.strip(S)}
 <div class="hgrid">${D.ORDER.map(c => { const l = S.learned.includes(c), h = D.HANJA[c], g = D.GRADE[c]; return `<div class="hcell ${l ? '' : 'no'}"><button class="hmain" type="button" data-c="${c}" ${l ? '' : 'disabled'}><span class="hz">${l ? c : '?'}</span><span class="hn">${l ? esc(h.hun + ' ' + h.eum) : '???'}</span>${g ? `<span class="gr">${g}</span>` : ''}</button>${l ? `<button class="star ${S.deck.includes(c) ? 'on' : ''}" type="button" data-s="${c}" aria-label="${c} 붓통에 넣기">★</button>` : ''}</div>`; }).join('')}</div>
 <div class="wheel">${wheelSVG()}<p><b>오행 상성</b> — 화살표 방향으로 이겨요. 물(水)은 불(火)을, 불은 쇠(金)를, 쇠는 나무(木)를, 나무는 흙(土)을, 흙은 물을 이겨요. 빛(光)·흰빛(白)·햇빛(日)은 먹물(墨) 괴물에게 강해요. 방위 글자도 오행을 따라요: 東=木, 西=金, 南=火, 北=水, 中=土.</p></div>
-<p class="note">급수는 한국어문회 전국한자능력검정시험 배정 급수예요. 山(메 산)은 ‘뫼 산’, 長(긴 장)은 ‘길 장’이라고도 해요. 雷(우레 뢰)는 8급보다 높은 급수의 글자예요.</p></div>`);
+<p class="note">급수는 한국어문회 전국한자능력검정시험 배정 급수예요. 山(메 산)은 ‘뫼 산’, 長(긴 장)은 ‘길 장’이라고도 해요. 마법도감에서 배운 글자 두 개를 골라 단어마법을 발견해 보세요.</p></div>`);
     $('#bkX', m).onclick = () => { AU.play('click'); closeModal(m); };
+    $('#bkWords',m).onclick=()=>{closeModal(m);openWords()};
     $('#bkTest', m).onclick = () => { AU.play('click'); closeModal(m); mockTest(); };
     if ($('#bkExam', m)) $('#bkExam', m).onclick = async () => { AU.play('click'); closeModal(m); await window.EXAM.run(); updateHud(); };
     if ($('#bkCert', m)) $('#bkCert', m).onclick = () => { AU.play('click'); closeModal(m); window.EXAM.cert(S.certScore); };

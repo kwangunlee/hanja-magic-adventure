@@ -1,0 +1,37 @@
+:root{color-scheme:dark;--ink:#0b1d20;--pearl:#f1efe6;--soft:#b9ccc8;--seal:#c8372d;--gold:#d9bd84;--body:'Gowun Batang','Nanum Myeongjo',serif;--han:'Noto Serif KR','Noto Serif CJK KR',serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 90% at 60% 20%,#27474a,#10272b 55%,#081517);color:var(--pearl);font:17px/1.55 var(--body);overflow:hidden;-webkit-user-select:none;user-select:none;word-break:keep-all}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid var(--pearl);outline-offset:3px}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header{position:fixed;left:clamp(16px,3vw,40px);top:clamp(14px,3vh,32px);pointer-events:none;max-width:min(24em,70vw);text-shadow:0 1px 12px #0b1d20}
+h1{font-weight:700;font-size:clamp(27px,4.4vw,46px);line-height:1.1;margin:0 0 6px;letter-spacing:-.02em}
+header p{margin:0;color:var(--soft);font-size:clamp(14px,1.6vw,17px)}
+header::before{content:'';position:absolute;left:-60px;top:-60px;width:calc(100% + 260px);height:calc(100% + 150px);background:radial-gradient(closest-side,#0b1d20e6,#0b1d2000);z-index:-1}
+body.open header p{visibility:hidden}
+#pins{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pin{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;pointer-events:auto;white-space:nowrap;text-shadow:0 0 6px #0b1d20,0 0 12px #0b1d20;font-weight:700;font-size:16px;will-change:transform}
+.pin i{font:900 19px/1 var(--han);width:34px;height:34px;display:grid;place-items:center;background:var(--seal);border-radius:7px;box-shadow:0 0 0 1px #e98a7d66,0 4px 12px #0008;text-shadow:none;transition:transform .2s}
+.pin.small{font-size:14px}.pin.small i{width:12px;height:12px;border-radius:50%;background:var(--gold);font-size:0}
+.pin:hover i,.pin.on i{transform:scale(1.18)}
+.card{position:fixed;right:clamp(12px,3vw,40px);bottom:clamp(12px,4vh,40px);width:min(380px,calc(100vw - 24px));background:#f4f1e7;color:#17292b;border-radius:14px;padding:20px 22px 18px;box-shadow:0 18px 50px #0009}
+.card::before{content:'';position:absolute;inset:6px;border:1px solid #b89f6a88;border-radius:9px;pointer-events:none}
+.card h2{margin:0;font-size:25px;line-height:1.2;padding-right:44px}
+.card p{margin:8px 0 14px}
+.word{display:flex;align-items:center;gap:14px;border-top:1px solid #17292b22;padding-top:12px}
+.word b{font:900 44px/1 var(--han);color:var(--seal)}.word span{line-height:1.4;font-size:16px}
+.row{display:flex;gap:10px;margin-top:16px}.row button{flex:1;min-height:46px;border-radius:9px;border:1px solid #17292b55;background:none;font-weight:700;position:relative}
+.row .go{background:#17383b;color:var(--pearl);border-color:#17383b}.row .fire{background:var(--seal);color:#fff;border-color:var(--seal)}
+#x{position:absolute;right:12px;top:12px;width:44px;height:44px;border:0;background:none;font-size:22px;z-index:1}
+#all{position:fixed;left:clamp(16px,3vw,40px);bottom:clamp(34px,6vh,54px);min-height:46px;padding:0 18px;border-radius:9px;border:1px solid #d9bd8488;background:#0b1d20cc;font-weight:700}
+footer{position:fixed;left:clamp(16px,3vw,40px);bottom:9px;font-size:13px;color:#b9ccc8;pointer-events:none;text-shadow:0 0 5px #0b1d20,0 0 9px #0b1d20}
+footer{background:#0b1d20b0;border-radius:5px;padding:1px 6px;margin-left:-6px;max-width:calc(100vw - 20px)}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0b1d20;font-size:22px;transition:opacity .8s;text-align:center;padding:20px}#load.off{opacity:0;pointer-events:none}
+@media(max-width:640px){.card{bottom:12px;padding:16px 18px}.card h2{font-size:21px}.card p{font-size:16px;margin:6px 0 10px}.word b{font-size:36px}.pin{font-size:14px}.pin i{width:28px;height:28px;font-size:16px}body.open #all,body.open footer{display:none}}
+@media(max-height:460px){header p{display:none}#pin-stadium span{display:none}.card{padding:12px 18px;width:340px}.card p{font-size:15px;line-height:1.4;margin:4px 0 8px}.word{padding-top:8px}.word b{font-size:32px}.row{margin-top:8px}.row button{min-height:42px}.card h2{font-size:20px}}
+#start{width:min(420px,calc(100vw - 24px))}
+#start h2{padding-right:0}
+.pin.small.go i{background:var(--pearl)}
+#ride{position:fixed;left:50%;bottom:clamp(34px,6vh,54px);transform:translateX(-50%);background:#f4f1e7;color:#17292b;border-radius:9px;padding:0 8px 0 18px;min-height:48px;display:flex;align-items:center;gap:14px;font-weight:700;box-shadow:0 10px 30px #0008;white-space:nowrap}
+#ride button{min-height:44px;border:0;background:none;text-decoration:underline;text-underline-offset:4px;padding:0 10px}
+body.riding #all{display:none}

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>글자가 뒤섞인 경주</title>
+<meta name="claude:search" content="한자 마법 대모험 2부의 경주 지도입니다. 대전에서 기차나 자동차를 타고 경주에 도착해 첨성대, 대릉원, 동궁과 월지, 불국사, 문무대왕릉을 자개 공예 같은 3D 지도에서 둘러봅니다. 시내를 크게 편 그림지도라 거리 비율은 실제와 다릅니다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Serif+KR:wght@700;900&display=swap">
+<link rel="stylesheet" href="jagae/style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="자개로 그린 경주 3D 지도. 끌어서 움직이고, 두 손가락이나 휠로 크게 봅니다."></canvas>
+<header><h1>글자가 뒤섞인 경주</h1><p>빨간 도장을 누르면 그곳으로 날아가요</p></header>
+<nav id="pins" aria-label="경주의 장소"></nav>
+<button id="all" type="button">경주 전체 보기</button>
+<section id="card" class="card" hidden aria-live="polite"></section>
+<section id="start" class="card" hidden></section>
+<div id="ride" role="status" hidden><span></span><button type="button">바로 도착</button></div>
+<footer>지도 © OpenStreetMap contributors (ODbL) · Overture Maps · Mapzen Terrain Tiles · 시내를 크게 편 그림지도</footer>
+<div id="load" role="status">자개로 경주를 새기는 중…</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>window.THREE || document.write('<script src="dev/three.min.js"><\/script>');</script>
+<script src="jagae/craft.js"></script>
+<script src="gyeongju/city.js"></script>
+<script src="jagae/scene.js"></script>
+</body>
+</html>

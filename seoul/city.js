@@ -1,28 +1,16 @@
-/* 2부 서울 — 장소 모형. 지도보다 크게 만든 작은 공예품이다. 앞면은 +z(남쪽), 바닥은 y=0. */
+/* 2부 후보 도시 서울 — 장소 자료와 모형. 화면은 jagae/scene.js가 그린다. */
 (function () {
-  const T = window.THREE, cache = {};
-  const mat = (c, o = {}) => cache[c + JSON.stringify(o)] || (cache[c + JSON.stringify(o)] = new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0.05 }, o)));
-  const PEARL = '#e6dfcd', STONE = '#b3b1a3', GOLD = '#d9b870', TILE = '#33494d', RED = '#a8382c', GREEN = '#3f7d6b', GLOW = { emissive: '#ffcf8a', emissiveIntensity: 0.9 };
-  const gold = () => mat(GOLD, { metalness: 0.75, roughness: 0.3 });
-  const put = (g, geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, typeof m === 'string' ? mat(m) : m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-  const box = (w, h, d) => new T.BoxGeometry(w, h, d), cyl = (a, b, h, n = 24) => new T.CylinderGeometry(a, b, h, n);
-
-  // 한옥 지붕: 처마 끝이 살짝 들리고 가운데가 오목한 곡면
-  function roof(w, d, h, lift = 0.35) {
-    const N = 16, M = 8, pos = [], idx = [], ridge = Math.max(0.2, (w - d) / 2 + d * 0.16);
-    const sides = [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]];
-    sides.forEach(([ax, az, bx, bz]) => { const base = pos.length / 3;
-      for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const s = i / N, t = j / M, e = Math.abs(s * 2 - 1), ex = (ax + (bx - ax) * s) * w / 2, ez = (az + (bz - az) * s) * d / 2, rx = Math.max(-ridge, Math.min(ridge, ex * ridge * 2 / w)); pos.push(ex + (rx - ex) * t, h * (0.55 * t + 0.45 * t * t) + lift * e ** 4 * (1 - t) ** 3, ez * (1 - t)); }
-      for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = base + j * (N + 1) + i, b = a + N + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } });
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.userData.ridge = ridge; return g;
-  }
-  function hanok(g, w, d, y, h, rh, z = 0, cols = 6) {   // 기둥 있는 한 층 + 지붕
-    put(g, box(w * 0.92, h, d * 0.86), mat('#5d3a30'), 0, y + h / 2, z);
-    for (let i = 0; i <= cols; i++) { const x = (i / cols - 0.5) * w * 0.94; [1, -1].forEach(s => put(g, cyl(0.07, 0.07, h, 8), RED, x, y + h / 2, z + s * d * 0.45)); if (i < cols) put(g, box(w / cols * 0.6, h * 0.62, 0.03), mat('#f6dca6', GLOW), x + w * 0.47 / cols, y + h * 0.42, z + d * 0.44); }
-    put(g, box(w * 1.04, 0.14, d * 1.04), GREEN, 0, y + h + 0.05, z);
-    const r = roof(w * 1.28, d * 1.5, rh), m = put(g, r, mat(TILE, { side: T.DoubleSide, roughness: 0.42 }), 0, y + h + 0.1, z);
-    put(g, box(r.userData.ridge * 2 + 0.3, 0.13, 0.16), PEARL, 0, y + h + 0.1 + rh, z); return m;
-  }
+  if (!window.CRAFT) return;
+  const { T, mat, put, gold, box, cyl, hanok, PEARL, STONE, TILE, RED, GLOW } = window.CRAFT;
+  const PLACES = [
+    { id: 'station', side: 'left', no: '一', name: '서울역', at: 'station', lift: 7, view: [27, 0.35, 0.95], text: '댕— 종소리와 함께 시계가 거꾸로 돌아요. 대전에서 온 기차가 뒤로 가기 시작했어요!', word: '時間', read: ['때 시 · 사이 간', '시간'] },
+    { id: 'gate', no: '二', name: '광화문 · 경복궁', at: 'gate', lift: 6.5, view: [31, 0.4, 0.92], text: '문패가 뒤집혀 커다란 문이 열리지 않아요. 수문장은 틀린 말을 하고 얼굴이 빨개졌어요.', word: '正直', read: ['바를 정 · 곧을 직', '정직'] },
+    { id: 'memorial', no: '三', name: '용산 전쟁기념관', at: 'memorial', lift: 5.5, view: [26, 0.25, 0.92], text: '꼭 붙어 있던 兄과 弟가 남쪽과 북쪽으로 멀리 떨어졌어요. 다시 만나게 해 주세요.', word: '平安', read: ['평평할 평 · 편안 안', '평안'] },
+    { id: 'han', no: '四', name: '한강', at: 'bridge', lift: 5, view: [30, 0.75, 1.0], text: '강물이 멈추고 다리가 끊겼어요. 다리를 이으면 무지개 분수가 켜지고, 라면도 보글보글!', word: '漢江', read: ['한수 한 · 강 강', '한강'] },
+    { id: 'park', no: '五', name: '잠실 놀이공원', at: 'park', lift: 8.5, view: [32, -0.3, 0.98], text: '뒤죽이가 놀이기구를 몽땅 섞어 놓았어요. 틀려도 괜찮아요, 다시 고치면 되니까요!', word: '自力', read: ['스스로 자 · 힘 력', '자력 (스스로의 힘)'] },
+    { id: 'namsan', name: '남산타워', at: 'namsan', lift: 8.2, view: [30, 0.3, 1.02], text: '기차 창밖으로 보이던 바로 그 산이에요. 글자 하나가 바뀌면 산도 바뀐대요.', word: '南山', read: ['남녘 남 · 메 산', '남산'], swap: { name: '앗, 남산이 화산으로!', text: '南이 火로 바뀌자 산꼭대기에서 연기가 퐁퐁 솟아나요. 글자를 고쳐서 산을 되돌려 주세요!', word: '火山', read: ['불 화 · 메 산', '화산'], go: '南을 火로 바꿔 보기', back: '南으로 고치기' } },
+    { id: 'stadium', side: 'left', name: '잠실야구장', at: 'stadium', lift: 4.5, view: [24, 0.1, 0.9], text: '왼쪽과 오른쪽이 바뀌면 주자는 어디로 뛸까요? 다음에 열릴 곳이에요.', word: '左右', read: ['왼 좌 · 오른 우', '좌우'] }
+  ];
   const L = {
     station() {   // 옛 서울역: 붉은 벽돌, 흰 띠, 푸른 돔
       const g = new T.Group(), B = '#a4513c';
@@ -76,5 +64,16 @@
     stadium() { const g = new T.Group(); put(g, cyl(3.1, 2.8, 1.3, 48, 1), PEARL, 0, 0.65); const top = put(g, new T.TorusGeometry(2.85, 0.28, 10, 56), '#7fa39b', 0, 1.35); top.rotation.x = Math.PI / 2; put(g, cyl(2.4, 2.4, 0.06, 48), '#5d9a63', 0, 1.33); const d = put(g, new T.CircleGeometry(1.5, 24, Math.PI / 4, Math.PI / 2), mat('#b98a5c'), 0, 1.37, 1.5); d.rotation.x = -Math.PI / 2; [0.8, 2.3, 3.9, 5.5].forEach(a => { put(g, cyl(0.06, 0.06, 2.9, 8), STONE, Math.cos(a) * 3.1, 1.5, Math.sin(a) * 3.1); put(g, box(0.75, 0.38, 0.1), mat('#fff6da', { emissive: '#fff1c4', emissiveIntensity: 1.2 }), Math.cos(a) * 3.05, 3.05, Math.sin(a) * 3.05).lookAt(0, 1.2, 0); }); return g; },
     namsan() { const g = new T.Group(); put(g, cyl(0.85, 0.95, 0.35, 24), STONE, 0, 0.17); put(g, cyl(0.2, 0.32, 3.4, 20), PEARL, 0, 2); put(g, cyl(0.85, 0.5, 0.4, 28), '#5d7d80', 0, 3.5); put(g, cyl(0.87, 0.87, 0.24, 28), mat('#ffcf80', GLOW), 0, 3.8); put(g, cyl(0.6, 0.85, 0.3, 28), PEARL, 0, 4.06); put(g, cyl(0.62, 0.62, 0.16, 28), mat('#ffcf80', GLOW), 0, 4.28); put(g, cyl(0.3, 0.6, 0.25, 24), PEARL, 0, 4.48); put(g, cyl(0.07, 0.13, 1.5, 10), RED, 0, 5.3); put(g, cyl(0.025, 0.06, 1.3, 8), PEARL, 0, 6.7); return g; }
   };
-  window.LANDMARKS = L;
+  let jets, park;
+  window.CITY = {
+    map: 'seoul/map.json', places: PLACES, ex: 0.084, bh: [0.017, 0.15],
+    flat: { station: 9, gate: 12, memorial: 9, stadium: 6, park: 9 }, clear: { station: 6, gate: 8, hall: 6, memorial: 6.5, stadium: 4, park: 6, tower: 2.5, namsan: 3 }, big: 0.75,
+    home: wide => wide < 1 ? { x: 34, z: 14, y: 0, d: Math.min(400, 195 / wide), a: 0.72, e: 1.0 } : { x: 38, z: 13, y: 0, d: wide < 1.4 ? 275 : 214, a: 0.1, e: 0.98 },
+    build(add, D) {
+      const jam = D.places.jamsugyo, mid = b => [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2], dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+      const banpo = D.bridges.slice().sort((a, b) => dist(mid(a), jam) - dist(mid(b), jam))[0]; D.places.bridge = mid(banpo); D.bridges = D.bridges.filter(b => b !== banpo);
+      add('station', L.station()).rotation.y = 0.35; add('gate', L.gate()); add('memorial', L.memorial()).rotation.y = 0.15; add('namsan', L.namsan()); add('stadium', L.stadium()); park = add('park', L.park(), 0.05).userData; add('tower', L.tower()); jets = add('bridge', L.bridge(...banpo), 0, true).userData.jets;
+    },
+    tick(t) { park.wheel.rotation.z = t * 0.25; park.bal.position.y = Math.sin(t * 0.7) * 0.25; jets.children.forEach(m => { m.scale.y = 0.9 + 0.12 * Math.sin(t * 2 + m.userData.i * 0.35); }); }
+  };
 })();

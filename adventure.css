@@ -267,6 +267,9 @@ body:has(.playOverlay,.prizeOverlay) #rotate{display:none}
 #stick.using b{transition:none}
 #stick.using{background:#164752ac;border-color:#ffe189;cursor:grabbing}
 #act{right:calc(var(--inset) + var(--pad) + 18px);min-height:52px;padding:7px 14px;max-width:45vw;word-break:keep-all;line-height:1.2}
+#act[data-bed]{animation:none;min-width:min(152px,42vw);justify-content:center;touch-action:manipulation}
+#act[data-waking]{background:#a5efdb}
+#act[data-waking]::after{content:"";position:absolute;left:11%;right:11%;bottom:4px;height:4px;border-radius:4px;background:#12675b;transform:scaleX(var(--remaining,1));transform-origin:left}
 #hud .mbox{z-index:3}
 #heading{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#113548db;border:1px solid #ffedb0;border-radius:24px;padding:4px 11px;display:flex;align-items:center;gap:8px;color:white;font:16px Jua;pointer-events:none}
 #heading i{color:#ffdb68;font:22px/1 sans-serif}

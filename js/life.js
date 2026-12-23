@@ -344,6 +344,8 @@
   function label(en) {
     if (en.kind === 'ride') return `${G().EN.RIDE_NAME[en.id]} 줍기`;
     if (en.kind === 'bug') return `${D().BUGS[en.id].name} 잡기`;
+    if (en.kind === 'spot' && en.data.type === 'sleep' && window.FAM)
+      return FAM.isNight(G().S) ? '아침 7시까지 자기' : '낮잠 자기 · 90분';
     if (en.kind === 'spot') return en.data.label || '';
     if (window.ENT_LABEL && window.ENT_LABEL[en.kind]) return window.ENT_LABEL[en.kind](en);
     return '';

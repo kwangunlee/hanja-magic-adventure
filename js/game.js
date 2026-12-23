@@ -58,9 +58,12 @@
     if (r.flags['tr:sprout1'] && !r.flags.sprout1) r.flags.sprout1 = 1;      // 예전 저장: 새싹 완료 표시가 없던 버그 보정
     return r;
   }
+  function savedPosition(area, pos) {
+    return area === 'home' && pos && window.FAM ? FAM.homePosition(pos) : pos;
+  }
   function save() {
     S.saved = Date.now(); S.ver = VERSION; S.packs = PK.packs;
-    if (EN.mode === 'explore' && EN.E.hero) S.pos = [EN.E.hero.position.x, EN.E.hero.position.z];
+    if (EN.mode === 'explore' && EN.E.hero) S.pos = savedPosition(S.area, [EN.E.hero.position.x, EN.E.hero.position.z]);
     const serialized = JSON.stringify(S);
     try {
       localStorage.setItem(KEY, serialized);
@@ -419,6 +422,7 @@
     const resume = id === 'gp' && S.flags['tr:intro'] && !S.flags.p_done && !depth;
     S.area = id;
     EN.loadArea(A, S, spawn || 'start');
+    pos = savedPosition(id, pos);
     if(pos && E.house && EN.blocked(pos[0],pos[1])){
       const {x,z}=E.house.position,[w,d]=E.house.userData.box;
       if(Math.abs(pos[0]-x)<w/2+.25&&Math.abs(pos[1]-z)<d/2+.25)pos=E.area.spawns.home;
@@ -492,13 +496,28 @@
     if ((e.key === 'Enter' || e.key === ' ') && !dlg.hidden) { e.preventDefault(); dlgClick && dlgClick(); return; }
     if (EN.mode !== 'explore' || depth || E.camLook || e.target.closest?.('input')) return;
     if (e.target.closest?.('#quest summary,#groveNote') && (e.key === 'Enter' || e.key === ' ')) return;
-    if (e.key === ' ' || e.key === 'Enter' || e.code === 'KeyE') { const n = EN.nearest(); if (n) { e.preventDefault(); interact(n); } }
+    if (e.key === ' ' || e.key === 'Enter' || e.code === 'KeyE') {
+      if (E.heroPose === 'lie' || EN.nearest()) {
+        e.preventDefault();
+        useAction(e);
+      }
+    }
     if (e.code === 'KeyI' && !e.repeat) $('#hSelf').click();
     if (e.code === 'KeyC' && !e.repeat) $('#hZoom').click();
     if (e.code === 'KeyM') openMap();
     if (e.code === 'KeyB') openBook();
   });
-  $('#act').onclick = () => { const n = EN.nearest(); if (n && !depth) interact(n); };
+  function nearbyAction() {
+    const n = EN.nearest();
+    return n?.data?.type === 'sleep' && performance.now() < E.bedReadyAt ? null : n;
+  }
+  function useAction(e) {
+    if (depth || E.frozen || !ov.hidden || EN.mode !== 'explore') return;
+    if (E.heroPose === 'lie') { if (!e.repeat) E.onStand(); return; }
+    const n = nearbyAction();
+    if (n && !(e.repeat && n.data?.type === 'sleep')) interact(n);
+  }
+  $('#act').onclick = useAction;
 
   // 현관 매트, 근처 행동 버튼, 상단 나가기는 동일한 귀환 경로를 사용한다.
   let crossingDoor=false;
@@ -510,6 +529,7 @@
   async function interact(en) {
     if (depth||crossingDoor) return;
     if(en.kind==='spot'&&(en.data.type==='enter'||en.data.type==='exit')){
+      if (E.heroPose === 'lie') E.onStand();
       crossingDoor=true;
       E.target=null;E.vx=E.vz=0;
       try{await LIFE.interact(en)}
@@ -623,9 +643,17 @@
   const actBtn = $('#act');
   EN.onOverlay(() => {
     if (EN.mode === 'explore') {
-      const n = !depth && !E.frozen ? EN.nearest() : null;
-      if (n) {
-        const lbl = n.kind === 'npc' ? `${nameOf(n.id)}에게 말 걸기` : n.kind === 'portal' ? (n.data.to === 'gp' ? '관평동으로 돌아가기' : `${n.data.label}(으)로 들어가기`) : n.kind === 'stele' ? (S.learned.includes(n.data.ch) ? '비석 읽기' : '글자 비석 조사하기') : n.kind === 'dir' ? '방위석 조사하기' : n.kind === 'obstacle' ? (S.learned.includes(n.data.need) ? `${n.data.need} 자 쓰기` : '살펴보기') : (window.LIFE && window.LIFE.label(n)) || '';
+      const ready = !depth && !E.frozen;
+      const waking = ready && E.heroPose === 'lie';
+      const n = ready && !waking ? nearbyAction() : null;
+      actBtn.toggleAttribute('data-bed', waking || n?.data?.type === 'sleep');
+      actBtn.toggleAttribute('data-waking', waking);
+      if (waking) {
+        const rest = E.heroPoseOpt;
+        actBtn.style.setProperty('--remaining', Math.max(0, 1 - (performance.now() - rest.started) / rest.duration));
+      }
+      if (n || waking) {
+        const lbl = waking ? '일어나기' : n.kind === 'npc' ? `${nameOf(n.id)}에게 말 걸기` : n.kind === 'portal' ? (n.data.to === 'gp' ? '관평동으로 돌아가기' : `${n.data.label}(으)로 들어가기`) : n.kind === 'stele' ? (S.learned.includes(n.data.ch) ? '비석 읽기' : '글자 비석 조사하기') : n.kind === 'dir' ? '방위석 조사하기' : n.kind === 'obstacle' ? (S.learned.includes(n.data.need) ? `${n.data.need} 자 쓰기` : '살펴보기') : (window.LIFE && window.LIFE.label(n)) || '';
         if (actBtn.dataset.l !== lbl) { actBtn.dataset.l = lbl; actBtn.querySelector('span').textContent = lbl; }
         actBtn.hidden = false;
       } else actBtn.hidden = true;

@@ -553,11 +553,14 @@
     if (area.blocks) buildDecor(s, val(area.blocks, S));
     (area.scatter || []).forEach(sc => { const r = W.rng(sc.seed || 1), list = sc.pts ? sc.pts.map(([x, z, k]) => ({ x, z, ry: r() * 6, s: (sc.s || 1) * (k || 1) })) : []; let tries = 0; while (!sc.pts && list.length < sc.n && tries++ < sc.n * 8) { const x = sc.rect[0] + r() * (sc.rect[2] - sc.rect[0]), z = sc.rect[1] + r() * (sc.rect[3] - sc.rect[1]); if (sc.keepOut && sc.keepOut.some(k => x > k[0] && x < k[2] && z > k[1] && z < k[3])) continue; list.push({ x, z, ry: r() * 6, s: (sc.s || 1) * (0.8 + r() * 0.45) }); } const proto = W.build(sc.type, { col: val(sc.col, S) }); instanceGroup(s, proto, list); if (sc.solid !== false) list.forEach(p => E.cols.push({ x: p.x, z: p.z, kind: sc.type, scale: p.s, r: (proto.userData.r || 0.6) * p.s })); });
     // 할 수 있는 자리: 낚시터, 쉬는 소파, 인형뽑기 기계, 꾸미기 상자 …
+    E.exitSpot=null;
     (val(area.spots, S) || []).forEach(sp => {
       if (sp.req && !reqOk(sp.req, S)) return;
       const [x, z] = sp.free === false ? [sp.x, sp.z] : freeSpot(sp.x, sp.z); let mk = null;
       if (sp.type === 'fish') { mk = new T.Mesh(M.geo('ripple', () => new T.TorusGeometry(0.7, 0.05, 6, 32)), new T.MeshBasicMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.8, toneMapped: false, depthWrite: false })); mk.rotation.x = -Math.PI / 2; mk.position.set(sp.wx ?? x, 0.06, sp.wz ?? z); mk.renderOrder = 3; s.add(mk); }
-      E.ents.push({ kind: 'spot', id: sp.id, x, z, r: sp.r || 2.2, data: sp, mk });
+      const spot={kind:'spot',id:sp.id,x,z,r:sp.r||2.2,data:sp,mk};
+      E.ents.push(spot);
+      if(area.indoor&&sp.type==='exit'&&sp.to==='gp')E.exitSpot=spot;
     });
     // 날아다니는(기어 다니는) 곤충
     (val(area.bugs, S) || []).forEach((bz, zi) => {
@@ -666,6 +669,9 @@
       if(door && (ray.intersectObjects(badge.visible?[badge,light,...doors]:[light,...doors],true).length ||
           hit && Math.hypot(hit.x-door.x,hit.z-door.z)<1.18))best=door;
     }
+    // 실내 현관은 별도 obj가 없는 바닥 지점이다. 탭한 경우에만 걸어가서 나간다.
+    const exit=E.exitSpot;
+    if(exit&&hit&&Math.abs(hit.x-exit.x)<=1.32&&Math.abs(hit.z-exit.z)<=.94)best=exit;
     if (best) E.target = { x: best.x, z: best.z, ent: best };
     else if (hit) E.target = { x: hit.x, z: hit.z };
     if (E.target) { E.tapRing.position.set(E.target.x, 0.05+groundY(E.target.z), E.target.z); E.tapRing.rotation.x=-Math.PI/2+Math.atan(E.area.slope||0); E.tapRing.material.opacity = 0.9; E.tapRing.scale.setScalar(1); }

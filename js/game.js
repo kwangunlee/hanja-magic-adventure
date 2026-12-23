@@ -437,6 +437,7 @@
     E.frozen=!!(depth||resume||startLesson);
     bindExplore();
     show('title', false); show('hud', true);
+    $('#hExit').hidden=!E.exitSpot||E.frozen;
     AU.music(A.music || 'village');
     $('#areaName').textContent = A.name;
     updateQuest(); updateHud(); save();
@@ -499,8 +500,22 @@
   });
   $('#act').onclick = () => { const n = EN.nearest(); if (n && !depth) interact(n); };
 
+  // 현관 매트, 근처 행동 버튼, 상단 나가기는 동일한 귀환 경로를 사용한다.
+  let crossingDoor=false;
+  $('#hExit').onclick=()=>{
+    if(!E.exitSpot||EN.mode!=='explore'||E.frozen||E.focus||E.camLook||!ov.hidden||depth||crossingDoor)return;
+    setMenu(false,true);
+    interact(E.exitSpot);
+  };
   async function interact(en) {
-    if (depth) return;
+    if (depth||crossingDoor) return;
+    if(en.kind==='spot'&&(en.data.type==='enter'||en.data.type==='exit')){
+      crossingDoor=true;
+      E.target=null;E.vx=E.vz=0;
+      try{await LIFE.interact(en)}
+      finally{crossingDoor=false}
+      return;
+    }
     E.target = null;
     if (en.obj && en.kind === 'npc') { const h = E.hero.position; en.obj.rotation.y = Math.atan2(h.x - en.x, h.z - en.z); E.hero.rotation.y = Math.atan2(en.x - h.x, en.z - h.z); }
     if(en.kind==='npc'&&en.id==='kong'&&S.flags.oak_invite&&await GROVE.offer())return;

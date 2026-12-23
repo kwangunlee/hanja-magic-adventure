@@ -103,6 +103,12 @@ body:has(#dlg:not([hidden]),#ov:not([hidden]),#bui:not([hidden]),#newForm:not([h
 @media(max-height:510px) and (min-width:560px){.liteQuiz{width:90vw;max-width:800px;padding:12px}.liteQuiz canvas{float:left;width:38%;margin-top:30px}.liteQuiz small{clear:both}}
 #saveWarning{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:98;background:#87251c;color:white;padding:6px 16px;border-radius:12px;pointer-events:none}
 #hZoom[aria-pressed=true] .zoomPlus,.hrow:has(.hbtns:not(.closed)) :is(#hZoom,#hDoor){display:none}
+#hExit{min-width:56px;min-height:52px;touch-action:manipulation;flex-shrink:0}
+@media(max-width:860px),(max-height:500px){
+  .hrow:has(#hExit:not([hidden]))>.btn.ib{width:48px;height:52px;font-size:13px;border-radius:14px}
+  .hrow:has(#hExit:not([hidden]))>.btn.ib svg{width:23px;height:23px}
+  .hrow:has(#hExit:not([hidden])) .hbtns{max-width:calc(100vw - 156px)}
+}
 #hDoor[aria-pressed=true]{--bg:#ffce61!important}
 @media(max-width:860px),(max-height:500px){.hrow:has(#hDoor:not([hidden]))>.btn.ib{width:46px;height:52px;font-size:13px;border-radius:14px}.hrow:has(#hDoor:not([hidden]))>.btn.ib svg{width:24px;height:24px}}
 #app:has(#dlg:not([hidden])) #hud{visibility:hidden}

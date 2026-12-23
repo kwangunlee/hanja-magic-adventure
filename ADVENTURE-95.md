@@ -2,6 +2,14 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 긴급 수정 · 집에서 나가기 (3차 이후, 정기 4차와 별도)
+
+- Safari에서 캐릭터가 움직여도 현관으로 나갈 수 없다는 제보가 있었다. 입장 위치에서 출구까지의 거리는 기존 판정 반경인 1.8과 같고, 실내 매트는 터치 대상에 들어 있지 않았다. 메뉴가 열리면 하단 행동 버튼도 숨겨진다.
+- 집과 오락실 안에서는 작은 지도 아래에 **나가기**를 표시한다. 메뉴를 열어도 사용할 수 있다. 집 현관 근처 판정은 2.45로 넓히고 금색 화살표 매트에 터치 판정을 연결했다. 매트에 서 있기만 해서는 나가지 않는다. 세 가지 조작 모두 기존 귀환과 저장을 사용하며, 전환 중 중복 입력을 막는다.
+- `js/engine.js`의 `loadArea`, `tapGround`와 `js/game.js`의 `enterArea`, `interact` 및 실내 조작판을 수정했다. 저장 키와 형식은 유지했다.
+- Chromium 터치 시험에서 이전 프리뷰 `1387261`로 만든 집 안 테스트 저장을 불러왔다. 세로 390×844에서 메뉴를 연 채 방 안에서 나가기, 가로 844×390에서 현관 행동 버튼과 매트 터치, 오락실 귀환을 확인했다. 관평동 저장, 이름·레벨·동전·가방과 다른 두 칸 및 가족판의 테스트 값 보존을 검사했다. `node tests/indoor-exit.js 이전.html 수정.html`로 재검사할 수 있다. 실제 iPhone Safari에서는 확인하지 못했다.
+- 한자 연결 검사와 렌더링을 생략한 이동·곁가지·전체 진행 자동 시험을 통과했다. 엔딩과 한자 59자를 확인했다.
+
 ## 네 차례 개선 중 3차 완료 · 전투와 던전, 낚시와 인형뽑기
 
 [수정판에서 놀기](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html) · [낚시 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?play=fish) · [인형뽑기 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?play=claw) · [2차 소스](https://github.com/kwangunlee/hanja-magic-adventure/commit/3fa71ee)

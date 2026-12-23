@@ -73,7 +73,15 @@
   P.plant = (o = {}) => { const g = new T.Group(); put(g, CYL(0.25, 0.2, 0.4, o.pot || '#e88a5a'), [0, 0.2, 0]); for (let i = 0; i < 6; i++) put(g, SPH(0.2, '#5aa84a'), [Math.cos(i) * 0.16, 0.6 + (i % 3) * 0.15, Math.sin(i) * 0.16], [0.7, 1.3, 0.7], [0.3 * Math.cos(i), 0, 0.3 * Math.sin(i)]); g.userData.r = 0.3; return g; };
   P.frame = (o = {}) => { const g = new T.Group(); put(g, SBOX(1.0, 0.75, 0.05, '#c8945a'), [0, 1.0, 0.17]); texMesh(g, 0.86, 0.6, textTex(o.text || '우리 가족', { w: 256, h: 160, size: 40, font: 'Jua, sans-serif', weight: 400, color: '#5a3a26', bg: '#fff6e2' }), [0, 1.0, 0.205]); g.userData.walk = true; return g; };
   P.toybox = () => { const g = new T.Group(); put(g, BOX(1.0, 0.55, 0.65, '#3fa8ff'), [0, 0.28, 0]); put(g, SPH(0.14, '#ffd23f'), [-0.2, 0.62, 0]); put(g, BOX(0.22, 0.22, 0.22, '#e8452b'), [0.18, 0.62, 0.05], 1, [0.3, 0.5, 0]); g.userData.box = [1.0, 0.65]; return g; };
-  P.hdoorIn = () => { const g = new T.Group(); put(g, SBOX(2.4, 0.04, 0.9, '#8a6a4a'), [0, 0.03, -0.2]); put(g, SBOX(1.6, 0.03, 0.7, '#c8b8a0'), [0, 0.06, -0.2]); g.userData.walk = true; return g; };
+  P.hdoorIn = () => {
+    const g=new T.Group();
+    put(g,SBOX(2.4,.04,1.2,'#854721'),[0,.03,-.36]);
+    put(g,SBOX(2.24,.03,1.04,'#ffbc49'),[0,.06,-.36]);
+    for(const z of [-.64,-.26])for(const k of [-1,1])
+      put(g,BOX(.66,.02,.115,'#58301f'),[k*.265,.09,z],1,[0,k*.49,0]);
+    g.userData.walk=true;
+    return g;
+  };
   // 어항: 잡은 물고기가 헤엄친다
   P.aquarium = (o = {}) => {
     const g = new T.Group(); put(g, BOX(2.6, 0.7, 0.9, '#8a6a4a'), [0, 0.35, 0]);
@@ -265,7 +273,7 @@
       { id: 'baby', model: 'baby', ai: true, x: -11.4, z: 5.9, rot: 0.2, talk: [{ s: 'baby_talk' }] }
     ],
     spots: [
-      { id: 'exit', type: 'exit', to: 'gp', spawn: 'home', x: 0, z: 9.0, r: 1.8, free: false, label: '밖으로 나가기' },
+      { id: 'exit', type: 'exit', to: 'gp', spawn: 'home', x: 0, z: 9.0, r: 2.45, free: false, label: '밖으로 나가기' },
       { id: 'sofa', type: 'rest', x: -8.0, z: 5.4, r: 1.9, free: false, label: '소파에 앉아 쉬기' },
       { id: 'bed', type: 'sleep', x: -11.9, z: -6.4, r: 1.5, free: false, label: '침대에 누워 자기' },
       { id: 'tank', type: 'tank', x: -3.4, z: -1.2, r: 1.7, free: false, label: '어항 살펴보기' },

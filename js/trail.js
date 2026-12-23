@@ -13,7 +13,7 @@
   const compass=document.getElementById('compass'),needle=compass.querySelector('g'),hint=compass.querySelector('span');
   const pad=document.getElementById('stick'),knob=pad.querySelector('b');
   const arrow=document.getElementById('heading'),direction=arrow.querySelector('i'),distance=arrow.querySelector('span');
-  const home=document.getElementById('hDoor');
+  const home=document.getElementById('hDoor'),exit=document.getElementById('hExit');
   const canvas=document.getElementById('gl'),zoom=document.getElementById('hZoom');
   const view=E.view,hands=new Map();
   const enabled=()=>ENGINE.mode==='explore'&&!E.frozen&&!E.camLook&&!E.focus&&!hud.hidden&&document.getElementById('ov').hidden;
@@ -107,6 +107,7 @@
     }
     const goal=E.target?.guide?E.target:null,next=goal?.route?.[0];
     home.hidden=!E.house||!!off;
+    exit.hidden=!E.exitSpot||!!off||!!E.focus;
     if((home.getAttribute('aria-pressed')==='true')!==!!goal){
       home.setAttribute('aria-pressed',String(!!goal));
       home.querySelector('span').textContent=goal?'멈춤':'우리 집';

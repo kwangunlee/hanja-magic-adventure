@@ -255,9 +255,28 @@
   function writeSession(w, ch, ui) {
     return new Promise(resolve => {
       const d = DIFF[S.diff] || DIFF.easy; let total = 0, hinted = false, over = false; const n = strokesOf(ch);
-      const start = () => w.quiz({ leniency: d.len, showHintAfterMisses: d.hint, markStrokeCorrectAfterMisses: d.auto, onMistake: () => { total++; ui.miss?.(total); }, onCorrectStroke: x => ui.ok?.(x.strokeNum + 1, n), onComplete: () => { if (!over) { over = true; window.LeafBook.record(S, ch, total, hinted); save(); resolve({ mistakes: total, hinted }); } } });
-      ui.hint = () => { if (over) return; hinted = true; w.cancelQuiz(); w.animateCharacter({ onComplete: () => setTimeout(() => { if (over) return; w.hideCharacter(); ui.ok?.(0, n); start(); }, 350) }); };
-      ui.cancel = () => { if (over) return; over = true; w.cancelQuiz(); resolve({ cancel: true }); };
+      let playing = false;
+      const step = i => { if (d.outline) w.step?.(i); };
+      const start = () => {
+        step(0);
+        w.quiz({ leniency:d.len, showHintAfterMisses:d.hint, markStrokeCorrectAfterMisses:d.auto,
+          onMistake:()=>{ total++; ui.miss?.(total); },
+          onCorrectStroke:x=>{ step(x.strokeNum+1); ui.ok?.(x.strokeNum+1,n); },
+          onComplete:()=>{
+            if (over) return;
+            over=true; window.LeafBook.record(S,ch,total,hinted); save(); resolve({mistakes:total,hinted});
+          }
+        });
+      };
+      ui.hint = () => {
+        if (over || playing) return;
+        hinted=playing=true; step(n); w.cancelQuiz();
+        w.animateCharacter({onComplete:()=>setTimeout(()=>{
+          if (over) return;
+          playing=false; w.hideCharacter(); ui.ok?.(0,n); start();
+        },350)});
+      };
+      ui.cancel = () => { if (over) return; over = true; step(n); w.cancelQuiz(); resolve({ cancel: true }); };
       ui.ok?.(0, n); start();
     });
   }
@@ -272,12 +291,17 @@
   }
   const hunEum = ch => { const h = D.HANJA[ch]; return h ? `${h.hun} ${h.eum}` : ''; };
   const freeNote = ch => D.HANJA[ch]?.free ? '<p class="wnote">이 글자는 획순을 책마다 조금씩 다르게 가르치기도 해서, 순서는 자유롭게 써도 돼요. (보이는 순서는 참고용)</p>' : '';
+  function spellInfo(preview) {
+    if (!preview) return '';
+    const {summary,desc,extra}=preview;
+    return `<div class="spellInfo"><b>${esc(summary)}</b>${esc(desc)}${extra ? '<em>'+esc(extra)+'</em>' : ''}</div>`;
+  }
   async function writePad(ch, opt = {}) {
     if (AUTO) { LOG.push('[쓰기] ' + ch); return { mistakes: 0, hinted: false, g: { t: '명필!', m: 1.5, gold: 1 }, from: { x: innerWidth / 2, y: innerHeight / 2 } }; }
     if (D.HANJA[ch]?.readOnly) return readQuiz(ch, opt);
     const h = D.HANJA[ch], size = padSize(opt.big ? 0.62 : 0.56);
-    const m = modal(`<div class="wcard"><div class="whead"><span class="hz">${ch}</span><span>${esc(hunEum(ch))}</span><small>${esc(opt.title || h?.name || '')}</small></div>
-<div class="padw" style="width:${size + 8}px;height:${size + 8}px"><div class="pad" id="pad"></div><span class="wcount" id="wcount"></span></div>
+    const m = modal(`<div class="wcard${opt.preview ? ' spellPad' : ''}"><div class="whead"><span class="hz">${ch}</span><span>${esc(hunEum(ch))}</span><small>${esc(opt.title || h?.name || '')}</small></div>
+${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${size + 8}px"><div class="pad" id="pad"></div><span class="wcount" id="wcount"></span></div>
 <p class="wmsg" id="wmsg">${esc(opt.prompt || '획순대로 따라 써 보세요!')}</p>${freeNote(ch)}
 <div class="wbtns"><button class="btn sm" type="button" id="wHint">${h?.free ? '참고 획순' : '획순 보기'}</button>${opt.noCancel ? '' : `<button class="btn sm" type="button" id="wCancel">${opt.cancelText || '다른 글자'}</button>`}</div></div>`);
     const w = WR.makeWriter($('#pad', m), ch, size, (DIFF[S.diff] || DIFF.easy).outline || !!opt.outline);
@@ -301,9 +325,21 @@
   function choicesFor(ch, n = 3) { const pool = D.ORDER.filter(c => c !== ch); const others = shuffle(pool).slice(0, n - 1).map(c => hunEum(c)); return shuffle([hunEum(ch), ...others]); }
   async function readQuiz(ch, opt = {}) {
     const ops = choicesFor(ch, 4);
-    const m = modal(`<div class="wcard"><div class="whead"><small>${esc(opt.title || '읽기 카드')}</small></div><div class="bigglyph">${ch}</div><p class="wmsg">이 한자의 훈(뜻)과 음(소리)은?</p><div class="qopts">${ops.map((o, i) => `<button class="btn" type="button" data-i="${i}">${esc(o)}</button>`).join('')}</div></div>`);
+    const m = modal(`<div class="wcard${opt.preview?' readSpell':''}"><div class="whead"><small>${esc(opt.title || '읽기 카드')}</small></div>
+      <div class="bigglyph">${ch}</div>${spellInfo(opt.preview)}<p class="wmsg">이 한자의 훈(뜻)과 음(소리)은?</p>
+      <div class="qopts">${ops.map((o, i) => `<button class="btn" type="button" data-i="${i}">${esc(o)}</button>`).join('')}</div>
+      ${opt.preview ? '<button class="btn sm" id="wCancel">다른 글자</button>' : ''}</div>`);
     let miss = 0;
-    await new Promise(res => $$('[data-i]', m).forEach(b => b.onclick = () => { if (ops[+b.dataset.i] === hunEum(ch)) { AU.play('learn'); b.classList.add('gold'); res(); } else { miss++; AU.play('miss'); b.disabled = true; } }));
+    const chosen = await new Promise(res => {
+      if (opt.preview) $('#wCancel',m).onclick=()=>res(false);
+      $$('[data-i]', m).forEach(b => b.onclick = () => {
+        if (ops[+b.dataset.i] === hunEum(ch)) {
+          AU.play('learn'); b.classList.add('gold');
+          $$('button',m).forEach(btn=>btn.disabled=true); res(true);
+        } else { miss++; AU.play('miss'); b.disabled = true; }
+      });
+    });
+    if (!chosen) { closeModal(m); return {cancel:true}; }
     window.LeafBook.record(S, ch, miss); save();
     const g = miss ? { t: '좋아요!', m: 1 } : { t: '척척박사!', m: 1.3, gold: 1 };
     const rect = $('.bigglyph', m).getBoundingClientRect(); await wait(500); closeModal(m);
@@ -331,9 +367,11 @@
       const w = WR.makeWriter($('#lpad', m), ch, size, true);
       const msg = $('#lmsg', m), cnt = $('#lcount', m), padw = $('.padw', m);
       AU.play('learn');
-      const play = () => { msg.textContent = h.free ? '참고 획순을 보세요' : '획순을 잘 보세요'; w.cancelQuiz(); w.hideCharacter(); setTimeout(() => w.animateCharacter({ onComplete: () => { msg.textContent = '이제 직접 써 볼까요?'; } }), 300); };
+      let lessonTimer;
+      const play = () => { clearTimeout(lessonTimer); msg.textContent = h.free ? '참고 획순을 보세요' : '획순을 잘 보세요'; w.cancelQuiz(); w.hideCharacter(); lessonTimer=setTimeout(() => w.animateCharacter({ onComplete: () => { msg.textContent = '이제 직접 써 볼까요?'; } }), 300); };
       play(); $('#lAgain', m).onclick = () => { AU.play('click'); play(); };
       await new Promise(res => { $('#lGo', m).onclick = () => { AU.play('click'); res(); }; });
+      clearTimeout(lessonTimer);
       $('#lbtns', m).innerHTML = `<button class="btn sm" type="button" id="lHint">${h.free ? '참고 획순' : '획순 보기'}</button>`;
       w.hideCharacter(); msg.textContent = '회색 글자 위로 따라 쓰세요!';
       const ui = { ok: (k, nn) => { cnt.textContent = `${k}/${nn}획`; if (k > 0) { AU.play('stroke', k - 1); msg.textContent = k < nn ? pick(['좋아요!', '그렇지!', '잘한다!']) : '완성!'; } }, miss: () => { AU.play('miss'); padw.classList.remove('shk'); void padw.offsetWidth; padw.classList.add('shk'); msg.textContent = '획을 다시 봐요.'; } };
@@ -342,6 +380,7 @@
       const st = document.createElement('div'); st.className = 'stamp g'; st.textContent = g.gold ? '명필!' : '배웠다!'; padw.appendChild(st);
       AU.play('level'); const rect = padw.getBoundingClientRect(); FX.sparkle(rect.left + rect.width / 2, rect.top + rect.height / 2, '#ffe58a', 30);
       msg.textContent = isNew ? `새 주문 「${h.name}」 획득!` : '잘 기억하고 있네요!';
+      clearTimeout(lessonTimer);
       $('#lbtns', m).innerHTML = `<button class="btn red" type="button" id="lOk">좋아요!</button>`; $('#lOk', m).focus();
       await new Promise(res => { $('#lOk', m).onclick = () => { AU.play('click'); res(); }; }); closeModal(m);
     }
@@ -711,7 +750,7 @@
     const th = PK.themes[S.area === 'gp' ? 'town' : S.area](S);
     EN.loadBattle(th, ['hero', 'butdol', ...S.party], def.enemies, { boss: !!def.boss, seed: def.enemies.length + (def.id || '').length });
     const stats = GEAR.stats(S, retry);
-    B = { def, en: def.enemies.map(mkEnemy), max: stats.hp, attack: stats.attack, ink: stats.ink, big: 1, power: 0, shield: 0, block: 0, counter: 0, regen: 0, regenAmt: 0, cds: {}, used: new Set(), tgt: 0, turn: 0, evDone: {}, forceWin: false, xpMul: 1, extra: false };
+    B = { def, en: def.enemies.map(mkEnemy), max: stats.hp, attack: stats.attack, ink: stats.ink, big: 1, power: 0, shield: 0, block: 0, counter: 0, regen: 0, regenAmt: 0, cds: {}, used: new Set(), tgt: 0, turn: 0, evDone: {}, forceWin: false, xpMul: 1, support: '' };
     B.hp = stats.startHp;
     syncPocket();
     if (window.LIFE) window.LIFE.battleStart();
@@ -736,12 +775,18 @@
       for (const k in B.cds) if (B.cds[k] > 0) B.cds[k]--;
       if (B.regen > 0 && B.turn > 1) { healHero(B.max * B.regenAmt); B.regen--; }
       updateUI();
-      do {
-        B.extra = false;
-        bmsg(alive().length > 1 ? '어떤 글자를 쓸까? (적을 누르면 목표를 바꿔요)' : '어떤 글자를 쓸까?');
-        while (true) { const ch = await chooseCard(); $('#cards').innerHTML = ''; const r = await writePad(ch); if (r.cancel) continue; await castSpell(ch, r); break; }
+      B.support = '';
+      while (true) {
+        const ch = await chooseCard();
+        $('#cards').replaceChildren(); $('#turnPlan').hidden = true;
+        if (!ch) break;
+        const r = await writeSpell(ch);
+        if (r.cancel) continue;
+        await castSpell(ch, r);
         await runEvents(retry); if (B.forceWin || !alive().length) return victory();
-      } while (B.extra);
+        if (SPELLS.attack(ch)) break;
+        B.support = ch;
+      }
       if (S.party.length && Math.random() < 0.5) { await assist(); await runEvents(retry); if (B.forceWin || !alive().length) return victory(); }
       for (const e of alive()) { await enemyAct(e); if (B.hp <= 0) break; }
       if (B.hp <= 0) { await defeat(); return 'lose'; }
@@ -759,6 +804,7 @@
     $('#inkCount').textContent = B.ink + '/10';
     $('#inkd').innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < B.ink ? '' : 'e'}"></i>`).join('');
     $('#bufs').innerHTML = (B.big > 1 ? `<b>${B.big === 3 ? '萬 3배' : '大 2배'}</b>` : '') + (B.power ? `<b>力 ×${B.power}</b>` : '') + (B.shield ? `<b>방패 ${B.shield}</b>` : '') + (B.block ? `<b>門 막기</b>` : '') + (B.regen ? `<b>회복 ${B.regen}</b>` : '') + (B.xpMul > 1 ? '<b>學 경험치 2배</b>' : '');
+    if (B.evade === B.turn) $('#bufs').insertAdjacentHTML('beforeend','<b>先 회피</b>');
     const t = target();
     if (drill) $('#drillHP').textContent = t ? t.name + ' · ' + Math.ceil(t.hp) + '/' + t.max : '남은 적 없음';
     B.en.forEach(e => { if (!e.bar) return; $('.bar>i', e.bar).style.width = (Math.max(0, e.hp) / e.max * 100) + '%'; $('.sts', e.bar).innerHTML = (e.stun ? '<b>멈춤</b>' : '') + (e.burn ? '<b>화상</b>' : '') + (e.weak ? '<b>작아짐</b>' : '') + (e.charging ? '<b>힘 모으는 중!</b>' : '') + (e.veilKey && !e.veilOff ? '<b>장막</b>' : ''); e.bar.classList.toggle('tgt', e === t && alive().length > 1); });
@@ -774,34 +820,87 @@
   pocketButton.onclick = () => {
     if (!B || !cardRes || B.itemTurn === B.turn) return;
     PROFILE.open('pocket', B, text => {
-      renderCards(); updateUI(); syncPocket(); bmsg(text + ' · 주문을 골라요!');
+      renderCards(); updateUI(); syncPocket(); $('#turnHint').textContent = text;
     });
   };
-  $('#cards').addEventListener('click', e => { const b = e.target.closest('.card'); if (!b || b.disabled || !cardRes) return; const r = cardRes; cardRes = null; syncPocket(); AU.play('click'); r(b.dataset.c); });
+  async function writeSpell(ch) {
+    const preview=SPELLS.explain(ch,B,target(),elMult);
+    if (ch !== '水力') return writePad(ch,{preview});
+    const a = await writePad('水',{preview,title:'水力 수력 · 1/2', prompt:'흐르는 물의 힘! 水부터 써 보세요.'});
+    if (a.cancel) return a;
+    const b = await writePad('力',{preview,title:'水力 수력 · 2/2', prompt:'力을 더하면 모든 적을 치고 방패가 생겨요.'});
+    if (b.cancel) return b;
+    const gold = a.g.gold && b.g.gold;
+    return {from:b.from,g:{gold,m:(a.g.m+b.g.m)/2,t:gold?'두 글자 명필!':'수력 완성!'}};
+  }
+  function chooseSpell(ch,locked) {
+    if (!cardRes || !ov.hidden) return;
+    if (locked) {
+      const h = SPELLS.spell(ch);
+      const reason = B.support && !SPELLS.attack(ch) ? '이미 보조 주문을 썼어요' :
+        B.used.has(ch) ? '이번 전투에 이미 썼어요' : B.cds[ch] ? B.cds[ch]+'턴 뒤에 쓸 수 있어요' :
+        '먹물 '+h.cost+'칸이 필요해요';
+      $('#turnHint').textContent = reason;
+      return;
+    }
+    const resolve = cardRes;
+    cardRes = null; syncPocket(); AU.play('click'); resolve(ch);
+  }
+  SPELLS.bind($('#cards'), chooseSpell, ch => {
+    if (!cardRes || !ov.hidden) return;
+    const at = S.deck.indexOf(ch);
+    if (at < 0) { $('#turnHint').textContent='빌린 글자는 교체할 수 없어요'; return; }
+    AU.play('click');
+    SPELLS.book({ch,owned:S.learned,deck:S.deck,modal,closeModal,esc,change:c=>{
+      if (!cardRes || S.deck[at]!==ch || S.deck.includes(c) || !S.learned.includes(c)) return;
+      S.deck[at]=c; S.deckEdited=true; save();
+      AU.play('learn'); renderCards();
+      const button=$('#cards [data-c="'+c+'"]');
+      button.scrollIntoView({block:'nearest',inline:'nearest'});
+      if (!reduced) button.animate([{transform:'scale(.84)',filter:'brightness(1.8)'},{transform:'none',filter:'none'}],360);
+    }});
+  });
+  function turnPlan(list,usable) {
+    const plan=$('#turnPlan');
+    const pair=['水','力'].every(c=>list.includes(c));
+    const hint=B.support ? B.support+' 완료 · 공격을 골라요' :
+      (list.some(c=>!SPELLS.attack(c)) ? '보조 1회 → 공격 1회' : '공격할 글자를 눌러요');
+    const action=B.support ? '<button id="endTurn">턴 마치기</button>' : pair ?
+      '<button id="surge" aria-label="수력, 먹물 4, 전체 공격과 방패" aria-disabled="'+!usable('水力')+'">水力 수력 · 4</button>' : '';
+    plan.innerHTML='<strong>'+B.turn+'턴</strong><span id="turnHint" aria-live="polite">'+hint+'</span>'+
+      '<small>꾹 눌러 교체</small>'+action;
+    if (B.support) $('#endTurn').onclick=()=>chooseSpell(null,false);
+    else if (pair) $('#surge').onclick=()=>chooseSpell('水力',!usable('水力'));
+    plan.hidden=false;
+    bmsg('');
+  }
   function renderCards() {
     const t = target();
     const list = D.ORDER.filter(c => S.deck.includes(c) && S.learned.includes(c));
     // 선택한 붓통은 보존하고 이 턴에 필요한 기본 주문만 빌려 준다.
     const usable = c => {
-      const h = D.HANJA[c];
+      const h = SPELLS.spell(c);
+      if (B.support && !SPELLS.attack(c)) return false;
       return h.cost <= B.ink && !B.cds[c] && !(h.once && B.used.has(c));
     };
     if (t?.veilKey && !t.veilOff && S.learned.includes(t.veilKey) && !list.includes(t.veilKey)) list.push(t.veilKey);
     if (!list.some(c => usable(c) && D.HANJA[c].k === 'atk') && !list.includes('一')) list.unshift('一');
-    $('#cards').innerHTML = list.map(c => {
+    turnPlan(list,usable);
+    $('#cards').classList.toggle('fullDeck',list.length>=9);
+    $('#cards').innerHTML = SPELLS.shelves(list, c => {
       const h = D.HANJA[c], cd = B.cds[c] || 0, col = h.el ? D.EL_COL[h.el] : KIND_COL[h.k] || '#6b4426';
       const off = !usable(c);
       const weak = !!t && ((t.veilKey && !t.veilOff) ? (c === t.veilKey || !!h.pierce) : (h.k === 'atk' && !!h.el && elMult(h.el, t.el) > 1));
-      return `<button class="card${weak ? ' weak' : ''}${h.readOnly ? ' read' : ''}" type="button" data-c="${c}" style="--c:${col}" ${off ? 'disabled' : ''} aria-label="${esc(h.hun + ' ' + h.eum + ', ' + h.name + ', 먹물 ' + h.cost)}"><span class="top"></span><span class="hz">${c}</span><span class="hn">${esc(h.hun)} ${esc(h.eum)}</span><span class="cost">${Array.from({ length: Math.min(h.cost, 10) }, () => '<i></i>').join('')}</span>${cd > 0 ? `<span class="cd">${cd}</span>` : ''}</button>`;
-    }).join('');
+      return `<button class="card${weak ? ' weak' : ''}${h.readOnly ? ' read' : ''}" type="button" data-c="${c}" style="--c:${col}" aria-disabled="${off}" title="${esc(h.desc)}" aria-label="${esc(h.hun + ' ' + h.eum + ', ' + h.name + ', 먹물 ' + h.cost + (weak ? ', 약점' : ''))}"><span class="top"></span><span class="hz">${c}</span><span class="hn">${esc(h.hun)} ${esc(h.eum)}</span><span class="cost">${weak ? '<b>약점 · '+h.cost+'</b>' : Array.from({ length: Math.min(h.cost, 10) }, () => '<i></i>').join('')}</span>${cd > 0 ? `<span class="cd">${cd}</span>` : ''}</button>`;
+    });
   }
   function chooseCard() {
     renderCards(); updateUI();
-    if (AUTO) { const cs = [...$$('#cards .card:not([disabled])')]; const w = cs.find(x => x.classList.contains('weak')); const pref = ['友', '雷', '光', '金', '東', '西', '南', '北', '中', '十', '九', '風', '火', '水', '土', '木', '五', '三', '二', '一']; const c = w ? w.dataset.c : (pref.find(k => cs.some(x => x.dataset.c === k)) || cs[0].dataset.c); LOG.push('[카드] ' + c); return Promise.resolve(c); }
+    if (AUTO) { const cs = [...$$('#cards .card[aria-disabled=false]')]; const w = cs.find(x => x.classList.contains('weak')); const pref = ['友', '雷', '光', '金', '東', '西', '南', '北', '中', '十', '九', '風', '火', '水', '土', '木', '五', '三', '二', '一']; const c = w ? w.dataset.c : (pref.find(k => cs.some(x => x.dataset.c === k)) || cs[0].dataset.c); LOG.push('[카드] ' + c); return Promise.resolve(c); }
     return new Promise(res => {
       cardRes = res;
       syncPocket();
-      if (!S.deck.includes('一') && $('#cards [data-c="一"]')) bmsg('지금은 一을 빌려 써요. 먹물이 1칸 차올라요!');
+      if (!S.deck.includes('一') && $('#cards [data-c="一"]')) $('#turnHint').textContent='一 빌리기 · 먹물 +1';
     });
   }
   function hurtEnemy(e, dmg, label) {
@@ -814,29 +913,38 @@
     if (e.hp <= 0) EN.act.ko(e.obj);
     updateUI();
   }
-  function healHero(n) { if (!B) return; const h = EN.BT.party[0]; n = Math.round(n * (has('iseul') ? 1.5 : 1)); B.hp = Math.min(B.max, B.hp + n); const c = pos(h, 0.5); floatText(c.x, c.y, '+' + n, 'heal'); FX.hearts(c.x, c.y); updateUI(); }
+  function healHero(n) { if (!B) return; const h = EN.BT.party[0]; n = Math.round(n * (has('iseul') ? 1.5 : 1)); n = Math.min(n, B.max - B.hp); B.hp += n; const c = pos(h, 0.5); floatText(c.x, c.y, '+' + n, 'heal'); FX.hearts(c.x, c.y); updateUI(); }
   function spellFx(ch, el, x, y) {
     if (el === '火') { AU.play('fire'); FX.fire(x, y, 1.2); } else if (el === '水') { AU.play('water'); FX.water(x, y, 1.2); } else if (el === '木') { AU.play('hit'); FX.leaves(x, y, 1.2); } else if (el === '土') { AU.play('hit'); FX.rocks(x, y, 1.1); } else if (el === '金') { AU.play('crit'); FX.shards(x, y); } else if (el === '雷') { AU.play('thunder'); FX.bolt(x, y); flash('#fffbe0'); } else if (el === '光' || el === '白' || el === '日') { AU.play('crit'); FX.sparkle(x, y, '#fff4b8', 20); } else if (el === '風') AU.play('wind'); else { AU.play('hit'); FX.slash(x, y); }
   }
   function enemyFx(el, x, y) { if (el === '火') { AU.play('fire'); FX.fire(x, y, 0.9); } else if (el === '水') { AU.play('water'); FX.water(x, y, 0.9); } else if (el === '木') { AU.play('hit'); FX.leaves(x, y, 0.9); } else if (el === '金') { AU.play('hit'); FX.shards(x, y); } else if (el === '土') { AU.play('hit'); FX.rocks(x, y, 0.8); } else { AU.play('ink'); FX.ink(x, y); } }
   async function castSpell(ch, r) {
-    const h = D.HANJA[ch], hero = EN.BT.party[0];
+    const h = SPELLS.spell(ch), hero = EN.BT.party[0];
     B.ink -= h.cost; if (h.inkGain) B.ink = Math.min(10, B.ink + h.inkGain);
     if (h.cd) B.cds[ch] = h.cd + 1; if (h.once) B.used.add(ch);
-    let mult = r.g.m * (h.k !== 'big' ? B.big : 1); const usedBig = B.big > 1 && h.k !== 'big';
-    B.combo = r.g.gold ? (B.combo || 0) + 1 : 0;
-    if (B.combo >= 2) { mult *= 1 + Math.min(5, B.combo - 1) * 0.08; const c = pos(hero, 1.2); floatText(c.x, c.y - 20, `명필 콤보 ${B.combo}!`, 'crit'); }
+    const attack = SPELLS.attack(ch);
+    const usedBig = attack && B.big > 1;
+    let mult = r.g.m * (usedBig ? B.big : 1);
+    if (attack) {
+      if (B.power > 0) { mult *= 1.5; B.power--; }
+      B.combo = r.g.gold ? (B.combo || 0) + 1 : 0;
+      if (B.combo >= 2) { mult *= 1 + Math.min(5, B.combo - 1) * 0.08; const c = pos(hero, 1.2); floatText(c.x, c.y - 20, `명필 콤보 ${B.combo}!`, 'crit'); }
+    } else {
+      const targets = h.k === 'stop' ? alive().map(e=>e.obj) : h.k === 'weak' ? [target().obj] : [hero];
+      for (const obj of targets) BATTLE_ART.rune(obj,h.k);
+    }
     hero.userData.gesture?.("cast"); EN.act.hop(hero, .17); const hc = pos(hero, 0.55);
     switch (h.k) {
       case 'atk': {
-        if (B.power > 0) { mult *= 1.5; B.power--; }
         mult *= B.attack; if (h.el === '火' && has('bulssi')) mult *= 1.5;
         const ts = h.all ? alive() : [target()];
         const to = h.all ? EN.worldToScreen(3, 1.2, 0.3) : pos(ts[0].obj, 0.55);
-        BATTLE_ART.cast(hero,ts.map(e=>e.obj),h.el);
+        if (ch === '水力') { B.shield++; BATTLE_ART.tide(hero,ts.map(e=>e.obj)); }
+        else BATTLE_ART.cast(hero,ts.map(e=>e.obj),h.el);
         EN.camPush(.72, .8);
         await glyphFly(ch, r.from, to);
-        if (!AUTO) window.LeafBook.seal(ch, to);
+        if (!AUTO && ch !== '水力') window.LeafBook.seal(ch, to);
+        if (ch === '水力') { BATTLE_ART.rune(hero,'shield'); floatText(hc.x,hc.y-44,'물방패 +1','lbl'); }
         if (h.pow * mult > 40 || h.all) EN.camShake(h.el === '雷' ? 0.5 : 0.25);
         if (h.el === '光' || h.el === '日' || h.el === '白') { FX.rays(to.x, to.y); flash('#fff8d0', 400); }
         if (h.el === '風') FX.wind(ts.map(t => pos(t.obj).x), to.y);
@@ -854,7 +962,7 @@
             if (hits > 1) floatText(c.x + 40, c.y - 60, NUM_READ[k] + '!', 'lbl');
             if (h.burn && t.hp > 0) t.burn = 2;
             if (h.stun && t.hp > 0 && Math.random() < h.stun) { t.stun = 1; setTimeout(() => { const cc = pos(t.obj, 0.95); floatText(cc.x, cc.y, ch === '上' ? '붕 떴다!' : '기절!', 'lbl'); }, 300); }
-            if (h.drain) setTimeout(() => healHero(dmg * h.drain), 300);
+            if (h.drain) healHero(dmg * h.drain);
           }
           if (!alive().length) break;
           await wait(hits > 1 ? 170 : (h.all ? 160 : 0));
@@ -862,7 +970,7 @@
         if (h.pct) healHero(B.max * h.pct);
         bmsg(`${ch} ${h.name}! ${r.g.t}`); break;
       }
-      case 'big': B.big = h.mult; AU.play('buff'); FX.ring(hc.x, hc.y, '#ff8a6a', 50); FX.sparkle(hc.x, hc.y, '#ffb36a'); floatText(hc.x, hc.y - 40, `${ch}! 다음 주문 ${h.mult}배`, 'lbl'); bmsg(`${hunEum(ch)}(${ch})! 다음 주문의 힘이 ${h.mult}배!`); break;
+      case 'big': B.big = h.mult; AU.play('buff'); FX.ring(hc.x, hc.y, '#ff8a6a', 50); FX.sparkle(hc.x, hc.y, '#ffb36a'); floatText(hc.x, hc.y - 40, `${ch}! 다음 공격 ${h.mult}배`, 'lbl'); bmsg(`${hunEum(ch)}(${ch})! 다음 공격의 힘이 ${h.mult}배!`); break;
       case 'power': B.power = 3; if (h.n) B.shield += h.n; AU.play('buff'); FX.ring(hc.x, hc.y, '#ffd23f', 50); FX.sparkle(hc.x, hc.y, '#ffd23f'); floatText(hc.x, hc.y - 40, ch + '! 힘이 불끈', 'lbl'); bmsg(`${hunEum(ch)}(${ch})! 다음 세 번의 공격이 1.5배!`); break;
       case 'heal': AU.play('heal'); healHero(B.max * h.pct * mult); if (h.regen) { B.regen = 3; B.regenAmt = h.regen; } if (h.shield) B.shield += h.shield; bmsg(`${hunEum(ch)}(${ch})! 기운이 난다.`); break;
       case 'shield': if (h.block) B.block += 1; else B.shield += h.n + (has('bau') ? 1 : 0); if (h.counter) B.counter = h.counter; if (h.pct) healHero(B.max * h.pct); AU.play('shield'); FX.ring(hc.x, hc.y, '#d9b27a', 70); floatText(hc.x, hc.y - 40, ch + ' 방패!', 'lbl'); bmsg(`${hunEum(ch)}(${ch})! 든든한 방패가 생겼다.`); break;
@@ -870,9 +978,9 @@
       case 'weak': { const t = target(); t.weak = 3; AU.play('buff'); const c = pos(t.obj, 0.6); FX.ring(c.x, c.y, '#b6e07a', 50); floatText(c.x, c.y - 30, '작아져라!', 'lbl'); bmsg(`작을 소(小)! ${jo(t.name, '이')} 작아져서 공격이 약해졌다.`); break; }
       case 'study': B.xpMul = 2; AU.play('learn'); FX.sparkle(hc.x, hc.y, '#9fd8ff', 24); bmsg('배울 학(學)! 이번 전투 경험치 2배!'); break;
       case 'ink': AU.play('buff'); FX.sparkle(hc.x, hc.y, '#ffd23f', 24); floatText(hc.x, hc.y - 40, '먹물 +' + h.inkGain, 'lbl'); bmsg('백성 민(民)! 동네 사람들이 응원해 준다!'); break;
-      case 'first': B.extra = true; AU.play('buff'); floatText(hc.x, hc.y - 40, '먼저!', 'crit'); bmsg('먼저 선(先)! 한 번 더 쓸 수 있어!'); break;
-      case 'assist1': await assist(true); break;
-      case 'king': AU.play('level'); bmsg('임금 왕(王)! 친구들아, 모여라!'); if (S.party.length) { for (const id of S.party) await assist(true, id); } else await assist(true); break;
+      case 'first': B.evade = B.turn; AU.play('buff'); floatText(hc.x, hc.y - 40, '먼저!', 'crit'); bmsg('먼저 선(先)! 이번 턴은 모두 피해요!'); break;
+      case 'assist1': await assist(true,null,mult); break;
+      case 'king': AU.play('level'); bmsg('임금 왕(王)! 친구들아, 모여라!'); if (S.party.length) { for (const id of S.party) await assist(true, id,mult); } else await assist(true,null,mult); break;
       case 'reset': B.cds = {}; AU.play('buff'); FX.ring(hc.x, hc.y, '#c9b8ff', 60); bmsg('해 년(年)! 쉬던 주문을 모두 다시 쓸 수 있어!'); break;
       case 'banish': { const t = target(); const c = pos(t.obj, 0.55); await glyphFly(ch, r.from, c); if (!t.boss && t.hp / t.max <= 0.45) { AU.play('wind'); FX.wind([c.x], c.y); floatText(c.x, c.y - 40, '밖으로!', 'crit'); t.gone = true; t.hp = 0; EN.act.ko(t.obj); bmsg(`바깥 외(外)! ${jo(t.name, '이')} 전투 밖으로 쫓겨났다!`); } else { spellFx(ch, null, c.x, c.y); hurtEnemy(t, Math.round(h.pow * mult * B.attack), t.boss ? '큰 적은 못 쫓아내!' : '아직 기운이 남았다!'); } break; }
       case 'ult': await ultimate(r, mult); break;
@@ -887,7 +995,7 @@
     for (const e of alive()) { const c = pos(e.obj, 0.55); FX.sparkle(c.x, c.y, '#fff'); hurtEnemy(e, Math.round((60 + 30 * S.party.length) * B.attack * mult), '우정의 힘!'); }
     bmsg('벗 우(友)! 모두의 마음이 하나로!');
   }
-  async function assist(force, who) {
+  async function assist(force, who, mult=1) {
     if (!alive().length) return;
     const id = who || (S.party.length ? pick(S.party) : null);
     const f = id ? D.FRIENDS[id] : { name: '붓돌이', assist: { name: '붓 찌르기', pow: 8 }, lines: ['내가 간다!'] };
@@ -895,7 +1003,7 @@
     await EN.act.lunge(o, 1, 1.4);
     const c0 = pos(o, 1.0); floatText(c0.x, c0.y - 10, pick(f.lines), 'lbl');
     if (f.assist.heal) { AU.play('heal'); healHero(f.assist.heal * powMul()); bmsg(`${f.name}의 ${f.assist.name}!`); }
-    else { const ts = f.assist.all ? alive() : [target()]; for (const t of ts) { const c = pos(t.obj, 0.55); enemyFx(f.assist.el || 'x', c.x, c.y); if (!f.assist.el) FX.burst(c.x, c.y, '#fff'); const dmg = Math.round(f.assist.pow * powMul() * elMult(f.assist.el, t.el) * (t.veilKey && !t.veilOff ? 0.25 : 1)); hurtEnemy(t, Math.max(1, dmg)); } bmsg(`${f.name}의 ${f.assist.name}!`); }
+    else { const ts = f.assist.all ? alive() : [target()]; for (const t of ts) { const c = pos(t.obj, 0.55); enemyFx(f.assist.el || 'x', c.x, c.y); if (!f.assist.el) FX.burst(c.x, c.y, '#fff'); const dmg = Math.round(f.assist.pow * mult * powMul() * elMult(f.assist.el, t.el) * (t.veilKey && !t.veilOff ? 0.25 : 1)); hurtEnemy(t, Math.max(1, dmg)); } bmsg(`${f.name}의 ${f.assist.name}!`); }
     await wait(force ? 400 : 600);
   }
   async function enemyAct(e) {
@@ -904,9 +1012,9 @@
     if (e.stun) { e.stun = 0; updateUI(); bmsg(`${jo(e.name, '은')} 움직일 수 없다!`); await wait(650); return; }
     if (e.boss && !e.charging) { e.tick++; if (e.tick % 3 === 0) { e.charging = true; updateUI(); AU.play('buff'); bmsg(`${jo(e.name, '이')} 큰 힘을 모으고 있다! 방패(山·門)나 止를 써 봐!`); EN.act.squash(e.obj); await wait(900); return; } }
     const big = e.charging; e.charging = false;
-    if (!B.guardTip) { B.guardTip = 1; bmsg('적이 공격해요! 동그라미가 작아져서 딱 맞을 때 화면을 눌러 막아요!'); }
+    if (B.evade !== B.turn && !B.guardTip) { B.guardTip = 1; bmsg('적이 공격해요! 동그라미가 작아져서 딱 맞을 때 화면을 눌러 막아요!'); }
     e.obj.userData.strike=-.52;
-    const gd = await guardPrompt(big);
+    const gd = B.evade === B.turn ? 'evade' : await guardPrompt(big);
     EN.camPush(-1.0, 0.6);
     await BATTLE_ART.strike(e.obj,hero,big);
     if (Math.random() < 0.35 || big) { const c = pos(e.obj, 1.0); floatText(c.x, c.y - 10, pick(e.lines), 'lbl'); }
@@ -915,6 +1023,7 @@
     if (gd === 'perfect') { dmg = 0; note = '완벽하게 막았다!'; FX.ring(hc.x, hc.y, '#ffe58a', 80); FX.sparkle(hc.x, hc.y, '#ffe58a', 20); AU.play('crit'); const c = pos(e.obj, 0.55); setTimeout(() => { if (B && e.hp > 0) hurtEnemy(e, Math.round(6 * powMul()), '되받아치기!'); }, 250); void c; }
     else if (gd === 'good') { dmg = Math.max(1, Math.round(dmg * 0.5)); note = '막았다!'; FX.ring(hc.x, hc.y, '#bfe6ff', 60); AU.play('shield'); }
     if (gd === 'perfect') { }
+    else if (gd === 'evade') { dmg=0; note='先! 피했다!'; EN.act.hop(hero,.45); AU.play('wind'); }
     else if (B.block > 0) { dmg = 0; B.block--; note = '門! 완벽하게 막았다!'; FX.ring(hc.x, hc.y, '#d9b27a', 70); AU.play('shield'); }
     else if (B.shield > 0) { dmg = Math.max(1, Math.round(dmg * 0.3)); B.shield--; note = '방패가 막았다!'; FX.ring(hc.x, hc.y, '#d9b27a', 60); AU.play('shield'); if (B.counter) { const c = pos(e.obj, 0.55); hurtEnemy(e, Math.round(B.counter * powMul()), '되받아치기!'); FX.slash(c.x, c.y); B.counter = 0; } }
     else if (has('bau') && Math.random() < 0.15) { dmg = 0; note = '바우가 막아 줬다!'; const ba = EN.BT.party.find(m => m.userData.id === 'bau'); if (ba) EN.act.hop(ba); }
@@ -1209,7 +1318,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   // ---------- 시작 ----------
   async function startDrill() {
     const {id,label,area,lv,deck,enemies,boss}=drill;
-    Object.assign(S,{name:'하람',area,lv,learned:deck.slice(),deck:deck.slice(),diff:'normal'});
+    Object.assign(S,{name:'하람',area,lv,learned:D.ORDER.slice(),deck:deck.slice(),diff:'normal'});
     Object.assign(GEAR.ensure(S).stock,{ink:1,peach:1});
     applyGender();
     E.frozen=true;

@@ -91,6 +91,57 @@
   const wave=M.geo('impactRipple',()=>new T.RingGeometry(.91,1,56));
   const shieldRim=M.geo('wardBorder',()=>new T.TorusGeometry(1,.044,6,8));
   const ward=M.geo('wardPane',()=>new T.CircleGeometry(1,8));
+  // 보조 주문은 대상의 발밑이나 몸 둘레에서 피어난다. 정지 효과만 안쪽으로 모인다.
+  function rune(obj,kind){
+    if(reduce)return;
+    const heal=kind==='heal', lock=kind==='stop'||kind==='weak', guard=kind==='shield'||kind==='first';
+    const c=heal?'#61ffbd':lock?'#d4aeff':guard?'#78ddff':gold;
+    show(.78,g=>{
+      g.position.copy(obj.position);
+      const ring=add(g,guard?shieldRim:hoop,c,.86);
+      const petals=Array.from({length:12},(_,i)=>add(g,gem,i%3?c:white));
+      const glow=guard?add(g,shell,c,.22):null;
+      return k=>{
+        const v=Math.sin(Math.PI*k),r=lock?1.45-.95*k:.48+.44*v;
+        ring.position.y=lock?1.35-k:.1+.55*k;
+        ring.rotation.set(1.57,0,k);ring.scale.setScalar(r*Math.min(1,v*4));
+        if(glow){glow.position.y=.84;glow.scale.setScalar(v*1.14);glow.rotation.y=k}
+        petals.forEach((p,i)=>{
+          const a=i*Math.PI/6+k*(lock?-1:1)*2.3;
+          p.position.set(r*Math.cos(a),ring.position.y+(heal?1.25*k:lock?0:(i%2)*.38+k),r*Math.sin(a));
+          p.scale.set(.07*v,(heal?.15:lock?.25:.22)*v,.07*v);
+          p.rotation.set(0,-a,heal?.95:lock?Math.PI/2:0);
+        });
+      };
+    });
+  }
+  // 水力의 두 물결은 글자가 닿는 순간(.56초)에 하나로 합쳐진다.
+  function tide(hero,targets){
+    if(reduce)return;
+    for(const obj of targets){
+      const from=hero.position.clone(),to=obj.position.clone();
+      from.y+=.9;to.y+=(obj.userData.h||1.45)*obj.scale.y*.5;
+      show(.84,g=>{
+        const crescents=Array.from({length:3},(_,i)=>add(g,hoop,i===1?white:'#55dcff',.8));
+        const spray=Array.from({length:34},(_,i)=>add(g,gem,['#64dfff','#268eff',white][i%3]));
+        return k=>{
+          const t=smooth(k*1.5),v=Math.sin(Math.PI*k);
+          g.position.lerpVectors(from,to,t);
+          g.position.y+=.56*Math.sin(t*Math.PI);
+          crescents.forEach((p,i)=>{
+            p.position.x=(i-1)*.4*v;p.rotation.set(k+i*.3,1.02+i*.15,k*4);
+            const fade=1-smooth((k-.77-i*.04)/.15);
+            p.scale.setScalar(Math.max(.001,((.5+i*.27)*v+Math.max(0,k-.67)*4)*fade));
+          });
+          spray.forEach((p,i)=>{
+            const a=k*10+i*.37,r=(.68+.22*Math.sin(i))*v;
+            p.position.set(-.08*(i%17)*v,r*Math.cos(a),r*Math.sin(a));
+            p.rotation.set(a,0,-.3);p.scale.set(.31*v,.086*v,.09*v);
+          });
+        };
+      });
+    }
+  }
   function impact(m,el,guard=false){
     if(skip)return;
     const c=guard?gold:el==='ink'?ink:color(el);
@@ -205,5 +256,5 @@
       frame(w.open,1.2,1),frame(w.center,1,1),frame(w.close,.8,1),frame(w.end,.66,.28)],
       {duration:duration*w.end,easing:'linear',fill:'forwards'});
   }
-  window.BATTLE_ART={strike,cast,impact,react,pose,guardGrade,guardCue};
+  window.BATTLE_ART={strike,cast,tide,rune,impact,react,pose,guardGrade,guardCue};
 })();

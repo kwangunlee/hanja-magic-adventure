@@ -27,11 +27,26 @@
       this.user = mk('polyline', { fill: 'none', stroke: o.drawingColor || '#2b1d16', 'stroke-width': 1024 / sz * (o.drawingWidth || 14), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }); svg.appendChild(this.user);
       this.hl = mk('g', { transform: TF }); svg.appendChild(this.hl);
       const toLocal = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
-      let cur = null;
-      svg.addEventListener('pointerdown', e => { if (!this.q) return; e.preventDefault(); svg.setPointerCapture(e.pointerId); cur = [toLocal(e)]; this.user.setAttribute('points', ''); });
-      svg.addEventListener('pointermove', e => { if (!cur) return; cur.push(toLocal(e)); this.user.setAttribute('points', cur.map(p => p.join(',')).join(' ')); });
-      const end = () => { if (!cur) return; const pts = cur; cur = null; this.user.setAttribute('points', ''); if (pts.length > 1) this.judge(pts); };
-      svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+      const clear = () => { this.input=null; this.user.setAttribute('points',''); };
+      svg.addEventListener('pointerdown', e => {
+        if (!this.q || this.input || !e.isPrimary || e.button!==0) return;
+        e.preventDefault();
+        if (e.isTrusted) svg.setPointerCapture(e.pointerId);
+        this.input={id:e.pointerId,pts:[toLocal(e)]};
+      });
+      svg.addEventListener('pointermove', e => {
+        if (this.input?.id!==e.pointerId) return;
+        this.input.pts.push(toLocal(e)); this.user.setAttribute('points', this.input.pts.map(p=>p.join(',')).join(' '));
+      });
+      svg.addEventListener('pointerup', e => {
+        if (this.input?.id!==e.pointerId) return;
+        const pts=this.input.pts; pts.push(toLocal(e)); clear();
+        if (resample(pts,2).len>=24) this.judge(pts);
+      });
+      for(const event of ['pointercancel','lostpointercapture']) svg.addEventListener(event,e=>{
+        if (this.input?.id===e.pointerId) clear();
+      });
+      this.clearInput=clear;
     }
     judge(pts) {
       const q = this.q; if (!q) return;
@@ -54,7 +69,7 @@
     }
     flash(i) { const p = this.paths[i].cloneNode(); p.setAttribute('fill', this.o.highlightColor || '#f2b630'); this.hl.appendChild(p); p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900 }).onfinish = () => p.remove(); }
     quiz(q) { this.cancelQuiz(); this.q = q; this.total = 0; this.miss = 0; this.done.clear(); this.ink.forEach(p => p.setAttribute('opacity', 0)); }
-    cancelQuiz() { this.q = null; }
+    cancelQuiz() { this.q = null; this.clearInput(); clearTimeout(this.anim); }
     hideCharacter() { this.ink.forEach(p => p.setAttribute('opacity', 0)); }
     showCharacter() { this.ink.forEach(p => p.setAttribute('opacity', 1)); }
     animateCharacter(o = {}) { this.cancelQuiz(); this.hideCharacter(); let i = 0; const step = () => { if (i >= this.ink.length) { o.onComplete && o.onComplete(); return; } this.ink[i].setAttribute('opacity', 1); i++; this.anim = setTimeout(step, 420); }; clearTimeout(this.anim); step(); }
@@ -74,7 +89,30 @@
       charDataLoader: (c, ok, bad) => { const d = window.HANJA_STROKES[c]; d ? ok(d) : bad(new Error('no data')); }
     };
     if (h && h.free) return new FreeWriter(el, ch, opts);
-    return HanziWriter.create(el, ch, opts);
+    const writer = HanziWriter.create(el, ch, opts);
+    // 획순 퀴즈와 같은 기준 좌표를 사용한다. 자유 쓰기와 윤곽 없는 쓰기는 힌트를 그리지 않는다.
+    if (outline) {
+      const scale=(size-2*padding)/1024;
+      const cue=document.createElementNS(SVGNS,'g');
+      cue.setAttribute('class','strokeCue');
+      cue.setAttribute('pointer-events','none');
+      cue.setAttribute('aria-hidden','true');
+      writer.step = index => {
+        cue.remove();
+        const points=window.HANJA_STROKES[ch].medians[index];
+        if (!points) return;
+        const m=resample(points,21);
+        const count=Math.min(20,Math.ceil(125/m.len*20));
+        const pts=m.pts.slice(0,count+1).map(([x,y])=>[padding+x*scale,padding+(900-y)*scale]);
+        const [x,y]=pts[0], [u,v]=pts[count], [a,b]=pts[Math.floor(count/2)];
+        const angle=Math.atan2(v-b,u-a)*180/Math.PI;
+        cue.innerHTML=`<polyline fill="none" stroke="#00756e" stroke-width="2.6" points="${pts.join(' ')}"/>
+          <circle cx="${x}" cy="${y}" r="4.4" stroke="#fff" stroke-width="1.4" fill="#00756e"/>
+          <path d="M-6 -4 L1 0 -6 4" fill="none" stroke="#00756e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(${u} ${v}) rotate(${angle})"/>`;
+        el.querySelector('svg')?.appendChild(cue);
+      };
+    }
+    return writer;
   }
   window.WRITER = { makeWriter, FreeWriter };
 })();

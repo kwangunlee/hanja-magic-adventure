@@ -27,6 +27,16 @@ async function test(reduce){
     const dt=1/fps,scene=new T.Scene(),h=M.B.heroGirl(),foe=M.B.inkblob(),tweens=[];
     global.ENGINE={mode:'battle',BT:{scene,party:[h]},tween:(duration,fn)=>new Promise(done=>tweens.push({duration,fn,done}))};
     let batches=0,peak=0;
+    art.tide(h,[foe]);
+    for(const kind of ['big','power','heal','shield','stop','weak','first'])art.rune(h,kind);
+    assert.equal(tweens.length,reduce?0:8);
+    for(const tw of tweens){
+      for(let i=0;i<=fps;i++)tw.fn(i/fps);
+      tw.done();
+    }
+    tweens.length=0;
+    await Promise.resolve();
+    assert.equal(scene.children.length,0);
     for(const [m,guard] of [[foe,false],[h,true],[h,false]]){
       art.impact(m,m===h?'ink':'火',guard);art.react(m,guard);
       scene.traverse(o=>{if(o.isInstancedMesh)o.addEventListener('dispose',()=>batches++)});

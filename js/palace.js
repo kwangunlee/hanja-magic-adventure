@@ -120,23 +120,32 @@
   const views=new Map();
   function ridges(id,dark,paint,accent){
     if(views.has(id))return views.get(id);
-    const cv=document.createElement('canvas');cv.width=768;cv.height=384;
+    const cv=document.createElement('canvas');cv.width=1152;cv.height=896;
     const c=cv.getContext('2d'),rand=WORLD.rng(730);
+    // 세로 화면에서 달문 위로도 밤하늘이 이어지도록 원래 구도의 아래 가운데를 유지한다.
+    c.scale(.5,.5);c.translate(768,1408);
     const sky=c.createLinearGradient(0,0,0,384);
     sky.addColorStop(0,dark);sky.addColorStop(.71,accent);sky.addColorStop(1,paint);
-    c.fillStyle=sky;c.fillRect(0,0,768,384);
+    c.fillStyle=sky;c.fillRect(-768,-1408,2304,1792);
     for(let i=0;i<160;i++){
       c.fillStyle=i%5?'#fffff5aa':bone;
       c.fillRect(rand()*768,rand()*310,1+rand()*3,1+rand()*3);
     }
+    const stars=WORLD.rng(613);
+    for(let i=0;i<950;i++){
+      const x=stars()*2304-768,y=stars()*1670-1408;
+      if (x>=0 && x<768 && y>=0) continue;
+      c.fillStyle=i%3?'#c8eeff99':bone;
+      c.fillRect(x,y,2+stars()*3,2+stars()*3);
+    }
     for(let layer=0;layer<3;layer++){
       c.fillStyle=[paint+'99',dark+'cc',dark][layer];
-      c.beginPath();c.moveTo(0,384);
-      for(let x=0;x<=768;x+=8){
-        const y=264+35*layer-Math.abs(x-384)*.26+18*Math.cos(x*.038+layer*2)+rand()*10;
+      c.beginPath();c.moveTo(-768,384);
+      for(let x=-768;x<=1536;x+=8){
+        const y=264+35*layer-Math.min(510,Math.abs(x-384))*.26+18*Math.cos(x*.038+layer*2)+rand()*10;
         c.lineTo(x,y);
       }
-      c.lineTo(768,384);c.fill();
+      c.lineTo(1536,384);c.fill();
     }
     const tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;
     const m=new T.MeshBasicMaterial({map:tex,toneMapped:false});
@@ -177,7 +186,7 @@
       }
     });
     glowAt(scene,[-8.96,1.24,-4.52,-4.76,1.24,-4.52,4.76,1.24,-4.52,8.96,1.24,-4.52],flame,5.7);
-    put(scene,new T.Mesh(geo('moon-vale',()=>new T.PlaneGeometry(11.6,5.8)),ridges(id,dark,paint,accent)),[0,2.1,-8.75]);
+    put(scene,new T.Mesh(geo('moon-vale',()=>new T.PlaneGeometry(34.8,27.067)),ridges(id,dark,paint,accent)),[0,12.7335,-8.75]);
     const disc=geo('full-moon',()=>new T.CircleGeometry(1,56));
     put(scene,new T.Mesh(disc,new T.MeshBasicMaterial({color:bone})),[0,1.92,-8.35],.91);
     glowAt(scene,[0,1.92,-8.13],accent,7);

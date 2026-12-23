@@ -2,7 +2,39 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
-## 프리뷰 전투 연습 입구 · 기존 규칙 유지
+## 프리뷰 · 한 턴의 주문과 획순 재검토
+
+- 작업 기준은 `codex/adventure-95`의 `9d83c03`, 이전 프리뷰는 `234be18`이다. 가족판과 세 저장 키, 저장 형식은 그대로다. 연습은 임시로 59자를 열며 모험에서는 배운 글자만 교체할 수 있다. 연습은 모험의 슬롯을 읽거나 쓰지 않는다.
+- 공격, 강화, 상태, 회복, 방어, 특수 순서로 붓통을 묶었다. 최대 10장인 기존 붓통을 유지한다. 0.52초 길게 누르거나 Shift+Enter로 교체 도감을 연다. 이동과 스크롤은 누르기를 취소한다. 비용 부족, 사용 완료, 대기 중인 카드도 교체할 수 있다. 빌린 글자는 교체하지 않는다. 실제 모험에서는 확인한 교체만 저장하고 대기 시간과 전투별 사용 횟수는 글자에 남는다.
+- 공격 한 번으로 턴을 끝낸다. 원하면 공격 전에 보조 한 번을 쓴다. 보조 뒤에 공격을 생략하는 턴 마치기도 있다. 연타는 하나의 공격 주문이다. 王·弟·友·外도 공격 자리를 쓴다. 기존 동료의 자동 행동과 적 공격에 대한 방어는 별도다. 필기 전 효과와 비용을 설명하고 약점 표시는 한자 아래에 둔다.
+- 大는 다음 공격 2배, 사용 후 한 턴 대기다. 力은 다음 세 공격 1.5배다. 강화와 명필 연속 보너스는 공격을 기준으로 계산한다. 先은 전투마다 한 번 이번 턴의 공격을 모두 피한다. 學·年은 기존 설명과 일치하게 먹물 2·3칸을 돌려준다. 회복 수치는 실제 채운 양을 띄운다.
+- 水와 力을 모두 장착하면 水力이 따로 보인다. 먹물 4, 기본 위력 38, 물 속성 전체 공격 한 번과 방패 한 번이다. 두 자리 모두 사용하며 글씨 배율은 두 글자의 평균이다. 둘째 글자에서 취소해도 턴과 먹물은 남는다. 첫 글자를 완성한 쓰기 기록은 남긴다. 다른 두 글자 주문은 아직 없다.
+- `js/battle-cards.js`에 분류와 설명, 길게 누르기, 교체 도감을 분리했다. `js/game.js`의 writeSession, writePad, readQuiz, lesson, fight, updateUI, chooseCard, renderCards, castSpell, healHero, assist, enemyAct, startDrill과 관련 보조 함수를 변경했다. `js/combat.js`의 물결과 보조 주문은 동작 줄이기에 대응한다. `js/engine.js`의 applyBattleCamera와 `js/palace.js`에서 세로 화면의 안개와 달문 위 하늘을 조정했다.
+
+### 쓰기 검증
+
+[다음 한자사전](https://dic.daum.net/search.do?dic=hanja&q=水)의 단계별 획순과 쓰기 자료 58자를 나란히 비교했다. 다음 표의 숫자는 1부터 센다. 글자 원본의 획과 판정 중심선 배열을 짝으로 옮겼다. 사전 그림은 포함하지 않았다. 급수, 훈, 음, 시험 대상은 유지했다.
+
+| 글자와 대조 항목 | 교정 | 판정 |
+|---|---|---|
+| [王](https://dic.daum.net/word/view.do?wordid=hhw000006108&supid=hhu000006111) | 2·3획 교환, 세로 다음 가운데 가로 | 순서 확인 |
+| [北](https://dic.daum.net/word/view.do?wordid=hhw000000799&supid=hhu000000799) | 1·2획 교환, 왼쪽 짧은 가로부터 | 순서 확인 |
+| [生](https://dic.daum.net/word/view.do?wordid=hhw000006315&supid=hhu000006318) | 3·4획 교환, 세로 다음 가운데 가로 | 순서 확인 |
+| [靑](https://dic.daum.net/word/view.do?wordid=hhw000011078&supid=hhu000011081) | 2·3획 교환, 윗부분의 세로가 두 번째 | 순서 확인 |
+| [母](https://dic.daum.net/word/view.do?wordid=hhw000004935&supid=hhu000004937) | 4·5획 교환, 안쪽 두 점 다음 긴 가로 | 순서 확인 |
+| [長](https://dic.daum.net/word/view.do?wordid=hhw000010793&supid=hhu000010796) | 1·2획 교환, 세로부터 | 자유 쓰기 시범 |
+| [萬](https://dic.daum.net/word/view.do?wordid=hhw000008498&supid=hhu000008501) | 3·4획 교환, 오른쪽 가로부터 | 자유 쓰기 시범 |
+
+- 54자는 순서대로, 萬·長·學·韓은 자유 쓰기로, 敎는 읽기로 유지한다. 쉬움과 보통의 윤곽 위에 시작점과 첫 방향을 안내한다. 자유 쓰기에서 터치 취소와 다른 손가락 입력을 무시한다. 시범 직후 바로 따라 쓰기로 넘어갈 때 예약된 시범을 취소한다.
+- `tests/stroke-order.js`로 321획을 실제 엔진에 합성 입력했다. 자유 쓰기는 역순으로 쓰고 취소도 확인했다. 잘못된 순서 7건과 반대 방향 1건을 거부한 뒤 나머지도 완성했다. 사전 대조와 동일 데이터 재입력 시험을 구분한다.
+
+### 실제 검수
+
+- `tests/spell-turns.js`에서 한발 연습, 보통, 3레벨 기본 장비, 피해 주사위 1로 고정했다. 빠른 명필 水는 피해 108, 水力은 157이고 반격은 11에서 3으로 감소했다. 一은 20, 大 다음 一은 40이다. 心 뒤 공격, 止 뒤 공격, 先 회피, 年 재사용 대기 해제, 두 번째 글자 취소, 교체 뒤 잠금, 읽기 취소도 통과했다. 별도 점검으로 아홉 조합을 글씨 배율 두 조건과 피해 변동 최저·중간·최고로 비교했다.
+- Chromium에서 844×390 전후를 WebGL로 비교하고 세로 화면과 주문 효과도 확인했다. 568×320, 320×568, 844×390, 390×844, 1024×768, 640×360에서 10장 배치와 59자 및 水力의 첫 화면 설명, 버튼을 점검했다. 실제 iOS Safari에서의 기기 검수는 남아 있다.
+- lint, gear, combat-cues(20·60·120fps와 동작 줄이기), battle-practice, preview-slots, full-playthrough(엔딩과 59자), side-quests, walk, profile, recovery를 통과했다. 진행 시험은 프레임 그리기를 생략했고 화면 비교는 렌더링을 켰다. 이전 HTML로 만든 시험 저장 3개를 새 파일로 각각 불러오고 가족판 키도 확인했다. 실제 가족 기기의 저장에는 접근하지 않았다.
+
+## 프리뷰 전투 연습 입구 · 도입 당시 기준
 
 - 시작 화면의 ‘전투 연습’에서 바로 입장하거나 전용 주소를 연다. [먹방울](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?practice=battle), [두 마리](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?practice=pair), [가뭄 귀신 한발](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?practice=hanbal)을 선택할 수 있다. 나가기는 시작 화면으로 돌아간다.
 - `js/game.js`의 `boot`에서 연습 주소를 분기한다. 일반 모험의 `fight`를 그대로 호출하고 선택된 저장 칸을 불러오기 전에 임시 주인공으로 시작한다. 보통 난이도, 대나무 붓, 먹물병과 복숭아 각 1개로 연습한다. `save`와 실제 승리 보상, 스토리 진행을 차단했다. 연습 결과에 턴 수와 남은 체력·먹물을 표시한다. 단어 조합 시안과 주문 효과 변경은 보류했다.

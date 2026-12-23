@@ -50,7 +50,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8765';
     await p.mouse.move(x+width*.85,y+height*.48,{steps:20});
     await p.mouse.up();
     await p.waitForSelector('#pad',{state:'detached',timeout:18000});
-    await p.waitForFunction(()=>!document.querySelector('#cards .card[data-c="十"]')?.disabled && document.querySelector('#cards .card[data-c="十"]'));
+    await p.waitForFunction(()=>document.querySelector('#cards .card[data-c="十"]')?.getAttribute('aria-disabled')==='false');
     assert.deepEqual(await p.evaluate(()=>__game.S.deck),['十']);
     assert.deepEqual(errors,[]);
     console.log('복습·기본 주문·실제 한 획·먹물 회복 통과');

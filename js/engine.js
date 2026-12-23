@@ -1181,6 +1181,9 @@
     // 전투를 연 뒤 태블릿을 돌려도 동료와 적 모두 화면 안에 둔다.
     b.z=Math.max(10.5,16.5/cam.aspect);
     look.y=innerHeight<500 ? -.18 : .36;
+    // 세로 방향으로 멀어진 카메라 때문에 무대 전체가 안개 속에 잠기지 않게 한다.
+    const retreat=Math.max(0,b.z-16.5);
+    if (BT.scene.fog) { BT.scene.fog.near=18+retreat; BT.scene.fog.far=60+retreat; }
     const {push,dx,sx,sy}=shot;
     cam.position.set(b.x+dx+sx,b.y-.28*push+sy,b.z-1.04*push);
     cam.lookAt(look.x+dx*.54,look.y,look.z);

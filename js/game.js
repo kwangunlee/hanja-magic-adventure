@@ -35,8 +35,22 @@
 
   // ---------- 상태와 저장 ----------
   // 플레이어 세 칸. 1번 칸은 예전 저장 자리를 그대로 쓴다
+  // 프리뷰 전용. 저장 칸에 들어가지 않고 기존 전투와 같은 쓰기·방어·아이템 처리를 사용한다.
+  const drills = [
+    { id:'battle', label:'먹방울', area:'gp', enemies:['inkblob'], deck:['一','大','火'], lv:1 },
+    { id:'pair', label:'두 마리', area:'gp', enemies:['ashbat','dryreed'], deck:['一','水','火','止','心'], lv:2 },
+    { id:'hanbal', label:'한발', area:'river', enemies:['hanbal'], boss:1, deck:['一','水','大','力','心','止'], lv:3 }
+  ];
+  const drillId = window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('practice');
+  const drill = drills.find(d=>d.id===drillId);
+  function drillUrl(id) {
+    const url = new URL(location.href);
+    if(id) url.searchParams.set('practice',id);
+    else url.searchParams.delete('practice');
+    return url.href;
+  }
   const BASEKEY = window.ADVENTURE_PREVIEW ? 'hanja-preview-95' : 'hanja-adventure-2', SLOTS = 3;
-  let slot = 1; try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
+  let slot = 1; if (!drill) try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
   const keyOf = n => n === 1 ? BASEKEY : BASEKEY + ':p' + n, docOf = n => n === 1 ? 'save2' : 'save2_p' + n;
   let KEY = keyOf(slot), dbApi = null, userId = null;
   const fresh = () => ({ v: 2, ver: VERSION, name: '하람', diff: 'easy', bgm: true, sfx: true, voice: false, flags: {}, learned: [], party: [], lv: 1, xp: 0, gifts: [], met: [], foes: [], diary: [], deck: [], area: 'gp', pos: null, saved: 0, best: 0, packs: [], rides: [], ride: null, bag: [], coins: 0, energy: 100, inkBoost: 0, caught: {}, home: { fish: [], bugs: [], plush: [], slots: {}, wall: 'cream', floor: 'oak' }, time: 540, day: 1, fam: {}, cond: {}, today: {}, aiChat: true });
@@ -62,6 +76,7 @@
     return area === 'home' && pos && window.FAM ? FAM.homePosition(pos) : pos;
   }
   function save() {
+    if (drill) return;
     S.saved = Date.now(); S.ver = VERSION; S.packs = PK.packs;
     if (EN.mode === 'explore' && EN.E.hero) S.pos = savedPosition(S.area, [EN.E.hero.position.x, EN.E.hero.position.z]);
     const serialized = JSON.stringify(S);
@@ -661,7 +676,7 @@
       } else actBtn.hidden = true;
       $('#shrinkTag').hidden = !E.shrink;
     } else actBtn.hidden = true;
-    if (EN.mode === 'battle' && B) for (const e of B.en) { if (!e.bar) continue; if (e.hp <= 0 || e.gone) { e.bar.hidden = true; continue; } const p = EN.toScreen(e.obj, 1.08); e.bar.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`; }
+    if (EN.mode === 'battle' && B) for (const e of B.en) { if (!e.bar) continue; if (e.hp <= 0 || e.gone) { e.bar.hidden = true; continue; } const p = EN.toScreen(e.obj, 1.08); e.bar.style.transform = `translate(${p.x}px,${Math.max(48,p.y)}px) translate(-50%,-100%)`; }
   });
   setInterval(() => { if (EN.mode === 'explore' && !depth) save(); }, 8000);
 
@@ -745,6 +760,7 @@
     $('#inkd').innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < B.ink ? '' : 'e'}"></i>`).join('');
     $('#bufs').innerHTML = (B.big > 1 ? `<b>${B.big === 3 ? '萬 3배' : '大 2배'}</b>` : '') + (B.power ? `<b>力 ×${B.power}</b>` : '') + (B.shield ? `<b>방패 ${B.shield}</b>` : '') + (B.block ? `<b>門 막기</b>` : '') + (B.regen ? `<b>회복 ${B.regen}</b>` : '') + (B.xpMul > 1 ? '<b>學 경험치 2배</b>' : '');
     const t = target();
+    if (drill) $('#drillHP').textContent = t ? t.name + ' · ' + Math.ceil(t.hp) + '/' + t.max : '남은 적 없음';
     B.en.forEach(e => { if (!e.bar) return; $('.bar>i', e.bar).style.width = (Math.max(0, e.hp) / e.max * 100) + '%'; $('.sts', e.bar).innerHTML = (e.stun ? '<b>멈춤</b>' : '') + (e.burn ? '<b>화상</b>' : '') + (e.weak ? '<b>작아짐</b>' : '') + (e.charging ? '<b>힘 모으는 중!</b>' : '') + (e.veilKey && !e.veilOff ? '<b>장막</b>' : ''); e.bar.classList.toggle('tgt', e === t && alive().length > 1); });
   }
   let cardRes = null;
@@ -960,6 +976,7 @@
   }
   async function victory() {
     await wait(500); AU.play('win');
+    if (drill) return 'win';
     const beforeCoins = S.coins || 0;
     if (window.LIFE) window.LIFE.victory(B);
     const coins = S.coins - beforeCoins;
@@ -977,6 +994,7 @@
   }
   async function defeat() {
     AU.play('lose'); M.setMood(EN.BT.party[0], 'hurt');
+    if (drill) return;
     await ask(`<div class="result"><div class="big" style="color:#5a3a22">앗, 쓰러졌어요…</div><p>붓돌이: “괜찮아! 글자는 틀려도 다시 쓰면 돼. 한 번 더 해 보자!”</p><p style="font-size:15px">팁: 적이 힘을 모을 때는 山·門 방패, 체력이 낮을 땐 心·人·母를 써 보세요.</p></div>`, [{ t: '다시 도전!', v: 1, c: 'red' }]);
     await fade(true);
   }
@@ -1189,6 +1207,46 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   addEventListener('resize', checkRotate);
 
   // ---------- 시작 ----------
+  async function startDrill() {
+    const {id,label,area,lv,deck,enemies,boss}=drill;
+    Object.assign(S,{name:'하람',area,lv,learned:deck.slice(),deck:deck.slice(),diff:'normal'});
+    Object.assign(GEAR.ensure(S).stock,{ink:1,peach:1});
+    applyGender();
+    E.frozen=true;
+    E.area=PK.areas[area];
+    $('#loading').hidden=true;
+    checkRotate();
+    document.title=label+' 연습 · 한자 마법 대모험';
+    const nav=document.createElement('nav');
+    nav.id='drillNav';
+    nav.setAttribute('aria-label','전투 연습');
+    nav.innerHTML='<span>연습 · 저장 안 됨</span>';
+    for(const d of drills){
+      const link=document.createElement('a');
+      link.href=drillUrl(d.id);
+      link.textContent=d.label;
+      if(d===drill)link.setAttribute('aria-current','page');
+      nav.appendChild(link);
+    }
+    const exit=document.createElement('a');
+    exit.href=drillUrl();
+    exit.textContent='나가기';
+    nav.appendChild(exit);
+    const hp=document.createElement('div');
+    hp.id='drillHP';
+    nav.appendChild(hp);
+    document.body.appendChild(nav);
+    const result=await fight({id,enemies,boss},0);
+    $('#bui').hidden=true;
+    $('#ehps').replaceChildren();
+    const next=drills[(drills.indexOf(drill)+1)%drills.length];
+    const action=await ask(`<div class="result"><div class="big">${result==='win'?'승리!':'다시 도전해 볼까?'}</div>
+      <p>${label} 연습 · ${B.turn}턴 · 체력 ${Math.max(0,B.hp)}/${B.max} · 먹물 ${B.ink}/10</p>
+      <p>연습 결과는 모험에 저장되지 않아요.</p></div>`,
+      [{t:'한 번 더',v:id,c:'gold'},{t:next.label+' 연습',v:next.id},{t:'시작 화면',v:null}]);
+    location.replace(drillUrl(action));
+  }
+
   async function boot(hot) {
     if (!window.HANJA_STROKES) {
       try { const r = await fetch('chars.json'); window.HANJA_STROKES = await r.json(); } catch (e) { window.HANJA_STROKES = {}; }
@@ -1196,6 +1254,13 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
     if (D.ORDER.some(ch => !D.HANJA[ch].readOnly && !window.HANJA_STROKES[ch]?.strokes?.length)) {
       $('#loading').textContent = '획순 자료를 열지 못했어요. 한 파일로 만든 모험판이나 게임 주소를 열어 주세요.';
       return;
+    }
+    if (drill) return startDrill();
+    if (window.ADVENTURE_PREVIEW) {
+      const button=document.createElement('button');
+      button.type='button'; button.className='btn'; button.id='bDrill'; button.textContent='전투 연습';
+      button.onclick=()=>location.assign(drillUrl('battle'));
+      $('.tmenu').appendChild(button);
     }
     let local = null; try { local = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
     const h = migrate(hot && hot.v ? hot : null), l = migrate(local);

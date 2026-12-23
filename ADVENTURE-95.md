@@ -2,6 +2,14 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 프리뷰 전투 연습 입구 · 기존 규칙 유지
+
+- 시작 화면의 ‘전투 연습’에서 바로 입장하거나 전용 주소를 연다. [먹방울](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?practice=battle), [두 마리](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?practice=pair), [가뭄 귀신 한발](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?practice=hanbal)을 선택할 수 있다. 나가기는 시작 화면으로 돌아간다.
+- `js/game.js`의 `boot`에서 연습 주소를 분기한다. 일반 모험의 `fight`를 그대로 호출하고 선택된 저장 칸을 불러오기 전에 임시 주인공으로 시작한다. 보통 난이도, 대나무 붓, 먹물병과 복숭아 각 1개로 연습한다. `save`와 실제 승리 보상, 스토리 진행을 차단했다. 연습 결과에 턴 수와 남은 체력·먹물을 표시한다. 단어 조합 시안과 주문 효과 변경은 보류했다.
+- 가로에서 세로로 회전하면 전투 인물이 화면 밖으로 밀리던 문제를 `js/engine.js`의 `loadBattle`과 `applyBattleCamera`에서 수정했다. 보스 이름과 체력 막대의 상단 잘림을 줄이고 작은 화면에서도 연습 카드가 한 줄에 나오도록 맞췄다.
+- `FAST=1 node tests/battle-practice.js preview.html`로 一 실제 획 입력, 승리, 재도전, 상대 변경, 쓰기 취소, 나가기와 재입장을 확인했다. 568×320, 390×844, 320×568, 1024×768에서 캐릭터 위치와 카드 터치를 검사했다. 격리한 브라우저에서 연습 중 가족판·프리뷰 슬롯의 읽기와 쓰기가 없고 선택된 3번 칸도 유지됐다. FAST는 화면 그리기만 생략한다. Chromium WebGL도 별도로 확인했다. 실제 iPad Safari는 미검증이다.
+- 한발의 체력 210, 주인공 3레벨, 명필·번개 붓, 방어 생략, 시험에서 난수 0.5 고정. 水→水는 첫 타 뒤 상대 체력 102, 大→水는 첫 턴 상대 체력 210이었다. 두 경우 모두 2턴 승리, 체력 65/76, 남은 먹물은 각각 2/10과 3/10이었다. 실제 플레이는 글씨 판정, 속도, 콤보, 피해 변동에 따라 달라진다.
+
 ## 걷기에서 달리기로 전환하고 탈것별 조작과 자세 개선 · 3차 이후 추가 조정
 
 - 직전 프리뷰 `4781ce9`에서 걷기는 초당 7, 달리기는 10.85였다. 조이스틱을 끝까지 밀거나 먼 곳을 누르면 처음부터 달렸다. 이제 걷기 3.5로 시작해 1초 동안 계속 이동하면 0.6초에 걸쳐 달리기 5.6으로 전환한다. 조이스틱을 약하게 밀거나 야생동물에게 다가갈 때는 걷기를 유지한다. 키보드 Shift로 곧바로 달릴 수 있다.

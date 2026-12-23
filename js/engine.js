@@ -1067,8 +1067,10 @@
     const fpos = n === 1 ? [[2.8, 0]] : n === 2 ? [[1.95, 1.05], [4.14, -0.65]] : [[1.35, 1.1], [3.28, -.86], [4.78, 1.1]];
     foeIds.forEach((id, i) => { const m = M.build(id); const [x, z] = fpos[i]; m.position.set(x, 0, z); m.rotation.y = -1.0; const big = opts.boss ? 1.45 : 1; m.scale.multiplyScalar(big); s.add(m); m.userData.home = [x, z]; BT.foes.push(m); });
     scene = s;
-    const asp = innerWidth / innerHeight, back = Math.max(10.5, 16.5 / asp);
-    cam.position.set(0.4, 4.2, back); BT.look = new T.Vector3(0, innerHeight < 500 ? -0.18 : 0.36, 0); cam.lookAt(BT.look); BT.camBase = cam.position.clone(); BT.shot={push:0,pan:0,hit:0,dx:0,sx:0,sy:0};
+    BT.look = new T.Vector3();
+    BT.camBase = new T.Vector3(.4,4.2,0);
+    BT.shot={push:0,pan:0,hit:0,dx:0,sx:0,sy:0};
+    applyBattleCamera();
     s.userData.sun.position.set(6, 16, 10); s.userData.sun.target.position.set(0, 0, 0);
     return BT;
   }
@@ -1176,6 +1178,9 @@
   function applyBattleCamera(){
     const {shot,camBase:b,look}=BT;
     if(!shot)return;
+    // 전투를 연 뒤 태블릿을 돌려도 동료와 적 모두 화면 안에 둔다.
+    b.z=Math.max(10.5,16.5/cam.aspect);
+    look.y=innerHeight<500 ? -.18 : .36;
     const {push,dx,sx,sy}=shot;
     cam.position.set(b.x+dx+sx,b.y-.28*push+sy,b.z-1.04*push);
     cam.lookAt(look.x+dx*.54,look.y,look.z);

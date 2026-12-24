@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/ipad-preview.yml
       - tests/ipad-preview.cjs
+      - tests/safari-preview.cjs
 permissions:
   contents: read
 jobs:

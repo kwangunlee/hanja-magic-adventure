@@ -26,7 +26,10 @@ async function test({go,js,click}){
     const s=__game.S;
     Object.assign(s,{area:'home',name:'검수',gender:'girl',lv:5,time:600,energy:16,coins:32,day:7,
       learned:['一','十'],flags:{p_done:1,'tr:intro':1,'en:home_first':1,home_visit:1,got_bag:1},
-      met:['kong','kkaebi'],bag:[{k:'plush',id:'bulssi'},{k:'plush',id:'iseul'}],caught:{'p:bulssi':1,'p:iseul':1}});
+      met:['kong','kkaebi'],bag:Array.from({length:12},(_,i)=>({k:'plush',id:i===1?'iseul':'bulssi'})),
+      caught:{'p:bulssi':11,'p:iseul':1}});
+    // 동생과 방금 화해한 저장으로 시작해 무작위 대화와 가방 검사를 분리한다.
+    s.fightAt=s.time+s.day*1440;
     LIFE.ensure();GAME_API.save();
     localStorage.setItem('hanja-preview-95:p2','test2');
     localStorage.setItem('hanja-preview-95:p3',JSON.stringify({...s,pos:[-13.2,-6.3]}));
@@ -46,24 +49,43 @@ async function test({go,js,click}){
   await wait('!ENGINE.E.heroPose && !ENGINE.E.frozen && !ENGINE.blocked(ENGINE.E.hero.position.x,ENGINE.E.hero.position.z)');
   console.log('PASS sleep, wake');
   if(!await js('return !!document.querySelector("#hBag").getClientRects().length'))await press('#hMenu');
+  const saved=()=>js('return JSON.parse(localStorage.getItem("hanja-preview-95:p3"))');
+  const initial=await saved();
   await press('#hBag');await press('.bag [data-i="0"]');await press('[data-do=discard]');
   await press('[data-do=back]');await press('[data-do=friends]');await press('[data-to=kkaebi]');
+  assert.equal(initial.bag.length,12);
+  assert.deepEqual((await saved()).bag,initial.bag);
   await press('[data-do=send]:enabled');await press('[data-do=done]');
+  const gift=await saved();
+  assert.deepEqual(gift.bag,initial.bag.slice(1));
+  assert.deepEqual(gift.plushGifts.kkaebi,{id:'bulssi',count:1});
+  console.log('PASS full bag, cancel discard, gift one toy');
+  await press('.bag [data-i="0"]');await press('[data-do=discard]');await press('[data-do=drop]:enabled');
+  assert.deepEqual((await saved()).bag,initial.bag.slice(2));
+  console.log('PASS discard one toy');
   await press('.bag [data-x]');await press('#hExit');
   await wait('ENGINE.E.area?.id==="gp" && !ENGINE.E.frozen');
-  const saved=()=>js('return JSON.parse(localStorage.getItem("hanja-preview-95:p3"))');
   const s=await saved();
-  assert.deepEqual([s.area,s.coins,s.bag.length,s.bag[0].id,s.plushGifts.kkaebi.count,s.caught['p:bulssi']],['gp',32,1,'iseul',1,1]);
+  assert.deepEqual([s.area,s.coins,s.bag.length,s.plushGifts.kkaebi.count],['gp',32,10,1]);
+  assert.deepEqual(s.caught,initial.caught);
   assert.deepEqual(await others(),original);
-  console.log('PASS cancel discard, send one toy, door and save isolation');
+  console.log('PASS album, door and save isolation');
   await go(base+'?story=kkaebi&play=yard&v=702b9e0-5');
+  // 본편에서 새 주소를 여는 동안 마지막 자동 저장이 실행될 수 있다.
+  // 체험 시작 시점에 본편 기록을 검증하고, 체험 중에는 저장 시각까지 비교한다.
+  await wait('document.querySelector(".mfList")');
+  const beforeTrial=await saved();
+  const progress=({saved,time,...state})=>state;
+  assert.deepEqual(progress(beforeTrial),progress(s));
+  assert.equal(beforeTrial.saved>=s.saved && beforeTrial.time>=s.time && beforeTrial.time-s.time<15,true);
+  console.log('Main → trial',beforeTrial.saved-s.saved,'ms',beforeTrial.time-s.time,'game minutes');
   await press('[data-play="5"]');await press('[data-kn="0"]');
   await wait('document.querySelector(".mfReplay:enabled")');
   await press('.mfSwitch');await press('[data-kn=back]');await press('.mfReplay');
   await wait('document.querySelector(".mfReplay:enabled")');
   await press('.mfExit');await press('[data-play="4"]');await press('[data-kn="2"]');
   assert.equal(await js('return document.querySelectorAll(".mfGrid button").length'),16);
-  assert.deepEqual(await saved(),s);assert.deepEqual(await others(),original);
+  assert.deepEqual(await saved(),beforeTrial);assert.deepEqual(await others(),original);
   console.log('PASS real-time drums, resume, 4x4 puzzle, isolated trial');
 }
 async function safari(){

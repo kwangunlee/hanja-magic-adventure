@@ -10,13 +10,14 @@ permissions:
   contents: read
 jobs:
   ipad:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Start an available iPad simulator and test Safari
+      - name: Select a simulator on the installed iOS runtime
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           xcodebuild -version
@@ -28,10 +29,17 @@ jobs:
           options=[(os,d) for os,rows in devices.items() for d in rows if '.iOS-' in os and d['name'].startswith('iPad')]
           if not options:
               raise SystemExit('No iPad simulator installed')
-          os,d=max(options,key=lambda row:(row[0],'11-inch' in row[1]['name']))
+          os,d=max(options,key=lambda row:('.iOS-26-' in row[0],row[0],'mini' in row[1]['name']))
           print(os,d['name'],file=sys.stderr)
           print(d['udid'])
           PY
           )
-          xcrun simctl bootstatus "$ID" -b
-          node tests/ipad-preview.cjs "$ID"
+          echo "IPAD_ID=$ID" >> "$GITHUB_ENV"
+      - name: Boot the iPad and wait for SpringBoard
+        timeout-minutes: 4
+        run: |
+          xcrun simctl boot "$IPAD_ID"
+          xcrun simctl bootstatus "$IPAD_ID"
+      - name: Check the published build in iPad Safari
+        timeout-minutes: 4
+        run: node tests/ipad-preview.cjs "$IPAD_ID"

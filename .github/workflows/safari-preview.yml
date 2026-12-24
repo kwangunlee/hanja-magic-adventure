@@ -1,0 +1,23 @@
+name: Safari preview check
+on:
+  push:
+    branches: [codex/adventure-95]
+    paths:
+      - .github/workflows/safari-preview.yml
+      - tests/safari-preview.cjs
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Enable SafariDriver on ephemeral runner
+        run: |
+          /usr/bin/safaridriver --version
+          sudo /usr/bin/safaridriver --enable
+      - name: Verify the public game in Apple Safari
+        run: node tests/safari-preview.cjs

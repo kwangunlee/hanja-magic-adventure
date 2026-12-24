@@ -2,6 +2,23 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 프리뷰 · 깨비 외전 〈도깨비가 사라지는 밤〉
+
+작업 기준은 `codex/adventure-95`의 `f682789`, 배포 기준은 별도 프리뷰의 `55ca29d`다. 가족판과 main은 그대로 둔다.
+
+- [외전 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?story=kkaebi)에서는 장면 선택으로 등불 찾기, 장터, 장단, 그림자 전투, 축제를 열 수 있다. [놀이마당 바로가기](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?story=kkaebi&play=yard)는 이야기 진행 없이 놀이를 고른다.
+- 프리뷰 본편에서는 깨비가 합류한 뒤 집이나 동네에서 메뉴 → 친구 도감 → 깨비 외전을 연다. 잠자거나 수달이와 산책하는 중에는 먼저 일어나거나 동행을 마친다. ‘이야기’에서 본편으로 돌아온다. 끝까지 진행하면 집 책상에 나무 방망이가 놓이고 도감의 깨비 인사가 바뀐다.
+- `js/lantern.js`는 세 지역과 독립된 진행 상태를 등록한다. 숲의 人·心·友 단서를 아무 순서로 모으고 돌다리를 고친다. 장터에서 메밀과 샘물을 구해 묵을 쑤고 비밀 장단을 친다. 일심·우인을 쓸 수 있는 전투를 거쳐 친구에게 대답하면 마을 등이 켜진다. `lantern-art.js`는 인물, 무대와 시야 처리, `lantern-games.js`는 가게·솥·장단을 맡는다.
+- `lantern-yard.js`에서 조각 다리, 숫자 징검돌, 돌아라 물길, 짝꿍 등 찾기, 도깨비 등불, 비밀 장단, 다음 무늬는?, 다른 부적 찾기를 다시 할 수 있다. 놀이마다 단계를 고른다. [FocusPlay 학년별 논리 칸](https://focusplay.ai/ko/haksseupji/nolli-kan-peojeul/chodeung-2)의 난이도 구분을 참고했다. `lantern-grid.js`가 3×3·4×4 모양, 4×4·6×6 숫자, 4×4·5×5 부등호 문제를 생성한다. 매번 한 칸씩 논리로 확정 가능한 문제만 남긴다.
+- 체험에서는 `sessionStorage`의 `hanja-kkaebi-preview-v1`에만 이정표를 쓴다. 탭을 닫으면 이어하기가 사라질 수 있다. 본편에서 입장한 경우 `js/game.js`의 save·persist가 원래 플레이어에 `kkaebiNight`만 더한다. 임시 레벨, 주문, 전투 보상과 별책 좌표를 원래 가방이나 지도에 넣지 않는다. `js/family.js`는 별책 동안 가족 시계를 정지한다. 저장 형식 v2와 세 칸의 키는 유지했다.
+
+검수는 별도 Chromium 프로필에서 수행했다. WebGL 장면을 휴대폰 가로와 1024×768에서 비교해 입구의 나무 가림, 대화 카메라, 돌다리 시야를 조정했다. 자동 대사 없이 一心 첫 획을 직접 그어 心 쓰기로 넘어가는 것까지 확인했다. 실물 iPad와 Safari는 확인하지 못했다.
+
+- `node tests/lantern-grid.js`는 7단계 × 100판을 별도 완전 탐색으로 풀어 유일해와 힌트를 확인했다.
+- `python3 dev/standalone.py /tmp/preview.html`로 빌드 후 `node tests/lantern-yard.js /tmp/preview.html`과 `node tests/lantern.js /tmp/preview.html`을 실행한다. 검사 시 `NO_FRAMES=1`로 연속 렌더링만 생략했다. 28개 단계 조합의 힌트, 장단, 길 안내, 장터, 재접속, 그림자전, 두 결말 선택과 귀환을 확인했다. 자동 진행 모드에서 대사·필기·전투 입력은 게임이 대신한다.
+- `tests/preview-slots.js`로 전 배포 파일의 테스트 저장 세 칸을 새 파일로 열었다. 외전 체험 전후 프리뷰와 가족판 테스트 저장 6개가 일치했다. 본편 3번 칸에서 도감으로 진입·복귀하고 재접속해 다음 단서를 확인했다. 집에서 전투 직전 이정표를 이어 결말에 도달한 뒤 모험 위치, 잔액, 한자, 물고기와 방망이 장식을 검사했다.
+- lint, full-playthrough(엔딩·59자), side-quests, walk, profile, recovery, word-magic을 확인했다. 검사는 실제 가족 기기 저장을 사용하지 않는다.
+
 ## 프리뷰 · 단어마법 연계와 연습 전투
 
 기준은 작업 브랜치 `a33f278`과 별도 프리뷰 `b16823d`다. [보호자용 안내](WORDS.md)에 74가지 주문 연결 방법을 정리했다. 이번 변경은 1탄의 59자와 기존 280개 단어를 사용한다.

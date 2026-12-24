@@ -51,7 +51,9 @@
     return url.href;
   }
   const BASEKEY = window.ADVENTURE_PREVIEW ? 'hanja-preview-95' : 'hanja-adventure-2', SLOTS = 3;
-  let slot = 1; if (!drill) try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
+  const nightTest = !!window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('story')==='kkaebi';
+  let nightBase=null;
+  let slot = 1; if (!drill && !nightTest) try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
   const keyOf = n => n === 1 ? BASEKEY : BASEKEY + ':p' + n, docOf = n => n === 1 ? 'save2' : 'save2_p' + n;
   let KEY = keyOf(slot), dbApi = null, userId = null;
   const fresh = () => ({ v: 2, ver: VERSION, name: '하람', diff: 'easy', bgm: true, sfx: true, voice: false, flags: {}, learned: [], party: [], lv: 1, xp: 0, gifts: [], met: [], foes: [], diary: [], deck: [], area: 'gp', pos: null, saved: 0, best: 0, packs: [], rides: [], ride: null, bag: [], coins: 0, energy: 100, inkBoost: 0, caught: {}, home: { fish: [], bugs: [], plush: [], slots: {}, wall: 'cream', floor: 'oak' }, time: 540, day: 1, fam: {}, cond: {}, today: {}, aiChat: true });
@@ -78,9 +80,20 @@
   }
   function save() {
     if (drill) return;
+    if(nightTest){ if(S.night)NIGHT.remember(S.night); return; }
+    // 꿈속에서 얻은 임시 장비, 레벨과 좌표는 모험 저장에 넣지 않는다.
+    if(nightBase){
+      nightBase.kkaebiNight=S.night;
+      nightBase.saved=Date.now();
+      persist(nightBase);
+      return;
+    }
     S.saved = Date.now(); S.ver = VERSION; S.packs = PK.packs;
     if (EN.mode === 'explore' && EN.E.hero) S.pos = savedPosition(S.area, [EN.E.hero.position.x, EN.E.hero.position.z]);
-    const serialized = JSON.stringify(S);
+    persist(S);
+  }
+  function persist(player) {
+    const serialized = JSON.stringify(player);
     try {
       localStorage.setItem(KEY, serialized);
       $('#saveWarning').hidden = true;
@@ -573,6 +586,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
         useAction(e);
       }
     }
+    if(S.night)return;
     if (e.code === 'KeyI' && !e.repeat) $('#hSelf').click();
     if (e.code === 'KeyC' && !e.repeat) $('#hZoom').click();
     if (e.code === 'KeyM') openMap();
@@ -681,6 +695,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     showKong=!showKong;$('#quest').open=false;updateQuest();
   };
   function updateQuest() {
+    if(S.night){NIGHT.status();return}
     const s = S.area==='grove'?GROVE.objective(S):mainStep(); const el = $('#quest'); if (!el) return;
     let txt = s ? s.t : '자유 탐험';
     let at = s && s.at ? s.at[S.area] : null;
@@ -774,8 +789,10 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   async function fight(def, retry) {
     const th = PK.themes[S.area === 'gp' ? 'town' : S.area](S);
     EN.loadBattle(th, ['hero', 'butdol', ...S.party], def.enemies, { boss: !!def.boss, seed: def.enemies.length + (def.id || '').length });
+    if(def.id==='lanternShadow')NIGHT_ART.arena(EN.BT.scene);
     const stats = GEAR.stats(S, retry);
     B = { def, friends:S.party.length, en: def.enemies.map(mkEnemy), max: stats.hp, attack: stats.attack, ink: stats.ink, big: 1, power: 0, shield: 0, block: 0, counter: 0, regen: 0, regenAmt: 0, cds: {}, used: new Set(), tgt: 0, turn: 0, evDone: {}, forceWin: false, xpMul: 1, support: '' };
+    if(def.id==='lanternShadow')B.ink=10;
     if(drill?.id==='chain'){
       // 연습 전용 수치로 첫 공격 뒤에도 두 적 모두 살아 있도록 한다.
       B.ink=10; stats.regen=5;
@@ -871,7 +888,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   function openWords(inBattle=false,lead=null) {
     if (inBattle && (!cardRes || !ov.hidden)) return;
     AU.play('click');
-    WORD_BOOK.open({s:S,b:inBattle?B:null,modal,closeModal,save,trial:!!drill,lead,library:drill?.id==='chain',
+    WORD_BOOK.open({s:S,b:inBattle?B:null,modal,closeModal,save,trial:!!drill||!!S.night,lead,library:drill?.id==='chain'||!!S.night,
       after:()=>{ if (inBattle) { if (cardRes) renderCards(); } else openBook(); },
       cast:key=>chooseSpell(key,false)});
   }
@@ -927,7 +944,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     const quick=found.includes(S.pinnedSpell)?S.pinnedSpell:found[0];
     const offer=WORD_LINKS.suggest(B,S);
     const first=drill?.id==='chain' && B.turn===1 && !B.support;
-    const hint=offer ? (offer.blocked ? offer.blocked + (B.ink<WORDS.words[offer.key].cost?' · 一로 충전':'') :
+    const hint=S.night&&!B.support&&B.turn===1?'一心으로 약하게 · 友人으로 회복':offer ? (offer.blocked ? offer.blocked + (B.ink<WORDS.words[offer.key].cost?' · 一로 충전':'') :
       offer.rule.tag+' '+offer.left+'턴 · '+offer.rule.name+' ×'+offer.rule.factor) :
       first?'水力 다음에 雷光을 써 봐요':B.support ? B.support+' 완료 · 공격을 골라요' :
       (list.some(c=>!SPELLS.attack(c)) ? '보조 1회 → 공격 1회' : '공격할 글자를 눌러요');
@@ -1028,6 +1045,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
         const cancelCharge=ch==='中止' && ts[0].charging;
         let impacts;
         if(team)for(const f of EN.BT.party.slice(1))EN.act.hop(f,.26);
+        if(S.night && (ch==='一心'||ch==='友人'))NIGHT.echo(ch,ts[0].obj);
         EN.camPush(.72,h.key?1:.8);
         if (INK_ART.supports(ch)) {
           if (!AUTO) impacts=await INK_ART.play(hero,actors,ch,links);
@@ -1192,7 +1210,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   }
   async function victory() {
     await wait(500); AU.play('win');
-    if (drill) return 'win';
+    if (drill || B.def.id==='lanternShadow') return 'win';
     const beforeCoins = S.coins || 0;
     if (window.LIFE) window.LIFE.victory(B);
     const coins = S.coins - beforeCoins;
@@ -1290,9 +1308,12 @@ ${window.LeafBook.strip(S)}
     openBook();
   }
   async function openPeople(tab = 'friends') {
-    const ids = Object.keys(D.PEOPLE), foes = Object.keys(D.ENEMIES);
+    const ids = Object.keys(D.PEOPLE), foes = Object.keys(D.ENEMIES).filter(id=>id!=='nightShade');
     const m = modal(`<div class="mcard" role="dialog" aria-label="친구 도감"><button class="btn sm mclose" type="button" id="ppX">닫기</button><h2>친구 도감</h2>
 <div class="tabs"><button class="btn sm" type="button" data-t="friends" aria-pressed="${tab === 'friends'}">만난 사람 (${S.met.length})</button><button class="btn sm" type="button" data-t="foes" aria-pressed="${tab === 'foes'}">만난 괴물 (${S.foes.length})</button></div><div class="pgrid" id="pgrid">그리는 중…</div></div>`);
+    if(tab==='friends' && !S.night && S.party.includes('kkaebi') && EN.mode==='explore'){
+      NIGHT.invite(m,S,()=>{closeModal(m);startNight(false)});
+    }
     $('#ppX', m).onclick = () => { AU.play('click'); closeModal(m); };
     $$('[data-t]', m).forEach(b => b.onclick = () => { AU.play('click'); closeModal(m); openPeople(b.dataset.t); });
     await wait(30);
@@ -1363,7 +1384,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
     menuBox.classList.toggle('closed', !open); menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); menuBtn.querySelector('span').textContent = open ? '닫기' : '메뉴'; if (open) menuBtn.classList.remove('has-dot'); try { localStorage.setItem('hanja-menu', open ? '1' : '0'); } catch (e) { } if (!quiet) AU.play('click'); }
   menuBtn.onclick = () => setMenu(menuBox.classList.contains('closed'));
   try { setMenu(localStorage.getItem('hanja-menu') === '1', true); } catch (e) { setMenu(false, true); }
-  addEventListener('keydown', e => { if (e.code === 'KeyQ' && EN.mode === 'explore' && !E.camLook && !depth && !e.target.closest?.('input,textarea') && ov.hidden) setMenu(menuBox.classList.contains('closed')); });
+  addEventListener('keydown', e => { if (!S.night && e.code === 'KeyQ' && EN.mode === 'explore' && !E.camLook && !depth && !e.target.closest?.('input,textarea') && ov.hidden) setMenu(menuBox.classList.contains('closed')); });
   // 새 소식 표시: 메뉴가 접혀 있으면 메뉴 단추에도 빨간 점
   function notify(id) { const b = $('#' + id); if (b) b.classList.add('has-dot'); if (menuBox.classList.contains('closed')) menuBtn.classList.add('has-dot'); }
   ['hSelf', 'hBook', 'hBag', 'hQuest', 'hPeople', 'hMap', 'hSet'].forEach(id => $('#' + id).addEventListener('click', () => $('#' + id).classList.remove('has-dot')));
@@ -1424,6 +1445,27 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   addEventListener('resize', checkRotate);
 
   // ---------- 시작 ----------
+  async function startNight(trial) {
+    if(S.night||depth||B)return;
+    const parent=S;
+    if(!trial){
+      if(!['gp','home'].includes(parent.area)||E.heroPose||E.frozen||parent.otter?.follow)return;
+      setMenu(false,true);save();nightBase=parent;
+    }
+    const record=trial?NIGHT.recall():parent.kkaebiNight;
+    S=Object.assign(fresh(),NIGHT.player(record,parent,trial));
+    applyGender();$('#loading').hidden=true;checkRotate();
+    await NIGHT.start(trial,async()=>{
+      if(trial){
+        const url=new URL(location.href);url.searchParams.delete('story');url.searchParams.delete('play');url.searchParams.delete('practice');
+        location.replace(url.href);return;
+      }
+      save();
+      S=nightBase;nightBase=null;applyGender();
+      await enterArea(S.area,'start',S.pos);
+    });
+  }
+
   async function startDrill() {
     const {id,label,area,lv,deck,enemies,boss}=drill;
     Object.assign(S,{name:'하람',area,lv,learned:D.ORDER.slice(),deck:deck.slice(),diff:'normal'});
@@ -1473,6 +1515,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
       $('#loading').textContent = '획순 자료를 열지 못했어요. 한 파일로 만든 모험판이나 게임 주소를 열어 주세요.';
       return;
     }
+    if (nightTest) return startNight(true);
     if (drill) return startDrill();
     if (window.ADVENTURE_PREVIEW) {
       const button=document.createElement('button');
@@ -1484,7 +1527,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
     const h = migrate(hot && hot.v ? hot : null), l = migrate(local);
     S = h || l || fresh(); applyGender();
     AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx);
-    if (!window.ADVENTURE_PREVIEW) window.claude?.hot?.snapshot?.(() => { if (EN.mode === 'explore' && E.hero) S.pos = [E.hero.position.x, E.hero.position.z]; return S; });
+    if (!window.ADVENTURE_PREVIEW) window.claude?.hot?.snapshot?.(() => { if(nightBase)return nightBase; if (EN.mode === 'explore' && E.hero) S.pos = [E.hero.position.x, E.hero.position.z]; return S; });
     $('#loading').hidden = true; checkRotate();
     let wantPlayers = false; try { wantPlayers = localStorage.getItem(BASEKEY + ':players') === '1'; localStorage.removeItem(BASEKEY + ':players'); } catch (e) { }
     if (h && hasSave() && !wantPlayers) enterArea(S.area || 'gp', 'start', S.pos); else { openTitle(); if (wantPlayers) openPlayers(); }

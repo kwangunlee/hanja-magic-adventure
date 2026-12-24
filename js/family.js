@@ -535,6 +535,7 @@ ${g.nameOf(id)}의 다음 대사:`;
   function onTick(dt, t) {
     const g = G(); if (!g || !g.E.hero) return; const s = ensure();
     if (g.E.area && g.E.area.id !== lastArea) { lastArea = g.E.area.id; homeReady = false; clearBubbles(); townState.clear(); }
+    if (s.night) return; // 별책에는 별도의 밤이 계속된다.
     if (!g.depth && !g.E.frozen && g.E.heroPose !== 'lie') { s.time += dt * (window.SKY ? window.SKY.rate(s.time) : MIN_PER_SEC); if (s.time >= 1440) { s.time -= 1440; newDay(s); } }
     if (s.area === 'home') homeTick(dt, t, s); else townTick(dt, t, s);
     updateBubbles();

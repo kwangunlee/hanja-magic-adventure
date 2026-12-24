@@ -125,7 +125,7 @@
   }
   // 달과 별은 먼 능선 뒤에 둔다.
   function sky(scene,rng){
-    scene.userData.sky.visible=false;
+    if(scene.userData.sky)scene.userData.sky.visible=false;
     const sky=new T.Mesh(new T.SphereGeometry(95,36,24),new T.ShaderMaterial({
       side:T.BackSide,depthWrite:false,
       vertexShader:'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -257,6 +257,38 @@
       for(const side of [-1,1])M.put(o,M.CYL(.176,.176,.038,wood),[0,side*.2,0]);
       halo(o,0,0,.1,c,1.35);wishes.push({o,x,y,z});
     };
+    if(zone==='pier'){
+      for(const side of [-1,1]){
+        tree(side*8.2,-1,6,true);tree(side*12,-4.2,8.1,true);
+        for(let i=0;i<3;i++)pavilion(side*(3.9+6.1*i),-8.2-rng()*1.3,6.1,true);
+        box('#302e55',side*9.17,-.88,0,10,1.57,3.6);
+        box('#4c877a',side*9.17,-.09,0,10,.18,3.6);
+        for(let j=0;j<5;j++){
+          const x=side*(4.42+j*.39);
+          box(j%2?'#be7856':'#a15b46',x,-.05,0,.367,.21,1.62);
+        }
+        for(let j=0;j<8;j++){
+          const x=side*(5.45+rng()*4.2),z=.89+rng()*.75;
+          orb('#30675f',x,.028,z,.37,.16,.27);
+          for(let u=0;u<3;u++)flat('orb',u===0?gold:'#ffa0b3',x+.105*cos(u*2),.184,z+.097*sin(u*2),.076,.094,.078);
+        }
+        for(const x of [5.9,7.9,10.5])pair(side*x,-.97,x===7.9?ice:red);
+        for(let i=0;i<20;i++){
+          const x=side*(1.4+i*.75),y=.3+rng()*.44,z=-4.15+rng()*.44;
+          orb('#333952',x,-.01,z,.81,y,.69);
+          orb('#247371',x,y-.05,z,.64,.18,.52);
+        }
+        for(let j=0;j<6;j++)paper(side*(.78+1.38*j),.7+rng()*2,-3-rng()*4,j%2?red:gold);
+      }
+      box('#244971',0,-.67,-2,46,.16,20);
+      for(let i=0;i<250;i++){
+        const x=rng()*32-16,z=rng()*9-6;
+        flat('orb',pick(['#347787','#3c7a98','#306888','#58b4b1']),x,-.586+rng()*.004,z,.09+rng()*.72,.009,.017+rng()*.048);
+      }
+      pavilion(0,-15,8.35,true,true);
+      for(let j=0;j<3;j++)cable(-14,6.3-j*.63,-6-j*2,14,6.5-j*.62,-6-j*2,26,true);
+      finish();return {lights,wishes};
+    }
     let swing;
     const depth=trail?24:17,half=trail?18:17;
     for(let i=0;i<48;i++){
@@ -430,7 +462,9 @@
   E.sceneHooks.push((scene,area,s)=>{
     stage=null;
     if(area.id==='home'&&s.kkaebiNight?.won)table(scene);
-    if(s.night&&layouts[area.id])paint(scene,area.id,s.night.won);
+    if(s.night&&layouts[area.id]){paint(scene,area.id,s.night.won);dress(s)}
+    const y=s.kkaebiNight?.yard;
+    if(area.id==='home'&&s.kkaebiNight?.won&&y?.rank?.[y.favorite])M.put(scene,FESTIVAL.light(y.favorite,y.rank[y.favorite]),[-6.81,1.36,-9.3],.72);
   });
   E.ticks.push((dt,t)=>{
     if(!stage||E.scene!==stage.scene)return;
@@ -462,5 +496,11 @@
       wisp.rotation.y=ENGINE.E.view.angle;
     }
   });
-  window.NIGHT_ART={theme,props,club,arena:s=>paint(s,'battle'),get stage(){return stage}};
+  function dress(s=E.S){
+    const y=s?.night?.yard,id=y?.favorite;
+    if(!stage||!y?.rank?.[id])return;
+    if(stage.reward)stage.wisp.remove(stage.reward);
+    stage.reward=M.put(stage.wisp,FESTIVAL.light(id,y.rank[id]),[.45,-.14,0],.69);
+  }
+  window.NIGHT_ART={dress,flame:(s,x,z)=>spirit(s,x,z,0),theme,props,club,pier:s=>paint(s,'pier'),arena:s=>paint(s,'battle'),get stage(){return stage}};
 })();

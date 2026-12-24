@@ -1311,8 +1311,8 @@ ${window.LeafBook.strip(S)}
     const ids = Object.keys(D.PEOPLE), foes = Object.keys(D.ENEMIES).filter(id=>id!=='nightShade');
     const m = modal(`<div class="mcard" role="dialog" aria-label="친구 도감"><button class="btn sm mclose" type="button" id="ppX">닫기</button><h2>친구 도감</h2>
 <div class="tabs"><button class="btn sm" type="button" data-t="friends" aria-pressed="${tab === 'friends'}">만난 사람 (${S.met.length})</button><button class="btn sm" type="button" data-t="foes" aria-pressed="${tab === 'foes'}">만난 괴물 (${S.foes.length})</button></div><div class="pgrid" id="pgrid">그리는 중…</div></div>`);
-    if(tab==='friends' && !S.night && S.party.includes('kkaebi') && EN.mode==='explore'){
-      NIGHT.invite(m,S,()=>{closeModal(m);startNight(false)});
+    if(tab==='friends' && NIGHT.unlocked(S) && EN.mode==='explore'){
+      NIGHT.invite(m,S,direct=>{closeModal(m);startNight(false,direct)});
     }
     $('#ppX', m).onclick = () => { AU.play('click'); closeModal(m); };
     $$('[data-t]', m).forEach(b => b.onclick = () => { AU.play('click'); closeModal(m); openPeople(b.dataset.t); });
@@ -1324,6 +1324,7 @@ ${window.LeafBook.strip(S)}
     const rows = PK.quests.filter(q => q.main || reqOk(q.req)).map(q => { const cur = q.steps.find(s => !S.flags[s.done] && (!s.req || reqOk(s.req))); const doneAll = q.steps.every(s => S.flags[s.done] || s.done === 'never'); return `<div class="qrow ${doneAll ? 'done' : ''}"><b>${q.main ? '이야기 · ' : ''}${esc(q.title)}</b>${q.giver ? ` <small>${esc(q.giver)}</small>` : ''}<p>${doneAll ? '완료!' : esc(cur ? cur.t : '조건을 만족하면 이어져요')}</p></div>`; }).join('');
     const m = modal(`<div class="mcard" role="dialog" aria-label="퀘스트 수첩"><button class="btn sm mclose" type="button" id="qX">닫기</button><h2>퀘스트 수첩</h2>${window.LeafBook.journal(S)}${Byways.record(S)}${rows}${window.TOWN_REQ ? window.TOWN_REQ.questRows() : ''}<p class="note">남은 글자 비석: ${steleLeft()}개 · 찢어진 일기장: ${S.diary.length}/${D.DIARY.length}쪽</p></div>`);
     window.LeafBook.bind(m);
+    NIGHT.journal(m,S);
     $('#qX', m).onclick = () => { AU.play('click'); closeModal(m); };
   }
   function guideHome(){
@@ -1392,7 +1393,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   $('#hBook').onclick = () => { AU.play('click'); openBook(); };
   $('#hBag').onclick = () => { AU.play('click'); window.LIFE && window.LIFE.openBag(); };
   $('#hRide').onclick = () => { window.LIFE && window.LIFE.cycleRide(); };
-  window.GAME_API = { get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, nextLevel:need, run, say, modal, closeModal, ask, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText, practice: (ch) => practice(ch, { noBook: true }), fmt };
+  window.GAME_API = { startNight, get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, nextLevel:need, run, say, modal, closeModal, ask, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText, practice: (ch) => practice(ch, { noBook: true }), fmt };
   $('#hPeople').onclick = () => { AU.play('click'); openPeople(); };
   $('#hQuest').onclick = () => { AU.play('click'); openQuests(); };
   $('#hMap').onclick = () => { AU.play('click'); openMap(); };
@@ -1445,7 +1446,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   addEventListener('resize', checkRotate);
 
   // ---------- 시작 ----------
-  async function startNight(trial) {
+  async function startNight(trial,direct=false) {
     if(S.night||depth||B)return;
     const parent=S;
     if(!trial){
@@ -1463,7 +1464,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
       save();
       S=nightBase;nightBase=null;applyGender();
       await enterArea(S.area,'start',S.pos);
-    });
+    },direct);
   }
 
   async function startDrill() {

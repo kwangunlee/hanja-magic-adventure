@@ -2,6 +2,17 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 프리뷰 · 깨비의 초대와 달빛 놀이마당
+
+기준은 작업 브랜치 `0cc7ab9`, 프리뷰 `3da6529`다. 가족판과 main을 변경하지 않는다.
+
+- [프리뷰 본편](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html)에서 원래 쓰던 기기·브라우저·저장 칸으로 이어 한다. 깨비가 동료이거나 합류 기록 또는 3장 완료 표시가 있으면 관평동 놀이터 그네 옆에 파란 도깨비불이 보인다. 외전을 아직 시작하지 않았다면 길 안내가 한 번 뜬다. 놓치면 메뉴 → 수첩 → 깨비의 초대를 누른다. 집과 동네에서는 친구 도감에서도 입장한다. 외전 결말을 본 뒤 같은 불을 누르면 놀이마당에 바로 들어간다.
+- `js/game.js`에서 openPeople, openQuests, GAME_API, startNight를 연결했다. 기존 프리뷰 세 칸의 키를 유지한다. 초대 표시 여부는 kkaebiHint, 놀이 기록은 현재 칸의 kkaebiNight.yard에 둔다. [외전 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?story=kkaebi)과 [놀이 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?story=kkaebi&play=yard)은 모험 칸을 쓰지 않는다. 체험 이정표는 탭의 sessionStorage, 체험용 등불·기록은 같은 브라우저의 localStorage에 kkaebi-festival-v2로 저장한다.
+- `js/lantern-puzzles.js`와 `js/lantern-boards.js`에서 8종 35단계를 구성한다. 도깨비 등불은 유치원부터 초6까지, 다른 일곱 놀이는 새싹부터 달인까지 고른다. 최근 여섯 판과 중복을 줄인다. 드래그 또는 터치로 조각 놓기, 식 직접 만들기, 물길 돌리기, 그림 짝 찾기, 줄과 부등호 추리, 장단 거꾸로 따라 하기, 무늬·수 규칙, 다른 부적 찾기를 제공한다. 힌트를 누르면 먼저 단서를 알려 주고 다시 누르면 한 수를 돕는다.
+- `js/lantern-festival.js`의 3D 장터에서 진행에 맞춰 돌다리가 올라오고 깨비가 등불을 들고 건넌다. `js/lantern-yard.js`에서 첫 성공마다 놀이별 등불을 준다. 별가루는 기본 3~9개, 실수·힌트 없는 성공에 2개, 오늘의 세 놀이 완료에 하루 한 번 12개다. 내 등불에서 꾸미기와 동행을 고른다.
+- 별도 Chromium 프로필에서 이전 HTML에 만든 세 칸을 새 버전으로 열었다. lantern-gate로 동료 명단이 비어 있는 3장 완료 저장의 초대, 동네 시작점부터 그네까지 자동 이동, 수첩 재안내, 결말 후 직행과 해당 칸만 보상 적립을 확인했다. 길에서 주운 반짝이 잎 한 장의 동전 1개와 경험치 2점도 유지됐다. lantern으로 체험 결말·재접속·프리뷰/가족판 6칸 격리, 본편 3번 칸의 집·동네 복귀, 배낭·주문·위치 보존을 확인했다.
+- lantern-yard로 전 단계의 화면 입력, 보너스와 등불 재접속을 확인했다. 비밀 장단은 다시 보기를 읽고 북을 눌렀고, 나머지 판은 한 수 도움으로 완성했다. lantern-puzzles 5,600판과 lantern-grid 700판을 검사했다. lint, full-playthrough(엔딩·59자), side-quests, walk, profile, recovery를 통과했다. 반복 검사에서는 연속 렌더링을 줄였고, 별도 WebGL 화면으로 667×320, 844×390, 896×441, 1024×768에서 입구와 수첩, 놀이 선택, 문제, 정답 연출과 보관함을 나누어 확인했다. 실제 iPad Safari와 가족 기기의 저장은 직접 검사하지 않았다.
+
 ## 프리뷰 · 깨비 외전 〈도깨비가 사라지는 밤〉
 
 작업 기준은 `codex/adventure-95`의 `f682789`, 배포 기준은 별도 프리뷰의 `55ca29d`다. 가족판과 main은 그대로 둔다.

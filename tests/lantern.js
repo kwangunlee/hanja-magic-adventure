@@ -35,11 +35,14 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
     const old=await slots();
     await p.goto(base+'&story=kkaebi');await kn('start');
     for(const id of ['人','心','友','gate'])await lead(id);
-    const hint=async()=>{await tap('.kpHelp');await tap('.kpBoard .hint')};
-    await p.waitForSelector('.kpBlock');await hint();
-    await p.waitForSelector('.kpNums');await hint();
-    await p.waitForSelector('.kpPipe');
-    for(let i=0;i<7&&await p.locator('.kpPlay:not(.kpWon)').count();i++)await hint();
+    for(const selector of ['.mfTiles','.mfCoins','.mfPipe']){
+      await p.waitForSelector(selector);
+      await p.evaluate(()=>{
+        for(let i=0;i<64&&!document.querySelector('.mfWin');i++){
+          const b=document.querySelector('.mfHelp');b.click();b.click();
+        }
+      });
+    }
     for(const id of ['granny','flour'])await lead(id);
     await tap('.knPads button:first-child');await tap('.knPads button:nth-child(2)');
     await ready('water');
@@ -47,10 +50,22 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
     await lead('water');await lead('pot');
     for(let i=0;i<6;i++)await tap('.knPot');
     await lead('drum');
-    await p.waitForSelector('.knReplay:enabled');
-    for(const i of [1,2,0,0,1,0,2,0,0,1,2]){
-      await p.waitForSelector('.knReplay:enabled');
-      await tap('.knDrums button:nth-child('+(i+1)+')');
+    for(let j=0;j<3;j++){
+      await p.waitForSelector('.mfReplay:enabled');
+      const pads=await p.locator('.mfDrums button').all();
+      const pattern=await p.evaluate(async()=>{
+        const btn=document.querySelector('.mfReplay'),seq=[];
+        const o=new MutationObserver(()=>{
+          const k=[...document.querySelectorAll('.mfDrums button')].findIndex(b=>b.classList.contains('lit'));
+          if(k>=0)seq.push(k);
+        });
+        o.observe(document.querySelector('.mfDrums'),{subtree:true,attributeFilter:['class']});
+        btn.click();
+        while(btn.disabled)await new Promise(r=>setTimeout(r,10));
+        o.disconnect();return seq;
+      });
+      assert.equal(pattern.length,[3,4,4][j]);
+      for(const k of pattern)await pads[k].tap();
     }
     await lead('shadow');await lead('knock');
     await kn('answer');await kn('share');await lead('feast');await kn('stay');

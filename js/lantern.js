@@ -22,7 +22,49 @@
       [[0,14],[0,3],[0,-8]],[[-10,4],[0,3],[10,4]]],
       [['shadow',0,-3,'그림자에게 다가가기'],['knock',0,1.7,'밥상 두드리기'],['feast',0,-3,'또리와 나눠 먹기']])
   };
-  GAME_PACKS.push({id:'lanternNight',version:1,areas,
+  const unlocked=s=>!s.night&&!!(s.party?.includes('kkaebi')||s.flags?.join_kkaebi||s.flags?.c3done);
+  const marker=s=>unlocked(s)?[{id:'moonGate',x:-43,z:43.12,r:1.87,free:false,type:'moonGate',
+    label:s.kkaebiNight?.won?'도깨비 놀이마당':'깨비의 도깨비불'}]:[];
+  const entrance=()=>E.ents.find(o=>o.id==='moonGate');
+  function walkToGate(){
+    const en=entrance();
+    if(en&&!E.frozen&&!G().depth)E.target={x:en.x,z:en.z,ent:en,guide:true};
+  }
+  SPOT_FN.moonGate=async()=>{
+    if(!unlocked(G().S)||!entrance()||E.frozen)return;
+    if(G().S.otter?.follow){await G().run([['say','kkaebi','수달이와 산책을 마치고 같이 가자!']]);return}
+    await G().startNight(false,!!G().S.kkaebiNight?.won);
+  };
+  function journal(m,s){
+    if(!unlocked(s))return;
+    const b=document.createElement('button');b.className='knInvite moonRoute';
+    b.innerHTML='<small>깨비의 초대</small> 놀이터 그네 옆, 파란 도깨비불 <b>'+(s.area==='gp'?'길 안내 ›':'동네에서 찾아봐')+'</b>';
+    b.disabled=s.area!=='gp';
+    b.onclick=()=>{G().closeModal(m);walkToGate()};m.querySelector('h2').after(b);
+  }
+  let entry,tip,elapsed;
+  E.sceneHooks.push((scene,area,s)=>{
+    tip?.remove();tip=null;entry=null;elapsed=0;
+    if(area.id!=='gp'||!unlocked(s))return;
+    const e=entrance();if(!e)return;
+    entry=NIGHT_ART.flame(scene,e.x,e.z);
+    const sign=WORLD.sprite(s.kkaebiNight?.won?'도깨비 놀이마당':'깨비의 초대',{w:512,h:128,size:57,font:'Jua,sans-serif',weight:400,color:'#fff1c8',stroke:12});
+    sign.scale.set(3.6,.9,1);sign.position.set(e.x,2.52,e.z);scene.add(sign);
+  });
+  E.ticks.push((dt,t)=>{
+    if(!entry||E.S?.night||G().S!==E.S)return;
+    entry.position.y=1.29+.17*Math.sin(t*2.1);entry.rotation.y=E.view.angle;
+    if(E.frozen||G().depth||!document.getElementById('ov').hidden)return;
+    elapsed+=dt;
+    const s=G().S;
+    if(!s.kkaebiHint&&!s.kkaebiNight?.step&&elapsed>2.5&&!tip){
+      tip=document.createElement('button');tip.className='moonInvite';tip.innerHTML='놀이터 그네 옆에 파란 불이 떠 있어! <b>길 안내 ›</b>';
+      tip.onclick=()=>{tip.remove();walkToGate()};
+      document.getElementById('hud').append(tip);s.kkaebiHint=1;G().notify('hQuest');G().save();
+    }
+    if(tip&&elapsed>11)tip.remove();
+  });
+  GAME_PACKS.push({id:'lanternNight',version:2,areas,extend:{gp:{spots:marker}},
     themes:Object.fromEntries(Object.keys(areas).map(id=>[id,NIGHT_ART.theme])),
     names:{ttori:['또리'],nightShade:['망각의 그림자']},
     props:{nightBlock:o=>{const g=new THREE.Group();g.userData.box=[o.w,o.d];return g}}});
@@ -32,13 +74,13 @@
     const filter=(keys,items)=>keys.filter(key=>Array.isArray(items)&&items.includes(key));
     const seals=step>=2?clues.slice():filter(clues,raw?.seals);
     const items=step>=5?goods.slice():filter(goods,raw?.items);
-    return {step:step===1&&seals.length===3?2:step===4&&items.length===2?5:step,seals,items,
+    return {yard:raw?.yard,step:step===1&&seals.length===3?2:step===4&&items.length===2?5:step,seals,items,
       bridge:step>2?3:step===2&&[1,2,3].includes(raw?.bridge)?raw.bridge:0,won:step===9,answer:raw?.answer==='share'?'share':'call'};
   }
   function player(record,parent,trial){
     return {name:trial?'하람':parent.name,gender:parent.gender||'boy',lv:3,party:['kkaebi'],
       learned:[...'一人心友大力水火山止'],deck:[...'一水火心大力止'],spellbook:['一心','友人'],pinnedSpell:'一心',
-      diff:'easy',time:1230,flags:{p_done:1},bgm:parent.bgm,sfx:parent.sfx,voice:parent.voice,autoLines:parent.autoLines,night:progress(record)};
+      diff:'easy',time:1230,flags:{p_done:1},bgm:parent.bgm,sfx:parent.sfx,voice:parent.voice,autoLines:parent.autoLines,night:{...progress(record),yard:NIGHT_YARD.read(trial,record?.yard)}};
   }
   function remember(r){try{sessionStorage.setItem(cache,JSON.stringify(progress(r)))}catch(e){}}
   function recall(){try{return JSON.parse(sessionStorage.getItem(cache))}catch(e){return null}}
@@ -52,7 +94,11 @@
       line.textContent=info.answer==='share'?'“오늘도 네 몫은 따로 덜어 뒀지!”':'“똑똑! 내 이름 한 번 더 불러 줄래?”';
       b.append(line);
     }
-    b.onclick=launch;m.querySelector('.tabs').after(b);
+    b.onclick=()=>launch(false);m.querySelector('.tabs').after(b);
+    if(info?.won){
+      const play=document.createElement('button');play.className='knInvite moonReturn';play.disabled=b.disabled;
+      play.textContent='달빛 놀이마당으로 바로 가기　›';play.onclick=()=>launch(true);b.after(play);
+    }
   }
   let trial,leave,hud,busy=false;
   const steps=[[],clues,['gate'],['granny'],goods,['pot'],['drum'],['shadow'],['knock'],['feast']];
@@ -76,6 +122,7 @@
     const count=r.step===1?'　'+r.seals.length+' / 3':r.step===4?'　'+r.items.length+' / 2':r.step===2?'　'+r.bridge+' / 3':'';
     hud.querySelector('small').textContent=acts[r.step]+count;
     hud.querySelector('b').textContent=(dst?.data.label||'이야기 시작')+'　›';
+    hud.querySelector('.moonJump').hidden=!r.won;
     hud.hidden=busy||!dst;
   }
   function choice(title,blurb,options){
@@ -120,7 +167,7 @@
         <h1>도깨비가<br><em>사라지는 밤</em></h1>
         <p>“내 이름, 내일도 기억해 줄 거지?”</p>
         <div><button data-kn="start">${r.step?(r.won?'축제로 돌아가기':'이어 하기'):'이야기 시작'}　›</button>
-        <button data-kn="fun">놀이마당</button>
+        ${trial||r.won?'<button data-kn="fun">놀이마당</button>':''}
         ${trial?'<button data-kn="choose">장면 선택</button>':''}</div>
         <small>${trial?'체험판　·　모험 저장과 별개로 진행해요':'내 모험에서 이어지는 작은 이야기'}</small>
         </div><button class="knClose" data-kn="leave">${trial?'본편 열기':'돌아가기'}</button>`,'knIntro');
@@ -139,9 +186,9 @@
     if(busy||G().depth||E.frozen)return;
     lock(true);
     let cmd=await choice('도깨비가 사라지는 밤',trial?'이 탭에서 마지막으로 마친 장면까지 기억해.':'언제든 친구 도감에서 이어 할 수 있어.',[
-      ['continue','계속 놀기'],['fun','놀이마당'],...(trial?[['choose','장면 선택']]:[]),['leave',trial?'본편 열기':'내 모험으로']]);
+      ['continue','계속 놀기'],...(trial||R().won?[['fun','놀이마당']]:[]),...(trial?[['choose','장면 선택']]:[]),['leave',trial?'본편 열기':'내 모험으로']]);
     if(cmd==='leave')return exit();
-    if(cmd==='fun')await NIGHT_YARD.yard(choice);
+    if(cmd==='fun')await NIGHT_YARD.yard();
     if(cmd==='choose'){
       cmd=await select();
       if(cmd!=='back')await jump(+cmd);
@@ -149,7 +196,7 @@
     lock(false);
   }
   async function jump(step){
-    G().S.night=progress({step});
+    G().S.night=progress({step,yard:R().yard});
     await enter(step);
     if(step===0){pose();await prologue()}
   }
@@ -163,21 +210,29 @@
     }
   }
   function frame(){
+    if(E.camLook?.scene)return;
     const wide=innerWidth/innerHeight>1.4;
     E.camLook={from:[2.3,1.96,24.65],at:[wide?-.32:.38,1.28,18.7],fov:wide?39:45};
   }
-  async function start(isTrial,onLeave){
+  async function start(isTrial,onLeave,direct){
     trial=isTrial;leave=onLeave;busy=true;
     DATA.ENEMIES.nightShade=shade;
     document.body.classList.add('inNight');
     hud=document.createElement('div');hud.className='knHud';
     hud.innerHTML='<button class="knLead" title="누르면 이곳으로 걸어가요"><i>✦</i><span><small></small><b></b></span></button><button class="knPause">이야기 ☰</button>';
     hud.querySelector('.knPause').onclick=pause;
+    const fun=document.createElement('button');
+    fun.className='moonJump';fun.textContent='놀이마당　›';
+    fun.onclick=async()=>{if(!R().won||E.frozen||busy)return;lock(true);try{await NIGHT_YARD.yard()}finally{lock(false)}};
+    hud.append(fun);
     hud.querySelector('.knLead').onclick=()=>{
       const en=next();if(!en||busy||E.frozen||G().depth)return;
       E.target={x:en.x,z:en.z,ent:en,guide:true};
     };
     document.getElementById('hud').append(hud);
+    if(direct&&R().won){
+      await enter(9);lock(true);await NIGHT_YARD.yard();return exit();
+    }
     await enter(0);lock(true);
     pose();
     frame();window.addEventListener('resize',frame);
@@ -186,7 +241,7 @@
       cmd=openYard?'fun':await introCard();
       openYard=false;
       if(trial&&cmd==='choose')cmd=await select();
-      if(cmd==='fun'){await NIGHT_YARD.yard(choice);cmd='back'}
+      if(cmd==='fun'){await NIGHT_YARD.yard();cmd='back'}
     }while(cmd==='back');
     window.removeEventListener('resize',frame);
     E.camLook=null;
@@ -273,7 +328,8 @@
       k('내일은 그네 밑에 세 그릇. 네 그릇엔 파 넣을 거야?','happy'),
       n('손바닥을 펴 보니, 그네는 보이지 않았어요. 대신 꼭 잡은 깨비 손이 보였지요.'));
     const cmd=await choice('세 번째 나무 방망이',trial?'깨비 이야기 끝. 본편에서 깨비와 이 밤을 보내면 집에 방망이가 놓여요.':'우리 집에 작은 방망이를 놓았어. 친구 도감에서 축제에 다시 올 수 있어.',
-      [['stay','축제 더 보기'],['leave',trial?'본편 열기':'내 모험으로']]);
+      [['fun','놀이마당'],['stay','축제 더 보기'],['leave',trial?'본편 열기':'내 모험으로']]);
+    if(cmd==='fun')await NIGHT_YARD.yard();
     if(cmd==='leave')await exit();
   }
   async function act(en){
@@ -308,7 +364,7 @@
             go(6);
           }break;
         case 'drum':
-          if(await NIGHT_GAMES.beat()){go(7);await enter(7)}break;
+          if(await NIGHT_YARD.drum()){go(7);await enter(7)}break;
         case 'shadow':await fight();break;
         case 'knock':await answer();break;
         case 'feast':await finish();break;
@@ -319,5 +375,5 @@
     }
   }
   SPOT_FN.nightLight=act;
-  window.NIGHT={start,player,invite,remember,recall,status,next,echo};
+  window.NIGHT={unlocked,journal,start,player,invite,remember,recall,status,next,echo};
 })();

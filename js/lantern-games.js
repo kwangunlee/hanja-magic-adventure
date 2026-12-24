@@ -72,49 +72,5 @@
       pot.onclick=e=>{if(!moved||!e.detail)stir(1)};
     });
   }
-  function beat(free=0){
-    return panel('깨비의 장단을 따라 해 봐',`<p role="status"></p><div class="knPads knDrums">${[...'人心友'].map((c,i)=>`<button style="--ink:${['#82ffef','#ff947c','#ffd37b'][i]}"><b>${c}</b>${['사람','마음','벗'][i]}</button>`).join('')}</div>
-      <div class="knNotes"></div><button class="knReplay">다시 보기</button>`,(m,done)=>{
-      const pads=[...m.querySelectorAll('.knPads button')],msg=m.querySelector('p'),notes=m.querySelector('.knNotes'),repeat=m.querySelector('.knReplay');
-      const patterns=[[0,0],[1,0,2],[0,0,1,2]];
-      if(free){
-        for(let j=0;j<3;j++)patterns[j]=Array.from({length:Math.min(7,1+j+free)},()=>Math.floor(Math.random()*3));
-      }
-      let round=0,idx=0,playing=false,errors=0;
-      const wait=G().wait;
-      const glow=i=>pads.forEach((p,k)=>p.classList.toggle('lit',k===i));
-      const draw=()=>notes.textContent=patterns[round].map((x,j)=>j<idx||errors>=2?'人心友'[x]:'○').join('　');
-      async function demo(){
-        if(playing||!m.isConnected)return;
-        playing=true;repeat.disabled=true;idx=0;draw();glow(-1);
-        msg.textContent=(round+1)+' / 3　깨비 차례야. 빛을 잘 봐!';
-        await wait(650);
-        for(const n of patterns[round]){
-          if(!m.isConnected)return;
-          glow(n);await wait(610);glow(-1);await wait(240);
-        }
-        msg.textContent=(round+1)+' / 3　이제 네 차례야.'+(errors>=2?' 아래 글자 순서로 쳐 봐!':'');
-        playing=false;repeat.disabled=false;
-      }
-      pads.forEach((pad,i)=>pad.onclick=async()=>{
-        if(playing)return;
-        if(i!==patterns[round][idx]){
-          errors++;idx=0;glow(-1);draw();
-          msg.textContent=errors>=2?'아래 글자를 왼쪽부터 따라 쳐 봐.':'괜찮아. 이번 장단만 다시 해 보자!';
-          return;
-        }
-        idx++;draw();glow(i);
-        if(idx===patterns[round].length){
-          playing=true;repeat.disabled=true;round++;errors=0;
-          msg.textContent=round===3?(free?'장단 세 번을 다 맞혔어!':'똑똑, 쿵짝! 문 너머에서 답이 왔어!'):'우리 제법 잘 맞는데?';
-          await wait(1050);
-          if(!m.isConnected)return;
-          if(round===3)return done();
-          playing=false;demo();
-        }else setTimeout(()=>{if(!playing)glow(-1)},190);
-      });
-      repeat.onclick=demo;demo();
-    });
-  }
-  window.NIGHT_GAMES={pick,cook,beat};
+  window.NIGHT_GAMES={pick,cook};
 })();

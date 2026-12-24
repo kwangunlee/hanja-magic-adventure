@@ -686,7 +686,11 @@
     if (E.target) { E.tapRing.position.set(E.target.x, 0.05+groundY(E.target.z), E.target.z); E.tapRing.rotation.x=-Math.PI/2+Math.atan(E.area.slope||0); E.tapRing.material.opacity = 0.9; E.tapRing.scale.setScalar(1); }
   }
 
-  function nearest() { const h = E.hero.position; let best = null, bd = 1e9; for (const en of E.ents) { if (en.kind === 'foe' || en.kind === 'trigger' || en.hidden) continue; const d = Math.hypot(h.x - en.x, h.z - en.z); if (d < en.r && d < bd) { bd = d; best = en; } } return best; }
+  function nearest() {
+    const h = E.hero.position, exit=E.exitSpot;
+    // 현관 매트에서는 지나가는 가족이 행동 버튼을 가로채지 않도록 한다.
+    if(exit&&!exit.hidden&&Math.abs(h.x-exit.x)<=1.32&&Math.hypot(h.x-exit.x,h.z-exit.z)<exit.r)return exit;
+    let best = null, bd = 1e9; for (const en of E.ents) { if (en.kind === 'foe' || en.kind === 'trigger' || en.hidden) continue; const d = Math.hypot(h.x - en.x, h.z - en.z); if (d < en.r && d < bd) { bd = d; best = en; } } return best; }
 
 
   // 옆에 서면 눈이 먼저 따라가고 고개가 뒤따른다. 등 뒤를 지날 때는 정면으로 돌아온다.

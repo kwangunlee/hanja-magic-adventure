@@ -109,7 +109,7 @@
   function advance(part){
     if(!live)return;
     if(part>live.fraction)live.burst=1;
-    live.fraction=Math.max(live.fraction,part);
+    live.fraction=Math.max(0,Math.min(part,1));
   }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   E.ticks.push((dt,t)=>{
@@ -118,17 +118,19 @@
     const a=live,k=a.fraction>=1?7:Math.floor(a.fraction*7);
     const menu=a.id<0,goal=menu?-4.9:a.fraction>=1?3.81:-4.8+1.2*k;
     const prev=a.x;
-    a.x=Math.min(goal,a.x+dt*(reduced?24:5.55));
-    const moving=a.x>prev+.0001,win=a.fraction===1&&!moving;
+    const step=dt*(reduced?24:5.55);
+    a.x+=Math.max(-step,Math.min(step,goal-prev));
+    const moving=Math.abs(a.x-prev)>.0001,win=a.fraction===1&&!moving;
     a.burst=Math.max(0,a.burst-dt*1.36);
     const hop=moving?.23*Math.abs(sin((a.x+4.8)*PI/1.2)):win?.32*Math.max(0,sin(t*8)):0;
-    actor.position.set(a.x,reduced?0:hop,0);actor.rotation.y=moving?1.38:win?1:.34;
+    actor.position.set(a.x,reduced?0:hop,0);actor.rotation.y=moving?Math.sign(a.x-prev)*1.38:win?1:.34;
     pal.position.y=!reduced&&(win||a.burst>.15)?.24*Math.max(0,sin(t*8+.5)):0;
     pal.rotation.y=win?-1:-.51;
     M.tick(actor,t,moving,{dt,speed:1.16,still:!moving,wave:win||menu});
     M.tick(pal,t,false,{dt,still:true,wave:win||a.burst>.3});
     stones.forEach((b,i)=>{
-      const h=menu||i<k?0:-.85;
+      // 되돌리기와 실수로 길이 짧아져도 깨비가 내려선 돌부터 가라앉힌다.
+      const h=menu||i<k||b.position.x<=a.x+.54?0:-.85;
       b.position.y+=(h-b.position.y)*Math.min(1,dt*17);
     });
     lanterns.forEach((m,j)=>{

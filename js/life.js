@@ -180,7 +180,7 @@
     const g = G(), s = ensure();
     if (!s.flags.got_rod) return say([['say', 'butdol', '물고기가 보이는데 낚싯대가 없네. 5단지 우리 집에 가서 아빠께 여쭤 보자!']]);
     if (!s.flags.got_bag) return say([['say', 'butdol', '잡은 물고기를 넣을 가방이 없어. 집에 가서 엄마께 받아 오자!']]);
-    if (s.bag.length >= BAG_MAX) return say([['say', 'butdol', '가방이 꽉 찼어. 집에 가서 어항에 넣고 오자!']]);
+    if (s.bag.length >= BAG_MAX) return say([['say', 'butdol', '가방이 꽉 찼어. 메뉴에서 가방을 열고 한 칸 비워 줘.']]);
     const place=en.data.place || s.area;
     const choose=()=>chooseFish(place);
     freeze(true);
@@ -197,7 +197,7 @@
     const g = G(), s = ensure();
     if (!s.flags.got_net) return say([['say', 'butdol', `${D().BUGS[en.id].name}다! 잠자리채가 있으면 잡을 수 있을 텐데… 집에 가서 동생에게 빌려 보자!`]]);
     if (!s.flags.got_bag) return say([['say', 'butdol', '잡은 곤충을 넣을 가방이 없어. 집에 가서 엄마께 받아 오자!']]);
-    if (s.bag.length >= BAG_MAX) return say([['say', 'butdol', '가방이 꽉 찼어. 집에 가서 곤충 채집통에 넣고 오자!']]);
+    if (s.bag.length >= BAG_MAX) return say([['say', 'butdol', '가방이 꽉 찼어. 메뉴에서 가방을 열고 한 칸 비워 줘.']]);
     const E=g.E;
     if(E.frozen||!E.ents.includes(en))return;
     freeze(true);
@@ -213,7 +213,7 @@
   async function claw(mid) {
     const g = G(), s = ensure(), mc = D().MACHINES[mid];
     if (!s.flags.got_bag) return say([['say', 'owner', '뽑은 인형을 넣어 갈 가방이 없구나. 집에서 가방을 챙겨 오렴!']]);
-    if (s.bag.length >= BAG_MAX) return say([['say', 'owner', '가방이 꽉 찼네! 집에 인형을 두고 다시 오렴.']]);
+    if (s.bag.length >= BAG_MAX) return say([['say', 'owner', '가방이 꽉 찼네! 메뉴에서 가방을 열고 한 칸 비워 줘.']]);
     freeze(true);
     try {
       do {
@@ -269,25 +269,25 @@
   function openBag(tab = 'bag') {
     const g = G(), s = ensure();
     if (!s.flags.got_bag) { window.PROFILE.open('pocket'); return; }
-    const L = D(), atHome = s.area === 'home';
+    const L = D();
     const cell = (it, i) => `<button class="icell" type="button" data-i="${i}"><img src="${iconOf(it)}" alt=""><b>${itemName(it)}</b><small>${it.cm ? it.cm + 'cm' : it.k === 'plush' ? '인형' : '곤충'}</small></button>`;
     const dex = (title, obj, pre, mk) => `<h3>${title} <small>${Object.keys(obj).filter(id => s.caught[pre + id]).length}/${Object.keys(obj).length}</small></h3><div class="igrid">${Object.entries(obj).map(([id, v]) => { const got = s.caught[pre + id]; return `<div class="icell ${got ? '' : 'unk'}"><img src="${pre==='p:'?TOYS.icon(id):pre==='f:'?PLAY.fishIcon(id):g.EN.icon(mk(id))}" alt=""><b>${got ? (v.name || v) : '???'}</b><small>${got ? (pre === 'f:' ? '최고 ' + got + 'cm' : got + '번') : stars(v.rare || 1)}</small></div>`; }).join('')}</div>`;
     const m = g.modal(`<div class="mcard bag" role="dialog" aria-label="가방" style="width:min(760px,calc(100vw - 24px))"><button class="btn sm mclose" type="button" data-x>닫기</button>
-      <h2>${tab === 'bag' ? '내 가방' : '수집 도감'}</h2>
+      <h2>${tab === 'bag' ? '내 가방 <small>'+s.bag.length+' / '+BAG_MAX+'</small>' : '수집 도감'}</h2>
       <div class="tabs"><button class="btn sm" type="button" data-pocket>주머니</button><button class="btn sm ${tab === 'bag' ? 'gold' : ''}" type="button" data-t="bag">가방</button><button class="btn sm ${tab === 'dex' ? 'gold' : ''}" type="button" data-t="dex">수집 도감</button>${window.WILD ? `<button class="btn sm" type="button" data-album>관찰 사진첩</button>` : ''}</div>
       <p class="bstat2">동전 <b>${s.coins}</b>개 · 기운 <b>${Math.round(s.energy)}</b>/100${s.inkBoost ? ` · 먹물 가득 ${s.inkBoost}번` : ''}${s.rides.length ? ' · 탈것 ' + s.rides.map(r => g.EN.RIDE_NAME[r]).join(', ') : ''}</p>
       ${tab === 'bag' ? `<div class="igrid">${s.bag.map(cell).join('')}${Array.from({ length: BAG_MAX - s.bag.length }, () => '<div class="icell empty"></div>').join('')}</div>
-        <p class="note">${atHome ? '집에서는 어항·채집통·내 방 꾸미기에서 꺼내 둘 수 있어요.' : '가방이 차면 5단지 우리 집에 두고 와요. 물건을 누르면 놓아줄 수 있어요.'}</p>`
+        <p class="note">물고기와 곤충은 놓아줄 수 있어요. 인형을 누르면 선물하거나 버릴 수 있어요.</p>`
         : dex('물고기', L.FISH, 'f:', id => 'fish_' + id) + dex('곤충', L.BUGS, 'b:', id => 'bug_' + id) + dex('인형', Object.fromEntries(Object.entries(L.PLUSH).map(([k, v]) => [k, { name: v }])), 'p:', id => id)}</div>`);
     m.querySelector('[data-x]').onclick = () => { g.AU.play('click'); g.closeModal(m); };
     m.querySelector('[data-pocket]').onclick = () => { g.closeModal(m); window.PROFILE.open('pocket'); };
     m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { g.AU.play('click'); g.closeModal(m); openBag(b.dataset.t); });
     const ab = m.querySelector('[data-album]'); if (ab) ab.onclick = () => { g.AU.play('click'); g.closeModal(m); window.WILD.openAlbum(); };
-    m.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => {
-      const it = s.bag[+b.dataset.i]; if (!it) return; g.AU.play('click');
-      const v = await g.ask(`<img class="cicon" src="${iconOf(it)}" alt=""><h2>${itemName(it)}</h2><p>${it.k === 'plush' ? '집에 가져가 내 방을 꾸며 봐요.' : '집에 가져가 키울 수도 있고, 여기서 놓아줄 수도 있어요.'}</p>`, [{ t: '그대로 두기', v: 0 }, ...(it.k !== 'plush' ? [{ t: '놓아주기', v: 1, c: 'red' }] : [])]);
-      if (v === 1) { s.bag.splice(+b.dataset.i, 1); g.save(); g.banner('훨훨, 잘 가!', itemName(it), 1100); }
-      g.closeModal(m); openBag('bag');
+    m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+      const it=s.bag[+b.dataset.i];
+      if(!it||m.hidden)return;
+      g.AU.play('click');
+      BAG_ACTIONS.open(m,s,it,itemName(it),iconOf(it),()=>openBag('bag'));
     });
   }
 
@@ -297,7 +297,7 @@
     if (bug && !s.flags.show_bug) { await say([['say', 'sib', `와! ${itemName(bug)}! 진짜 잡았네! 나도 키울래!`, 'surprised'], ['flag', 'show_bug'], ['say', 'sib', '거실 곤충 채집통에 넣어 주면 매일 들여다볼게!', 'happy']]); return; }
     if (plush && !s.flags.gift_sib) {
       const v = await g.ask(`<img class="cicon" src="${iconOf(plush)}" alt=""><p>${itemName(plush)}을 동생에게 줄까요?</p>`, [{ t: '선물할래요', v: 1, c: 'red' }, { t: '다음에', v: 0 }]);
-      if (v === 1) { s.bag.splice(s.bag.indexOf(plush), 1); s.home.plush.push(plush.id); s.home.slots.s6 = plush.id; s.flags.gift_sib = 1; s.coins += 3; g.save(); await say([['say', 'sib', '우와아! 진짜 나 주는 거야? 고마워! 내 방에 둘게! 이건 내 용돈 동전 세 개야!', 'happy']]); g.refreshArea(); g.updateHud(); return; }
+      if (v === 1 && !s.flags.gift_sib && BAG_ACTIONS.take(s,plush,'sib')) { await say([['say', 'sib', '우와아! 진짜 나 주는 거야? 고마워! 내 방에 둘게! 이건 내 용돈 동전 세 개야!', 'happy']]); g.refreshArea(); g.updateHud(); return; }
     }
     const nb = Object.keys(s.caught).filter(k => k[0] === 'b').length;
     await say([['say', 'sib', !s.flags.caught_bug ? '공원 꽃밭에 나비가 많대! 곤충 가까이 가서 잡아 봐!' : nb < 4 ? `곤충을 ${nb}종류나 잡았어? 도깨비숲에는 밤에 빛나는 반딧불이도 있대!` : `벌써 ${nb}종류! 우리 곤충 박사 해도 되겠다!`, 'happy']]);

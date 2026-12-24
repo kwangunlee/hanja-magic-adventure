@@ -212,10 +212,13 @@
     board.innerHTML='<div class="mfNotes"></div><div class="mfDrums">'+tiles(n,i=>`<button style="--ink:${colors[i]}" aria-label="${i+1}번 북"><b>${'人心友水火'[i]}</b><small>${['사람','마음','벗','물','불'][i]}</small></button>`)+'</div><button class="mfReplay">다시 보기</button>';
     const pads=[...board.querySelectorAll('.mfDrums button')],notes=board.firstChild,replay=board.lastChild;
     const wait=GAME_API.wait;
-    let round=0,locked=true,idx=0,version=0,shown=false;
+    let round=0,locked=true,idx=0,version=0,shown=false,flash;
     const sequence=()=>reversed&&!story?[...patterns[round]].reverse():patterns[round];
     const draw=()=>notes.innerHTML=sequence().map((i,k)=>`<i class="${k<idx?'hit':''}">${k<idx||shown?'人心友水火'[i]:'·'}</i>`).join('');
-    const glow=i=>pads.forEach((b,k)=>b.classList.toggle('lit',k===i));
+    const glow=i=>{
+      clearTimeout(flash);
+      pads.forEach((b,k)=>b.classList.toggle('lit',k===i));
+    };
     const guide=()=>p.say((round+1)+' / 3　'+(reversed&&!story?'거꾸로 쳐 봐!':'이제 네 차례야.'));
     async function show(){
       const key=++version;
@@ -239,13 +242,16 @@
         locked=true;replay.disabled=true;round++;shown=false;p.progress(round/3);
         if(round===3)return p.win();
         p.say('좋아, 우리 제법 잘 맞는데?');
-        await wait(910);if(p.active())show();
-      }else setTimeout(()=>{if(!locked)glow(-1)},150);
+        const pending=version;
+        await wait(910);if(p.active()&&pending===version)show();
+      }else flash=setTimeout(()=>{if(!locked)glow(-1)},150);
     });
     p.tip(()=>locked?'깨비가 끝낼 때까지 기다려 줘.':'다음은 '+('人心友水火'[sequence()[idx]])+' 북이야.',()=>{
       if(!locked){shown=true;draw();p.say('불이 들어온 글자 다음부터 따라 쳐 봐.')}
     });
-    replay.onclick=show;show();return ()=>version++;
+    // 시범 도중 단계를 열면 숨은 화면에서 북이 끝나지 않게 한다. 입력 중에는 순서를 유지한다.
+    p.onPause(()=>{version++;glow(-1)},()=>{if(locked)show()});
+    replay.onclick=show;show();return ()=>{version++;clearTimeout(flash)};
   }
   function pattern(p,q){
     const {line,gaps,bank,kind}=q,board=p.board;

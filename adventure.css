@@ -809,9 +809,11 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
 .mfKeys{display:flex;flex-direction:column;gap:.9vh;width:min(17%,11vh)}
 .mfKeys button{height:8.5vh;border-radius:1.25vh;font-size:min(5.6vh,4vw);box-shadow:inset 0 0 0 1px #8aceee}
 .mfDrums,.mfNotes,.mfChoicesArt{display:flex;justify-content:center;width:100%;gap:1.25vh}
+/* 빠른 연타에도 판정 위치를 고정한다. WebKit에서 서로 다른 그림자 목록을 보간하지 않는다. */
+.mfShell .mfDrums button{transition:none}
 .mfBoard .mfDrums button{width:min(23%,21vh);border-radius:50%;aspect-ratio:1;color:var(--ink);box-shadow:0 1.1vh #77364c,inset 0 0 0 1vh #232945,inset 0 0 0 1.37vh currentColor;background:radial-gradient(#4e3952,#161533)}
 .mfDrums b{font:700 min(7.2vh,4vw)/1.1 serif;display:block}.mfDrums small{font-size:min(3vh,2vw);color:inherit}
-.mfDrums button.lit,.mfDrums button:active{background:var(--ink);box-shadow:0 0 28px var(--ink);color:#132849;transform:translateY(1vh)}
+.mfDrums button.lit,.mfDrums button:active{background:var(--ink);box-shadow:0 0 24px var(--ink),inset 0 0 0 .7vh #fff4c1;color:#132849;transform:none}
 .mfBoard .mfReplay{font-size:.94em;padding:.47em 1.4em}.mfReplay:disabled{opacity:.6}
 .mfNotes i{display:grid;place-items:center;color:#ffdf8b;width:7.8vh;aspect-ratio:1;border-radius:30%;font:700 5.5vh/1 serif;background:#16203c}
 .mfNotes i.hit{color:#8affcb;background:#166872}
@@ -830,3 +832,20 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
 @media(prefers-reduced-motion:no-preference){.mfBoard.oops{animation:mfOops .21s}.mfWin .mfFrame{transition:transform .38s ease-out}}
 @media(max-aspect-ratio:3/2){.mfShell{font-size:clamp(14px,2.07vw,22px)}.mfTalk{width:29vw;left:4vw}.mfGames{right:2.4vw;width:61vw}.mfShell .mfList button{padding:0 .7em;gap:.7em}.mfList b{font-size:1.07em}.mfFrame{right:3vw;width:60.5vw}.mfList strong{font-size:.65em}.mfTalk h2{font-size:4.4vw}.mfTools{gap:.4em}.mfShell .mfTools button{padding:.6em .62em}.mfPairs button:before{font-size:4.6vh}}
 @media(max-height:365px){.mfShell{font-size:13.5px}.mfTalk p{min-height:3.6em;line-height:1.26}.mfPaper{padding:1.08em 1.5em}.mfChoices button{padding:.66em}.mfList b{font-size:1.05em}.mfDaily{margin:.38em 0}.mfDaily p{line-height:1.19}.mfWelcome .mfSave{margin-top:.55em}}
+
+/* 가방에서 한 개만 골라 선물하거나 정리하기 */
+.giftCard{width:min(610px,94vw);text-align:center}
+.giftCard header,.giftCard .row,.giftArt{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.giftCard header{justify-content:space-between}
+.giftCard h2{font-size:clamp(20px,4.9vh,28px);margin:5px 0}
+.giftCard p{margin:7px auto 14px;max-width:29em;line-height:1.36;word-break:keep-all}
+.giftArt{border-radius:17px;background:radial-gradient(ellipse,#fff9db,#f6ddab);box-shadow:inset 0 2px 6px #743c211c}
+.giftArt b{color:#b14c37;font-size:42px}
+.giftArt img{width:min(24vh,128px);height:min(24vh,128px);object-fit:contain;filter:drop-shadow(0 4px 2px #61301036)}
+.giftPeople{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(152px,100%),1fr));gap:8px}
+.giftPeople button{display:flex;align-items:center;gap:6px;border-radius:15px;border:2px solid #835033;box-shadow:0 3px #683b2b;background:linear-gradient(#fffff5,#ffedca);color:#42251a;font-size:16px;padding:5px;cursor:pointer;word-break:keep-all}
+.giftPeople button:active{transform:translateY(2px);box-shadow:none}
+.giftPeople img{width:50px;height:50px;background:#f6dca6;border-radius:50%}
+.giftPeople small{display:block;color:#8b3c20;font-size:13px}
+@media(prefers-reduced-motion:no-preference){.giftArt img{animation:mfPop .36s ease-out}}
+.giftCard button:disabled{opacity:.55;pointer-events:none}

@@ -34,7 +34,7 @@
   }
   const base=(id,l)=>3+(id===4?l:2*l);
   const earned=id=>Y().won[id]>0;
-  function award(id,l,helped,misses){
+  function award(id,l,helped,misses,story){
     const y=Y(),today=festival(),finished=()=>today.every(i=>y.marks&(1<<i));
     const was=finished(),first=!earned(id),clear=!helped&&!misses;
     y.marks|=1<<id;
@@ -43,6 +43,12 @@
     y.won[id]++;y.best[id]=Math.max(y.best[id],l+1);y.dust+=amount;
     if(clear)y.clean[id]++;
     if(first){y.rank[id]=1;if(y.favorite===-1)y.favorite=id}
+    // 성공 연출 중에 탭이 닫혀도 진행과 보상이 항상 같은 판을 가리켜야 한다.
+    if(story){
+      const r=G().S.night;
+      if(id===5)r.step=7;
+      else r.bridge=id+1;
+    }
     save();
     return {amount,first,clean,daily};
   }
@@ -91,10 +97,10 @@
       if(ids.includes(+cmd))id=+cmd;
     }
   }
-  function level(id,story){
+  function level(id,midGame=false){
     const y=Y();
-    return screen(`<section class="mfPaper mfLevels" ${style(id)}><header>${emblem(id)}<h2>${names[id]}</h2>${btn('back',story?'취소':'목록','data-kn="back"')}</header>
-      <p>${story?'이야기에서 할 단계를 골라 봐.':earned(id)?'최고 기록　'+labels(id)[y.best[id]-1]+'　·　'+y.won[id]+'승':'처음 이기면 '+titles[id]+'등을 받아.'}</p>
+    return screen(`<section class="mfPaper mfLevels" ${style(id)}><header>${emblem(id)}<h2>${names[id]}</h2>${btn('back',midGame?'계속 풀기':'목록','data-kn="back"')}</header>
+      <p>${midGame?'다른 단계를 고르면 새 문제로 바뀌어.':earned(id)?'최고 기록　'+labels(id)[y.best[id]-1]+'　·　'+y.won[id]+'승':'처음 이기면 '+titles[id]+'등을 받아.'}</p>
       <div class="mfChoices">${labels(id).map((v,i)=>btn(i,`<b>${v}</b><small>${detail[id][i]}</small><i>✦ ${base(id,i)}</i>`,
       'data-kn="'+i+'" class="'+(i===y.level[id]?'selected':'')+'"')).join('')}</div>
       <small>힌트와 실수 없이 풀면 별가루 2개 더!</small></section>`,'mfCenter');
@@ -115,14 +121,23 @@
       const $=s=>m.querySelector(s),board=$('.mfBoard'),help=$('.mfHelp');
       let hints=0,misses=0,done=false,asking=false,dispose=()=>{};
       function close(result){dispose();g.closeModal(m);resolve(result)}
-      $('.mfExit').onclick=()=>close('back');$('.mfSwitch').onclick=()=>close('level');
+      $('.mfExit').onclick=()=>close('back');
+      let pause=()=>{},resume=()=>{};
+      $('.mfSwitch').onclick=async()=>{
+        if(done||m.hidden)return;
+        pause();m.hidden=true;
+        const selection=await level(id,true);
+        if(selection==='back'||+selection===l){m.hidden=false;resume()}
+        else close({switchTo:+selection});
+      };
       const say=t=>$('p').textContent=t;
       function progress(v){
         $('.mfMeter i').style.width=100*Math.min(1,v)+'%';
         FESTIVAL.advance(v);
         asking=false;help.textContent='힌트';
       }
-      const context={board,say,progress,story,active:()=>m.isConnected&&!done,
+      const context={board,say,progress,story,
+        onPause:(stop,start)=>{pause=stop;resume=start},active:()=>m.isConnected&&!done,
         miss:t=>{misses++;say(t);board.classList.remove('oops');void board.offsetWidth;board.classList.add('oops')},
         undo:(f,title='한 수 뒤로')=>{const b=$('.mfUndo');b.hidden=false;b.textContent=title;b.onclick=f},
         tip:(explain,assist)=>{
@@ -139,7 +154,7 @@
         win:async()=>{
           if(done)return;
           done=true;
-          const result=award(id,l,hints,misses);
+          const result=award(id,l,hints,misses,story);
           progress(1);m.classList.add('mfWin');
           m.querySelectorAll('button').forEach(b=>b.disabled=true);
           say(result.first?titles[id]+'등을 얻었어!　✦ +'+result.amount:'깨비가 건넜어!　별가루 +'+result.amount);
@@ -176,7 +191,7 @@
           }
           const r=await play(id,l,false);
           if(r==='back')continue outer;
-          if(r==='level'){action='level';continue}
+          if(r.switchTo!=null){l=r.switchTo;action='again';continue}
           action=await result(id,l,r);
           if(action==='up')l++;
           if(action==='back')continue outer;
@@ -193,9 +208,8 @@
     for(;;){
       const result=await play(id,l,true);
       if(result==='back')return false;
-      if(result!=='level')return true;
-      const next=await level(id,true);
-      if(next!=='back')l=+next;
+      if(result.switchTo==null)return true;
+      l=result.switchTo;
     }
   }
   async function cross(){
@@ -204,7 +218,6 @@
       const r=G().S.night;
       while(r.bridge<3){
         if(!await storyGame(r.bridge))return false;
-        r.bridge++;G().save();
       }
       return true;
     }finally{FESTIVAL.end();NIGHT_ART.dress()}

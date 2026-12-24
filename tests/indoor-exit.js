@@ -53,6 +53,11 @@ const [prior,current]=process.argv.slice(2),kind=process.env.BROWSER||'chromium'
     const go=async id=>{await page.evaluate(id=>__game.enterArea(id,'start'),id);await page.waitForTimeout(370)};
     await page.setViewportSize({width:844,height:390});
     await go('home');await inside();
+    await page.evaluate(()=>{
+      const e=ENGINE.E, baby=e.ents.find(n=>n.id==='baby');
+      Object.assign(baby,{x:e.hero.position.x+.1,z:e.hero.position.z});
+      if(ENGINE.nearest()?.id!=='exit')throw Error('현관에서 가족이 행동 버튼을 가로챔');
+    });
     assert.match(await page.locator('#act').innerText(),/밖으로 나가기/);
     // 행동 버튼은 계속 움직인다. 정지 대기 없이 사용자가 누를 위치를 직접 터치한다.
     const box=await page.locator('#act').boundingBox();

@@ -1,0 +1,36 @@
+name: iPad Safari simulator check
+on:
+  push:
+    branches: [codex/adventure-95]
+    paths:
+      - .github/workflows/ipad-preview.yml
+      - tests/ipad-preview.cjs
+permissions:
+  contents: read
+jobs:
+  ipad:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start an available iPad simulator and test Safari
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          ID=$(python3 - "$RUNNER_TEMP/devices.json" <<'PY'
+          import json,sys
+          with open(sys.argv[1]) as f:
+              devices=json.load(f)['devices']
+          options=[(os,d) for os,rows in devices.items() for d in rows if '.iOS-' in os and d['name'].startswith('iPad')]
+          if not options:
+              raise SystemExit('No iPad simulator installed')
+          os,d=max(options,key=lambda row:(row[0],'11-inch' in row[1]['name']))
+          print(os,d['name'],file=sys.stderr)
+          print(d['udid'])
+          PY
+          )
+          xcrun simctl bootstatus "$ID" -b
+          node tests/ipad-preview.cjs "$ID"

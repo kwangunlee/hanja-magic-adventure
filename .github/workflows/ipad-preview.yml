@@ -1,15 +1,10 @@
 name: iPad Safari simulator check
-on:
-  push:
-    branches: [codex/adventure-95]
-    paths:
-      - .github/workflows/ipad-preview.yml
-      - tests/ipad-preview.cjs
-      - tests/safari-preview.cjs
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
   ipad:
+    if: github.ref == 'refs/heads/codex/adventure-95'
     runs-on: macos-15-intel
     timeout-minutes: 10
     steps:

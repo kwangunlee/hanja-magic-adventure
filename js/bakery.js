@@ -2,6 +2,7 @@
 (() => {
   const shelves=['images/bakery.webp','images/bench.webp','images/hearth.webp'];
   const goods=['딸기','블루베리','별사탕','꽃사탕','초콜릿'];
+  const syrups=['초코','딸기','우유'];
   const foods=['케이크','도넛','크림빵'], models=['cake','ring','bun'];
   const ingredients=['밀가루','달걀','우유'],units=['컵','개','컵'];
   const numbers='〇一二三四五六七八九十';
@@ -17,6 +18,14 @@
     ['bau','바우',2,4,'초콜릿 바위… 바우가… 제일 좋아해.'],
     ['hwiri','휘리',1,3,'꽃향기를 타고 구름봉까지 날아갈래요!'],
     ['butdol','붓돌이',0,4,'먹물인 줄 알았더니 달콤한 초콜릿이잖아!']
+  ];
+  const regulars=[
+    '', '학교 끝나자마자 달려왔어. 이번엔 별을 어디부터 먹지?',
+    '네가 만든 케이크, 오늘은 엄마가 차를 내릴게.', '지난번엔 한 입에 먹었는데 오늘은 반씩 나눠 먹자!',
+    '강가에 자리를 잡아 뒀어. 이 빵도 챙겨 가자!', '하나 더! 냠냠!',
+    '다음에는 시냇물에 차갑게 식힌 산딸기도 가져올게요.',
+    '방망이로 뚝딱 해도 네 빵은 못 만들겠더라!', '산꼭대기까지… 달콤한 냄새가 났어.',
+    '구름보다 폭신하다고 친구들에게 자랑했어요!', '붓으로 이 맛을 어떻게 그리면 좋을까?'
   ];
   const key='bulssi-bakery-demo-1';
   const G=()=>window.GAME_API;
@@ -34,14 +43,25 @@
   function ledger(raw){
     const safe=n=>Number.isSafeInteger(n)&&n>0?n:0;
     const counts=o=>Object.fromEntries(guests.map(([id])=>[id,safe(o?.[id])]));
-    // 보관하는 것은 손님별 최고작 하나의 장식 종류와 좌표뿐이다.
-    const cases={};
+    // 예전 작품은 기본 굽기로 전시한다. 좌표 배열은 그대로 둔다.
+    const cases={},bakes={},artwork={};
     for(const [id] of guests){
       const v=raw?.cases?.[id];
       if(Array.isArray(v)&&v.length&&v.length<=14&&v.every(a=>Array.isArray(a)&&a.length===3&&
-        a.every(Number.isInteger)&&a[0]>=0&&a[0]<goods.length&&Math.hypot(a[1],a[2])<=129))cases[id]=v;
+        a.every(Number.isInteger)&&a[0]>=0&&a[0]<goods.length&&Math.hypot(a[1],a[2])<=129)){
+        cases[id]=v;
+        const cook=raw?.bakes?.[id];
+        bakes[id]=Number.isInteger(cook)&&cook>=63&&cook<120?cook:91;
+        const strokes=raw?.artwork?.[id];
+        let left=BakeryArt.penLimit;
+        if(Array.isArray(strokes)&&strokes.every(line=>{
+          if(!Array.isArray(line)||line.length<2||!syrups[line[0]]||!Number.isInteger(line[0]))return false;
+          left-=line.length-1;
+          return left>=0&&line.slice(1).every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&Math.hypot(...p)<=140);
+        }))artwork[id]=strokes;
+      }
     }
-    return {cases,birthday:raw?.birthday===true,sales:safe(raw?.sales),earned:safe(raw?.earned),best:counts(raw?.best),hearts:counts(raw?.hearts),level:clamp(safe(raw?.level),0,2)};
+    return {cases,bakes,artwork,birthday:raw?.birthday===true,sales:safe(raw?.sales),earned:safe(raw?.earned),best:counts(raw?.best),hearts:counts(raw?.hearts),level:clamp(safe(raw?.level),0,2)};
   }
   function badge(x){return '<span class="bkCoin">'+x+'</span>'}
   function stars(n){return '<span class="bkStars" aria-label="별 '+n+'개">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>'}
@@ -77,7 +97,7 @@
       if(!portraits.has(id))portraits.set(id,g.EN.portrait(id,'happy'));
       return `<img alt="" draggable="false" src="${portraits.get(id)}">`;
     }
-    let phase,stage,raf,notifyTimer,paused=false,heatId=null,drag=null;
+    let phase,stage,raf,notifyTimer,paused=false,heatId=null,takeId=null,drag=null;
     let order,st,price,received,change,profit,grade,exact,perfect,guest,customer;
     let offset=book.sales,level=book.level,muted=false;
     const sound=(id,n)=>{if(!muted)g.AU.play(id,n)};
@@ -89,7 +109,7 @@
       if(trial){try{sessionStorage.setItem(key,JSON.stringify(book))}catch{}}
       else if(g.S===owner){owner.bulssiBakery=book;g.save();g.updateHud()}
     }
-    function clearInput(){heatId=null;drag=null;$('.bkGhost')?.remove();$('.bkHeat')?.classList.remove('pressed')}
+    function clearInput(){heatId=takeId=null;drag=null;$('.bkGhost')?.remove();$('.bkHeat')?.classList.remove('pressed')}
     function close(){
       if(!active)return;
       active=false;clearInput();cancelAnimationFrame(raf);clearTimeout(notifyTimer);
@@ -110,7 +130,9 @@
       if(!view.hidden){
         if(!stage){stage=BakeryArt.stage();view.append(stage.canvas)}
         st.phase=next;
-        stage.show(next,models[order.food],st.toppings,next==='wish'||next==='gallery'&&!guest,st.prize);stage.draw(st,0);
+        stage.show(next,models[order.food],st.toppings,next==='wish'||next==='gallery'&&!guest,
+          st.prize,customer[0],next==='receipt'?grade:0,st.strokes,st.pen);
+        stage.draw(st,0);
       }
     }
     function cover(){
@@ -129,7 +151,7 @@
       customer=guests[guest];
       const id=customer[0];
       order={food:customer[2]};
-      st={turn:0,prize:book.hearts[id]===5,toppings:book.cases[id].map(([id,x,z])=>({id,x:x/100,z:z/100}))};
+      st={turn:0,cook:book.bakes[id],strokes:book.artwork[id],prize:book.hearts[id]===5,toppings:book.cases[id].map(([id,x,z])=>({id,x:x/100,z:z/100}))};
       page('gallery',`<header class="bkHead"><div class="bkStep">　내 진열장　</div><p>빵을 좌우로 돌려 봐!　${all.indexOf(guest)+1} / ${all.length}</p></header>`+
         ticket(`<div class="bkShowStars">${stars(book.best[id])}</div><p>${!guest?'첫 생일 케이크':st.prize?'단골의 금빛 접시':'이 손님의 최고작'}</p>`)+
         action((all.length>1?button('prev','‹　이전'):'')+button('orders','주문판으로','bkGo')+(all.length>1?button('next','다음　›'):'')));
@@ -158,7 +180,7 @@
       received=Math.ceil((price+1)/5)*5;
       change=received-price;
       order={food,ask,target,cost};
-      st={portions:[0,0,0],steps:[],toppings:[],selected:first,stir:0,angle:-1.3,heat:0,cook:0,started:false,phase:'measure'};
+      st={portions:[0,0,0],steps:[],toppings:[],selected:first,strokes:[],flavor:0,stir:0,angle:-1.3,heat:0,cook:0,started:false,phase:'measure'};
       measure();
     }
     const title=(step,label,text)=>`<header class="bkHead"><div class="bkStep"><b>${step}</b> ${label}</div><p>${text}</p></header>`;
@@ -224,15 +246,16 @@
       st.started=true;heatId=id;$('.bkHeat').classList.add('pressed');sound('fire');
     }
     function tick(dt){
-      if(!st.started||st.cook>=120)return;
+      if(!st.started||st.cook>=120||takeId!==null)return;
       st.heat=clamp(st.heat+(heatId===null?-27:41)*dt,0,100);
       const high=st.heat>78,ok=st.heat>=35&&!high;
       // 오래 센 불을 유지하면 중심보다 먼저 겉이 탄다. 불을 놓으면 식는다.
       st.hot=Math.max(0,st.hot+dt*(high&&heatId!==null?1:-2));
       const risk=st.hot/(level===2?1.9:level===1?2.6:5.45);
-      // 첫걸음에서는 원하는 색이 됐을 때 손을 놓으면 불씨가 불을 낮춰 준다.
-      const gentle=level===0&&heatId===null&&st.cook>=76;
-      st.cook=Math.min(120,st.cook+(st.heat<8?0:(2+st.heat*.16)*(gentle?.15:1+level*.23))*dt);
+      // 불을 놓고 초록 칸에 들어오면 잔열만 남는다. 불을 계속 누르면 그대로 탄다.
+      const cooling=heatId===null&&st.cook>=76+level*4;
+      const rate=cooling?.15+.19*level:1+.23*level;
+      if(st.heat>=8)st.cook=Math.min(120,st.cook+(2+st.heat*.16)*rate*dt);
       if(risk>=1)st.cook=120;
       $('.bkHeatInfo').classList.toggle('hot',high);
       const ready=st.cook>=76+level*4,over=st.cook>106-level*3;
@@ -249,14 +272,49 @@
         $('[data-bk=heat]').disabled=true;$('[data-bk=take]').textContent='다시 굽기';
       }
     }
-    function decorate(){
+    function decorate(pen=false){
       if(st.cook>=120){oven();return}
       perfect=st.cook>=76+level*4&&st.cook<=106-level*3;
       if(st.cook<63)return;
+      st.pen=pen;
+      if(pen){
+        page('decor',title(4,'시럽 펜','색을 골라 빵에 그림을 그려 봐!')+
+          action(button('erase','↶ 한 획','bkUndo')+syrups.map((v,i)=>button('ink'+i,'<i></i>'+v,'bkInk')).join('')+
+            button('toppings','그림 완성','bkGo')));
+        penTools();return;
+      }
       page('decor',title(4,'꾸미기','장식을 골라 빵 위를 톡!')+
         ticket(order.ask.map(([id,n])=>`<div class="bkNeed" data-good="${id}">${icon(id)}${goods[id]}<b>0 / ${n}</b></div>`).join('')+(!perfect?button('rebake','다시 굽기'):''))+
+        button('pen','<i></i> 시럽 펜','bkPen')+
         action(undo+goods.map((v,i)=>button('pick'+i,icon(i)+`<span>${v}</span>`,'bkPiece')).join('')+button('finish',guest?'포장하기':'초 꽂기','bkGo')));
       placed();
+    }
+    function penTools(){
+      syrups.forEach((_,i)=>$('[data-bk=ink'+i+']').setAttribute('aria-pressed',i===st.flavor));
+      $('[data-bk=erase]').disabled=!st.strokes.length;
+    }
+    function drawLine(x,y){
+      const p=stage.spot(x,y,true);
+      if(!p){drag.line=null;return}
+      const used=st.strokes.reduce((n,s)=>n+s.length-1,0);
+      if(used>=BakeryArt.penLimit){
+        if(!drag.full)notify('시럽을 다 썼어! 한 획을 지우면 다시 그릴 수 있어.');
+        drag.full=true;return;
+      }
+      const prev=drag.line?.[drag.line.length-1];
+      const distance=prev?Math.hypot(p[0]-prev[0],p[1]-prev[1]):0;
+      if(prev&&distance<5)return;
+      // 도넛 구멍을 가로지르거나 빵 밖에서 되돌아온 선은 끊어서 그린다.
+      if(prev&&order.food===1&&Math.hypot(p[0]+prev[0],p[1]+prev[1])<127)drag.line=null;
+      if(!drag.line){
+        drag.line=[st.flavor];st.strokes.push(drag.line);penTools();
+      }else if(order.food===1&&distance>12){
+        const parts=Math.ceil(distance/12);
+        if(used+parts>BakeryArt.penLimit)return;
+        for(let i=1;i<parts;i++)drag.line.push(p.map((v,j)=>Math.round(prev[j]+(v-prev[j])*i/parts)));
+      }
+      drag.line.push(p);
+      stage.pipe(st.strokes);
     }
     function placed(){
       exact=true;
@@ -286,7 +344,14 @@
           ticket('<p>사장님, 생일 축하해요!</p>')+action(button('blow','후우!　촛불 끄기','bkGo')));
         return;
       }
-      const pay=level>0?`<div class="bkChange">${[change+1,change,change+2].sort((a,b)=>((a+book.sales)%3)-((b+book.sales)%3)).map(n=>button('cash'+n,badge(n)+'개')).join('')}</div>`:button('cash'+change,'건네기　›','bkGo');
+      // 오답이 항상 정답보다 크거나 가운데 숫자가 늘 정답이 되지 않게 한다.
+      const choices=[change,change+1,change>1?change-1:change+2];
+      if(change>2&&(guest+book.sales)%3===2)choices.splice(1,2,change-2,change-1);
+      for(let i=2;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [choices[i],choices[j]]=[choices[j],choices[i]];
+      }
+      const pay=level>0?`<div class="bkChange">${choices.map(n=>button('cash'+n,badge(n)+'개')).join('')}</div>`:button('cash'+change,'건네기　›','bkGo');
       page('deliver',title(5,'계산',level?'거스름돈은 몇 개일까?':exact?'완성! 손님에게 직접 건네 줘.':'주문과 수량이 달라. 돌아가서 고칠 수 있어!')+
         ticket(`<p>빵값　${badge(price)}개</p>${level?'<p>받은 돈　'+badge(received)+'개</p>':''}<p>재료비　${badge(order.cost)}개</p>`)+action(button('back','다시 꾸미기','bkUndo')+pay));
     }
@@ -296,6 +361,8 @@
       grade=1+Number(perfect)+Number(exact);
       const friend=guest&&grade===3;
       if(!book.cases[id]||grade>=book.best[id]){
+        book.bakes[id]=Math.floor(st.cook);
+        book.artwork[id]=st.strokes;
         book.cases[id]=st.toppings.map(p=>[p.id,Math.round(100*p.x),Math.round(100*p.z)]);
       }
       book.best[id]=Math.max(grade,book.best[id]);
@@ -310,7 +377,7 @@
       save();
       const line=!exact?'다음에는 주문한 만큼 부탁해. 정성은 고마워!':
         bonus?'우리 이제 단골이지? 네 진열장에 놓을 금빛 접시를 가져왔어!':
-        guest&&old>0&&book.sales%2===0?'날 기억했구나! 오늘도 맛있게 먹을게.':customer[4];
+        guest&&old>0&&(old<5||book.sales%2===0)?regulars[guest]:customer[4];
       page('receipt',`<section class="bkReceipt">${stars(grade)}
         <h2>${guest?customer[1]+'의 답장':'사장님의 생일'}</h2><div class="bkReply">${portrait(guest)}<p>“${line}”</p></div>
         ${guest?`<p>빵값 ${price} − 재료비 ${order.cost} ${tip?'+ 칭찬 1':discount?'− 수량 할인 2':''}</p><p>단골 ♥ ${book.hearts[id]}/5 ${bonus?'· 단골 선물 +5':''}</p>`:'<p>“화덕을 살려 준 두 친구에게<br>이제 밤마다 가게를 맡길게!”</p>'}
@@ -381,6 +448,10 @@
       else if(k==='stir')stir(Math.PI*1.01);
       else if(k==='oven'||k==='rebake')oven();
       else if(k==='take'||k==='back')decorate();
+      else if(k==='pen')decorate(true);
+      else if(k==='toppings')decorate();
+      else if(k.startsWith('ink')){st.flavor=n;penTools()}
+      else if(k==='erase'){st.strokes.pop();stage.pipe(st.strokes);penTools()}
       else if(k.startsWith('pick')){st.selected=n;placed()}
       else if(k==='finish')finish();
       else if(k==='blow')serve();
@@ -396,6 +467,10 @@
       if(b?.dataset.bk==='heat'){
         b.setPointerCapture(e.pointerId);fire(e.pointerId);return;
       }
+      if(b?.dataset.bk==='take'){
+        // 손을 뗄 때까지 굽기가 변하지 않는다. 바깥에서 놓거나 취소하면 다시 굽는다.
+        takeId=e.pointerId;return;
+      }
       const box=view.getBoundingClientRect(),x=e.clientX,y=e.clientY;
       if(phase==='gallery'&&e.target===stage.canvas){
         drag={id:e.pointerId,x};stage.canvas.setPointerCapture(e.pointerId);return;
@@ -403,6 +478,10 @@
       if(phase==='mix'&&e.target===stage.canvas){
         drag={id:e.pointerId,x:box.left+box.width/2,y:box.top+box.height/2};
         drag.angle=Math.atan2(y-drag.y,x-drag.x);stage.canvas.setPointerCapture(e.pointerId);
+      }
+      if(phase==='decor'&&st.pen&&e.target===stage.canvas){
+        drag={id:e.pointerId,pen:true};stage.canvas.setPointerCapture(e.pointerId);
+        drawLine(x,y);return;
       }
       if(phase==='decor'&&(e.target===stage.canvas||b?.dataset.bk.startsWith('pick'))){
         drag={id:e.pointerId,x,y,picker:!!b};
@@ -412,6 +491,7 @@
     };
     root.onpointermove=e=>{
       if(!drag||drag.id!==e.pointerId||paused)return;
+      if(drag.pen){drawLine(e.clientX,e.clientY);return}
       const x=e.clientX-drag.x,y=e.clientY-drag.y;
       if(phase==='gallery'){st.turn+=x*.019;drag.x=e.clientX;return}
       if(phase==='mix'){
@@ -427,12 +507,13 @@
       }
     };
     root.onpointerup=e=>{
+      if(takeId===e.pointerId){takeId=null;return}
       if(heatId===e.pointerId){clearInput();return}
       if(drag?.id!==e.pointerId)return;
-      if(!paused&&phase==='decor'&&(!drag.picker||drag.ghost))place(e.clientX,e.clientY);
+      if(!paused&&phase==='decor'&&!drag.pen&&(!drag.picker||drag.ghost))place(e.clientX,e.clientY);
       clearInput();
     };
-    root.onlostpointercapture=root.onpointercancel=e=>{if(e.pointerId===heatId||e.pointerId===drag?.id)clearInput()};
+    root.onlostpointercapture=root.onpointercancel=e=>{if(e.pointerId===heatId||e.pointerId===takeId||e.pointerId===drag?.id)clearInput()};
     let previous=performance.now(),clock=0;
     const frame=now=>{
       if(!active)return;

@@ -50,6 +50,25 @@ const [prior,current]=process.argv.slice(2),kind=process.env.BROWSER||'chromium'
         await p.touchscreen.tap(b.x+b.width/2+Math.cos(a)*unit*.88,b.y+b.height/2+(Math.sin(a)*.71-.38)*unit);
       }
     }
+    async function paint(ring=false){
+      await tap('pen');await phase('decor');await tap(ring?'ink2':'ink1');
+      const b=await canvas.boundingBox(),unit=Math.min(b.width,b.height)/4.64;
+      const xy=(x,z)=>[b.x+b.width/2+x*unit,b.y+b.height/2+(z*.969-.01)*unit];
+      await p.touchscreen.tap(...xy(.77,0));
+      await tap('erase');
+      assert.equal(await button('erase').isDisabled(),true);
+      const pts=ring?Array.from({length:34},(_,i)=>[1.12*Math.cos(i*.19),1.12*Math.sin(i*.19)]):
+        Array.from({length:41},(_,i)=>{
+          const t=i*Math.PI/20;
+          return [Math.sin(t)**3*.72,.18-.048*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))];
+        });
+      await p.mouse.move(...xy(...pts[0]));await p.mouse.down();
+      for(const coord of pts.slice(1))await p.mouse.move(...xy(...coord));
+      await p.mouse.up();
+      await snap(ring?'inkRing':'inkHeart');
+      await tap('toppings');await phase('decor');
+    }
+
     await p.goto(url+'&old');await p.waitForSelector('#bNew');
     await p.evaluate(()=>{
       const s=__game.S;
@@ -74,9 +93,12 @@ const [prior,current]=process.argv.slice(2),kind=process.env.BROWSER||'chromium'
       await tap('start');await tap('add0');await tap('undo');await tap('mix');await phase('measure');
       await fill([2,1,1]);await snap('bowl');await mix();
       await tap('exit');await p.waitForSelector('.bkPause');await tap('resume');
-      await bake();await fruit(0,3);await snap('strawberry');
+      await bake();await paint();await fruit(0,3);await snap('strawberry');
       await tap('finish');await snap('birthday');await tap('blow');await phase('receipt');
       const after=await state();
+      assert.equal(after.bulssiBakery.artwork.baker[0][0],1);
+      assert.ok(after.bulssiBakery.artwork.baker[0].length>20);
+      assert.ok(after.bulssiBakery.bakes.baker>=76);
       assert.equal(after.coins,22);assert.equal(after.bulssiBakery.birthday,true);
       for(const k of ['name','lv','bag','plushGifts','kkaebiNight','learned','party','area'])assert.deepEqual(after[k],old[k]);
       assert.deepEqual(await others(),keep);
@@ -90,6 +112,7 @@ const [prior,current]=process.argv.slice(2),kind=process.env.BROWSER||'chromium'
       assert.equal((await state()).coins,22);
       assert.equal((await state()).bulssiBakery.cases.baker.length,3);
       await tap('gallery');await phase('gallery');await snap('keepsake');
+      assert.deepEqual((await state()).bulssiBakery.artwork,after.bulssiBakery.artwork);
       await tap('orders');
       await tap('order1');await tap('exit');await tap('leave');
       assert.equal((await state()).coins,22);
@@ -115,12 +138,22 @@ const [prior,current]=process.argv.slice(2),kind=process.env.BROWSER||'chromium'
       await p.mouse.up();
       await p.waitForFunction(()=>parseFloat(document.querySelector('.bkHeatInfo i').style.left)<43||document.querySelector('.bkNow'));
     }
-    await p.waitForSelector('.bkNow');await tap('take');
-    await fruit(2,3);await fruit(4,3,3);await snap('donut');await tap('finish');
+    // 초록 칸에 들어온 뒤 버튼으로 옮겨 가서 손을 늦게 떼도 누른 순간의 굽기여야 한다.
+    await p.waitForSelector('.bkNow');await p.waitForTimeout(680);
+    const take=await button('take').boundingBox();
+    await p.mouse.move(take.x+take.width/2,take.y+take.height/2);await p.mouse.down();
+    const browning=()=>p.locator('.bkBrowning i').evaluate(x=>x.style.left);
+    const held=await browning();await p.waitForTimeout(950);
+    assert.equal(await browning(),held);
+    assert.ok(await button('take').evaluate(el=>el.classList.contains('bkNow')));
+    await p.mouse.up();await phase('decor');
+    await paint(true);await fruit(2,3);await fruit(4,3,3);await snap('donut');await tap('finish');
     await phase('deliver');await snap('math');
     await tap('cash4');await phase('deliver');await tap('cash3');
     await phase('receipt');await snap('profit');
     const book=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('bulssi-bakery-demo-1')));
+    assert.equal(book.artwork.kong[0][0],2);
+    assert.ok(book.artwork.kong[0].length>20);
     assert.equal(book.earned,11);assert.equal(book.hearts.kong,2);assert.equal(book.best.kong,3);
     await tap('board');await tap('gallery');await tap('next');await phase('gallery');
     assert.ok((await p.locator('.bkTicket').innerText()).includes('콩이'));

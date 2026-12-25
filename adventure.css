@@ -1080,3 +1080,29 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
   .bkShop .bkHead{max-width:96vw}
   .bkShop .bkHead p{line-height:1.25}
 }
+
+/* 주문 수량에 영향을 주지 않는 자유 장식 */
+.bkShop .bkPen,.bkShop .bkInk{display:flex;align-items:center;justify-content:center;gap:.43em;white-space:nowrap}
+.bkShop .bkPen{position:absolute;right:7%;top:46%;border-radius:2em;min-height:44px;color:#60331c;font-size:1.08em;padding:.54em .9em}
+.bkPen i{position:relative;display:block;width:.77em;height:1.22em;border-radius:.19em;background:linear-gradient(#fff0ac 14%,#e57786 15% 30%,#843746 31% 78%,#ffa4ac 79%);transform:rotate(35deg);border:1px solid #622e22;margin-bottom:.23em}
+.bkPen i::after{content:"";position:absolute;left:20%;bottom:-.48em;border:solid transparent;border-width:.42em .17em 0;border-top-color:#6c2e18}
+.bkShop .bkInk{min-height:46px}
+.bkInk i{width:1.3em;aspect-ratio:1;border-radius:50%;background:#57261c;box-shadow:inset 1px 2px 3px #ffffff8a,0 0 0 1px #753b1c}
+.bkInk[data-bk=ink1] i{background:#da174b}
+.bkInk[data-bk=ink2] i{background:#fff7dd}
+.bkInk[aria-pressed=true]{outline:3px solid #0c655b;background:#dbfff5;box-shadow:0 .31em #0c655b}
+@media(max-aspect-ratio:6/5){
+  .bkShop .bkPen{right:6%;top:24%}
+  .bkShop .bkInk{width:27%}
+  .bkShop:has(.bkInk) .bkUndo{order:1}
+}
+@media(min-aspect-ratio:6/5) and (max-aspect-ratio:3/2){
+  .bkShop .bkPen{right:2%}
+}
+@media(max-height:420px) and (orientation:landscape){
+  .bkShop .bkPen{right:3%;font-size:14px}
+}
+.bkShop[data-phase=decor]:has(.bkInk) .bkView{left:0;width:100%;top:14%;bottom:18%}
+@media(max-aspect-ratio:6/5){
+  .bkShop[data-phase=decor]:has(.bkInk) .bkView{top:17%;bottom:20%}
+}

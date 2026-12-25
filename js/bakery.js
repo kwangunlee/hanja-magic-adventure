@@ -37,7 +37,7 @@
     const b=document.createElement('button');
     b.className='knInvite bkInvite';
     b.disabled=!['gp','home'].includes(s.area)||!!(G().E.heroPose||G().E.frozen||G().depth);
-    b.innerHTML='<small>불씨 외전</small> 한밤의 마법 빵집 <b>'+(b.disabled?'집이나 동네에서 만나요':s.bulssiBakery?.birthday?'가게 열기 ›':'사장님의 생일 ›')+'</b>';
+    b.innerHTML='<small>불씨 외전</small> 달빛 배달 <b>'+(b.disabled?'집이나 동네에서 만나요':s.bulssiBakery?.delivery?'배달과 빵집 ›':'젖은 편지 ›')+'</b>';
     b.onclick=launch;m.querySelector('.tabs').after(b);
   }
   function ledger(raw){
@@ -61,7 +61,7 @@
         }))artwork[id]=strokes;
       }
     }
-    return {cases,bakes,artwork,birthday:raw?.birthday===true,sales:safe(raw?.sales),earned:safe(raw?.earned),best:counts(raw?.best),hearts:counts(raw?.hearts),level:clamp(safe(raw?.level),0,2)};
+    return {cases,bakes,artwork,delivery:MoonMail.read(raw?.delivery),birthday:raw?.birthday===true,sales:safe(raw?.sales),earned:safe(raw?.earned),best:counts(raw?.best),hearts:counts(raw?.hearts),level:clamp(safe(raw?.level),0,2)};
   }
   function badge(x){return '<span class="bkCoin">'+x+'</span>'}
   function stars(n){return '<span class="bkStars" aria-label="별 '+n+'개">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>'}
@@ -97,7 +97,7 @@
       if(!portraits.has(id))portraits.set(id,g.EN.portrait(id,'happy'));
       return `<img alt="" draggable="false" src="${portraits.get(id)}">`;
     }
-    let phase,stage,raf,notifyTimer,paused=false,heatId=null,takeId=null,drag=null;
+    let courier,phase,stage,raf,notifyTimer,paused=false,heatId=null,takeId=null,drag=null;
     let order,st,price,received,change,profit,grade,exact,perfect,guest,customer;
     let offset=book.sales,level=book.level,muted=false;
     const sound=(id,n)=>{if(!muted)g.AU.play(id,n)};
@@ -112,7 +112,7 @@
     function clearInput(){heatId=takeId=null;drag=null;$('.bkGhost')?.remove();$('.bkHeat')?.classList.remove('pressed')}
     function close(){
       if(!active)return;
-      active=false;clearInput();cancelAnimationFrame(raf);clearTimeout(notifyTimer);
+      active=false;courier?.dispose();clearInput();cancelAnimationFrame(raf);clearTimeout(notifyTimer);
       document.removeEventListener('visibilitychange',freeze);window.removeEventListener('blur',clearInput);
       window.removeEventListener('keydown',keyDown,true);window.removeEventListener('keyup',keyUp,true);
       stage?.dispose();g.closeModal(root);
@@ -120,7 +120,7 @@
         const url=new URL(location.href);['story','play','practice'].forEach(k=>url.searchParams.delete(k));location.replace(url.href);
       }else {g.E.keys={};g.E.target=null;g.updateHud();g.updateQuest()}
     }
-    const exitBar=()=>`<nav class="bkNav">${button('sound',muted?'소리 켜기':'효과음 끄기','bkSound')}${button('exit',['cover','board','receipt','gallery'].includes(phase)?'나가기 ↗':'Ⅱ  잠깐','bkExit')}</nav>`;
+    const exitBar=()=>`<nav class="bkNav">${phase==='cover'?button('moon','달빛 배달'):''}${button('sound',muted?'소리 켜기':'효과음 끄기','bkSound')}${button('exit',['cover','board','receipt','gallery'].includes(phase)?'나가기 ↗':'Ⅱ  잠깐','bkExit')}</nav>`;
     function page(next,html){
       phase=next;clearInput();$('.bkNotice').classList.remove('show');
       root.dataset.phase=next;
@@ -170,9 +170,9 @@
     }
     function start(n){
       guest=n;customer=guests[n];
-      const food=customer[2],first=customer[3],seq=book.sales+n;
+      const food=customer[2],first=customer[3],seq=book.sales*5+n;
       const second=(first+1+seq%4)%5;
-      const target=n?[2+seq%2,1+level,2+(seq%3)]:[2,1,1];
+      const target=n?[2+seq%2,1+level+(level===2?(seq-1)%3:0),2+(seq%3)]:[2,1,1];
       if(n&&level===2)target[0]++;
       const ask=n?[[first,2+(seq%2)],[second,level===2?3:1]]:[[0,3]];
       const cost=target.reduce((a,b)=>a+b,0);
@@ -191,8 +191,9 @@
       if(!level)return n;
       if(level===1)return numbers[n];
       const term=1+(book.sales+guest+2*i)%4;
-      if(term>=n||(book.sales+i)%2===0)return numbers[n+term]+'−'+numbers[term];
-      return numbers[n-term]+'+'+numbers[term];
+      if((book.sales+i)%2===0)return numbers[n+term]+'−'+numbers[term];
+      const add=Math.min(n-1,term);
+      return numbers[n-add]+'+'+numbers[add];
     }
     const action=text=>`<div class="bkTools">${text}</div>`;
     const undo=button('undo','↶  취소','bkUndo');
@@ -206,11 +207,11 @@
       let done=true;
       st.portions.forEach((n,i)=>{
         const el=$('[data-need="'+i+'"]'),right=n===order.target[i];
-        el.classList.toggle('ready',right);el.classList.toggle('over',n>order.target[i]);done&&=right;
+        el.classList.toggle('ready',!level&&right);el.classList.toggle('over',!level&&n>order.target[i]);done&&=right;
         $('[data-bk=add'+i+'] b').textContent=n;
       });
       $('[data-bk=undo]').disabled=!st.steps.length;
-      $('[data-bk=mix]').classList.toggle('waiting',!done);
+      $('[data-bk=mix]').classList.toggle('waiting',!level&&!done);
     }
     function mixing(){
       const i=st.portions.findIndex((n,i)=>n!==order.target[i]);
@@ -339,6 +340,11 @@
       st.toppings.push({...pos,id:st.selected});stage.decorate(st.toppings);sound('stroke',st.selected+2);placed();
     }
     function finish(){
+      if(!exact){
+        const [id,n]=order.ask.find(([id,n])=>st.toppings.filter(x=>x.id===id).length!==n);
+        const delta=n-st.toppings.filter(x=>x.id===id).length;
+        notify(goods[id]+' '+Math.abs(delta)+'개'+(delta>0?' 더 올려 줘!':'가 많아. 취소로 빼 줘!'));return;
+      }
       if(!guest){
         page('wish',title(5,'생일 축하','“내 불꽃으로 켠 첫 생일 초야. 같이 불자!”')+
           ticket('<p>사장님, 생일 축하해요!</p>')+action(button('blow','후우!　촛불 끄기','bkGo')));
@@ -396,8 +402,9 @@
       paused=true;clearInput();
       ui.insertAdjacentHTML('beforeend',`<div class="bkPause"><div><h2>잠깐 쉴까?</h2><p>불과 시간이 멈췄어.<br>나가면 지금 만드는 빵만 사라져.</p>${button('resume','계속 만들기','bkGo')}${button('leave','나가기')}</div></div>`);
     }
-    function freeze(){if(document.hidden)pause()}
+    function freeze(){if(phase!=='moon'&&document.hidden)pause()}
     function keyDown(e){
+      if(phase==='moon')return courier.keyboard(e);
       if(e.code==='Escape'){
         e.preventDefault();
         if(paused)$('[data-bk=resume]').click();else $('[data-bk=exit]').click();
@@ -414,6 +421,7 @@
       const b=e.target.closest('button[data-bk]');
       if(!b||b.disabled||!root.contains(b))return;
       const k=b.dataset.bk,n=Number(k.slice(-1));
+      if(k==='moon')return mail();
       if(k==='leave')return close();
       if(k==='resume'){paused=false;$('.bkPause').remove();return}
       if(paused)return;
@@ -443,7 +451,7 @@
       }else if(k==='undo'){
         if(phase==='measure'){st.portions[st.steps.pop()]--;counts()}
         else{st.toppings.pop();stage.decorate(st.toppings);placed()}
-      }else if(k==='hint')notify(ingredients.map((v,i)=>v+' '+order.target[i]+units[i]).join(' · '));
+      }else if(k==='hint')notify(ingredients.map((v,i)=>v+' '+amount(order.target[i],i).replace(/[一二三四五六七八九十]/g,h=>numbers.indexOf(h))+units[i]).join(' · '));
       else if(k==='mix')mixing();
       else if(k==='stir')stir(Math.PI*1.01);
       else if(k==='oven'||k==='rebake')oven();
@@ -457,11 +465,11 @@
       else if(k==='blow')serve();
       else if(k.startsWith('cash')){
         if(n===change)serve();
-        else{notify(received+'개에서 빵값 '+price+'개를 빼 봐!');sound('miss')}
+        else{notify('빵값 '+price+'에 '+n+'을 더하면 '+(price+n)+'이야. '+received+'이 되도록 맞춰 봐!');sound('miss')}
       }
     };
     root.onpointerdown=e=>{
-      if(phase==='cover'||phase==='board'||paused||!e.isPrimary||e.button!==0)return;
+      if(phase==='moon'||phase==='cover'||phase==='board'||paused||!e.isPrimary||e.button!==0)return;
       const b=e.target.closest('button[data-bk]');
       if(b?.disabled)return;
       if(b?.dataset.bk==='heat'){
@@ -525,7 +533,24 @@
       }
       raf=requestAnimationFrame(frame);
     };
-    cover();frame(previous);
+    function mail(){
+      phase=root.dataset.phase='moon';view.hidden=true;ui.innerHTML='';
+      root.setAttribute('aria-label','불씨의 달빛 배달');
+      root.style.backgroundImage='none';$('.bkLight').hidden=true;
+      courier=MoonMail.open({root,book,trial,save,close,shelves,
+        sound:(id,n)=>{if(!muted){if(id==='click')g.AU.start();sound(id,n)}},
+        audio:toggle=>{if(toggle)muted=!muted;return !muted},
+        grant:n=>{
+          if(!trial&&g.S===owner)owner.coins=(owner.coins||0)+n;
+          book.earned+=n;
+        },
+        shop:()=>{
+          courier=null;$('.bkLight').hidden=false;
+          root.setAttribute('aria-label','불씨의 한밤의 마법 빵집');cover();
+        }
+      });
+    }
+    mail();frame(previous);
   }
   window.BAKERY={get active(){return active},unlocked,invite,open};
 })();

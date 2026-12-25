@@ -89,7 +89,7 @@ const [prior,current]=process.argv.slice(2),kind=process.env.BROWSER||'chromium'
       if(!await p.locator('#hPeople').isVisible())await p.locator('#hMenu').tap();
       await p.locator('#hPeople').tap();console.log('friends');await p.waitForSelector('.bkInvite');await snap('friends');
       assert.equal(await p.locator('.knInvite:not(.bkInvite)').count()>=1,true);
-      await p.locator('.bkInvite').tap();await phase('cover');await snap('intro');
+      await p.locator('.bkInvite').tap();await p.locator('[data-dm=shop]').tap();await phase('cover');await snap('intro');
       await tap('start');await tap('add0');await tap('undo');await tap('mix');await phase('measure');
       await fill([2,1,1]);await snap('bowl');await mix();
       await tap('exit');await p.waitForSelector('.bkPause');await tap('resume');
@@ -107,7 +107,7 @@ const [prior,current]=process.argv.slice(2),kind=process.env.BROWSER||'chromium'
       await p.reload();await p.locator('#bCont').tap();
       await p.waitForFunction(()=>ENGINE.E.area?.id==='gp'&&!ENGINE.E.frozen);
       await p.evaluate(()=>{const npc=ENGINE.E.ents.find(e=>e.id==='baker');__game.interact(npc)});
-      await p.getByText('한밤의 마법 빵집',{exact:true}).tap();
+      await p.getByText('달빛 배달과 마법 빵집',{exact:true}).tap();await p.locator('[data-dm=shop]').tap();
       await tap('start');await phase('board');
       assert.equal((await state()).coins,22);
       assert.equal((await state()).bulssiBakery.cases.baker.length,3);
@@ -119,8 +119,26 @@ const [prior,current]=process.argv.slice(2),kind=process.env.BROWSER||'chromium'
       assert.equal((await state()).bulssiBakery.cases.baker.length,3);
       await p.waitForFunction(()=>!BAKERY.active&&ENGINE.E.area.id==='gp');
       console.log('PASS baker after reload, early exit');
+      // 기존 작품을 가진 3번 칸에서 직접 보상, 중복 수령, 기록 갱신을 확인한다.
+      const mail=k=>p.locator('[data-dm="'+k+'"]').tap();
+      for(const [stars,expected] of [[6,38],[4,38],[8,40]]){
+        await p.evaluate(stars=>{
+          Object.assign(GAME_API.S.bulssiBakery.delivery,{night:0,step:6,stars});
+          BAKERY.open();
+        },stars);
+        await mail('begin');await mail('who0');
+        const saved=await state();
+        assert.equal(saved.coins,expected);
+        assert.equal(saved.bulssiBakery.delivery.best[0],Math.max(stars,6));
+        assert.equal(saved.bulssiBakery.delivery.done,1);
+        assert.deepEqual(saved.bulssiBakery.artwork,after.bulssiBakery.artwork);
+        await mail('list');await mail('reply');await mail('list');await mail('home');await mail('leave');
+        assert.equal((await state()).coins,expected);
+        assert.deepEqual(await others(),keep);
+      }
+      console.log('PASS delivery awards +16, +0, +2 and preserved art, other slots');
     }
-    console.log('opening trial');await p.goto(url+'&story=bulssi');await phase('cover');
+    console.log('opening trial');await p.goto(url+'&story=bulssi');await p.locator('[data-dm=shop]').tap();await phase('cover');
     const main=await state();
     assert.equal(await button('start').textContent().then(t=>t.includes('케이크')),true);
     await tap('start');await fill([2,1,1]);
@@ -147,7 +165,8 @@ const [prior,current]=process.argv.slice(2),kind=process.env.BROWSER||'chromium'
     assert.equal(await browning(),held);
     assert.ok(await button('take').evaluate(el=>el.classList.contains('bkNow')));
     await p.mouse.up();await phase('decor');
-    await paint(true);await fruit(2,3);await fruit(4,3,3);await snap('donut');await tap('finish');
+    await paint(true);await fruit(2,3);await tap('finish');await phase('decor');
+    await fruit(4,3,3);await snap('donut');await tap('finish');
     await phase('deliver');await snap('math');
     await tap('cash4');await phase('deliver');await tap('cash3');
     await phase('receipt');await snap('profit');

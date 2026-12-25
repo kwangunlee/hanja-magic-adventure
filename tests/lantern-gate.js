@@ -60,6 +60,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
       const b=document.querySelector('.mfHelp');
       for(let i=0;i<4;i++)b.click();
     });
+    await tap('.mfResult .sideWord');
+    assert.match(await p.locator('.mfResult .sideWord').innerText(),/一心.*일심/);
+    if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'yard.png'});
     await kn('back');await tap('.knBack');await home();
     const now=await slots();
     for(const k in old)if(k!=='hanja-preview-95:p3')assert.equal(now[k],old[k]);

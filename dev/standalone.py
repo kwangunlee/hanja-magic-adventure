@@ -15,7 +15,7 @@ def script(match):
     code = (root / match[1]).read_text()
     code = code.replace('images/bridge.png', bridge).replace('</script>', r'<\/script>')
     for path in ('images/pond.webp', 'images/mates.webp', 'images/habitats.webp',
-                 'images/bakery.webp', 'images/bench.webp', 'images/hearth.webp'):
+                 'images/parcel.webp', 'images/arrival.webp', 'images/bakery.webp', 'images/bench.webp', 'images/hearth.webp'):
         if path in code:
             code = code.replace(path, data(path, 'image/webp'))
     for key in ['hanja-gfx', 'hanja-menu']:

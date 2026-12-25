@@ -42,6 +42,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       assert.match(await card.innerText(),/배추흰나비/);
     };
     await check();
+    const word=card.locator('.sideWord');
+    await word.tap();
+    assert.match(await word.innerText(),/水生.*수생/);
+    await check();
     await card.locator('[data-v]').tap();
     await p.evaluate(()=>window.result);
     const verify=async n=>{
@@ -58,6 +62,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       if(height>width)await p.locator('#rotOk').tap();
       await p.evaluate(()=>{window.result=LIFE.give({k:'bug',id:'whitebf'})});
       await card.waitFor();await check();
+      assert.equal(await word.count(),0,'같은 곤충의 반복 채집은 짧게');
       if(action==='x')await card.locator('.catchX').tap();
       if(action==='background')await p.touchscreen.tap(4,15);
       if(action==='Escape')await p.keyboard.press('Escape');
@@ -65,6 +70,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       await verify(++n);
       console.log(width,height,action,'OK');
     }
+    const learned=await p.evaluate(()=>__game.S.learned);
+    for(const [it,h,phrase] of [[{k:'fish',id:'pirami',cm:14},'水','水中'],[{k:'fish',id:'songsari',cm:4},'生','水生'],[{k:'fish',id:'bungeo',cm:16},'上','水上'],[{k:'plush',id:'butdol'},'友','心友']]){
+      await p.evaluate(it=>{window.result=LIFE.give(it,{cost:1})},it);
+      const line=p.locator('.prizeCard .sideWord');
+      await line.waitFor();assert.ok((await line.innerText()).includes(h));
+      await line.tap();assert.ok((await line.innerText()).includes(phrase));
+      if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+it.id+'.png'});
+      await p.locator('.prizeCard [data-v]').tap();await p.evaluate(()=>window.result);
+    }
+    await p.evaluate(()=>{
+      __game.S.wild={photos:[{id:'otter',day:1,stars:2}]};WILD.openAlbum();
+    });
+    await p.locator('.album .sideWord').tap();
+    assert.match(await p.locator('.album .sideWord').innerText(),/수중/);
+    await p.locator('.album [data-x]').tap();
+    assert.deepEqual(await p.evaluate(()=>__game.S.learned),learned);
     assert.deepEqual(errors,[]);
+    console.log('낚시, 인형, 관찰 사진첩 한자 뒤집기 · 본편 학습 기록 유지');
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

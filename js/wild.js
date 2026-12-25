@@ -750,6 +750,10 @@
     const species = Object.entries(WILD).map(([id, v]) => { const b = bestOf(id), seen = w.seen[id] || b; return `<div class="aspc ${b ? '' : 'unk'}"><div class="aimg">${b && b.img ? `<img src="${b.img}" alt="">` : `<span>${seen ? '📷' : '?'}</span>`}</div><b>${seen ? esc(v.name) : '???'}</b><small>${seen ? esc(v.when) : '어디에 있을까?'}${b ? ' · ' + '★'.repeat(b.stars) : ''}</small>${seen ? `<p>${esc(v.desc)}</p>` : ''}</div>`; }).join('');
     const list = w.photos.slice().reverse().map(p => `<div class="polaroid">${p.img ? `<img src="${p.img}" alt="">` : '<span class="noimg">📷</span>'}<b>${esc(p.special ? p.special + ' ' + WILD[p.id].name : WILD[p.id].name)}</b><span class="pst">${'★'.repeat(p.stars)}</span><small>${p.day}일째 ${window.FAM ? '' : ''}</small></div>`).join('');
     const m = g.modal(`<div class="mcard album" role="dialog" aria-label="관찰 사진첩" style="width:min(820px,calc(100vw - 24px))"><button class="btn sm mclose" type="button" data-x>닫기</button><h2>관찰 사진첩 <small>${Object.keys(WILD).filter(id => bestOf(id)).length}/${Object.keys(WILD).length}</small></h2><p class="note">관평천 생물은 잡지 않고 사진으로 남겨요. 생물이 두리번거릴 땐 멈추고, 뛰지 않고 살금살금!</p><div class="aspcs">${species}</div>${list ? `<h3>찍은 사진</h3><div class="plist">${list}</div>` : ''}</div>`);
+    if(list){
+      const album=m.querySelector('.album');
+      SideHanja.line(album,bestOf('otter')?'水':'光',album.querySelector('.aspcs'));
+    }
     m.querySelector('[data-x]').onclick = () => { g.AU.play('click'); g.closeModal(m); };
   }
 

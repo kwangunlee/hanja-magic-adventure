@@ -56,9 +56,13 @@
   const grade=n=>'★'.repeat(n)+'☆'.repeat(3-n);
   const emblem=i=>`<i class="mfStamp" ${style(i)}>${symbol(i)}</i>`;
   const dust=()=>`<span class="mfDust">✦ 별가루　${Y().dust}</span>`;
-  function screen(html,cls=''){
+  function screen(html,cls='',review){
     return new Promise(resolve=>{
       const g=G(),m=g.modal(`<div class="mfShell ${cls}">${html}</div>`,'mfScene');
+      if(review){
+        const panel=m.querySelector('.mfResult');
+        SideHanja.line(panel,review,panel.querySelector('.mfActions'));
+      }
       m.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{g.closeModal(m);resolve(b.dataset.k)});
     });
   }
@@ -172,7 +176,7 @@
       <b>✦ 별가루 +${r.amount}</b>
       <p>기본 ${base(id,l)}${r.clean?'　·　완벽 +2':''}${r.daily?'　·　오늘의 세 등불 +12':''}　/　보유 ${Y().dust}</p>
       <div class="mfActions">${btn('again','새 문제','data-kn="again"')}${higher?btn('up','한 단계 위'):''}${btn('level','난이도')}${btn('album','내 등불')}${btn('back','목록','data-kn="back"')}</div>
-      </section>`,'mfCenter');
+      </section>`,'mfCenter',Y().won[id]%3===1?'木一水友光力中心'[id]:null);
   }
   async function yard(){
     FESTIVAL.begin();

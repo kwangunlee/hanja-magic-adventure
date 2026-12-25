@@ -57,7 +57,13 @@
   addEventListener('keydown', e => { const g = G(); if (!g || e.code !== 'KeyR' || g.EN.mode !== 'explore' || g.depth || e.target.closest?.('input,textarea') || !document.getElementById('ov').hidden) return; cycleRide(); });
 
   // ---------- 잡은 것 ----------
-  function showPrize(it,tag,detail,againLabel){
+  function catchLetter(it){
+    const s=G().S;
+    const group=it.k==='fish'?'水生上':it.k==='plush'?'友心一':s.area==='grove'?'山木風':'生木日';
+    const total=Object.keys(s.caught||{}).filter(k=>k.startsWith(it.k[0]+':')).length;
+    return group[Math.max(0,total-1)%group.length];
+  }
+  function showPrize(it,tag,detail,againLabel,review=true){
     const g=G(),fish=it.k==='fish',nm=itemName(it);
     const m=g.modal(`<section class="prizeCard ${it.k}" role="dialog" aria-label="${nm}">
       <figure><img src="${iconOf(it)}" alt="${nm}"></figure><div>
@@ -68,6 +74,10 @@
       <button type="button" class="btn" data-v="ok">돌아가기</button>
       ${againLabel?`<button type="button" class="btn red" data-again>${againLabel}</button>`:''}
       </div></section>`,'prizeOverlay');
+    if(review){
+      const where=m.querySelector('.prizePlace');
+      SideHanja.line(where.parentElement,catchLetter(it),where);
+    }
     g.FX.burst(innerWidth*.5,innerHeight*.3,fish?'#ffdc61':'#ff89bf');
     return new Promise(resolve=>{
       const close=again=>{removeEventListener('keydown',keyDown);g.closeModal(m);resolve(again)};
@@ -97,7 +107,7 @@
         !canPlay?'동전이 모자라요. 반짝이 잎을 모아 와요.':guide;
       g.updateHud();
       return showPrize(it,`${first?'도감에 처음 등록했어요!':record?'내 최고 기록이에요!':fish?'잡았다!':'뽑기 성공!'}`,`가방 ${s.bag.length}/${BAG_MAX} · ${fish?'최고 '+s.caught[key]+'cm':'남은 동전 '+s.coins+'개'}<br>${tip}`,
-        canPlay ? `한 번 더${fish?'':' · 동전 '+replay.cost+'개'}` : '');
+        canPlay ? `한 번 더${fish?'':' · 동전 '+replay.cost+'개'}` : '',first||record);
     }
     const tag=it.k==='fish'?'물고기':it.k==='bug'?'곤충':'인형';
     const desc=it.k==='fish'?D().FISH[it.id].desc:it.k==='bug'?(PLAY.bugNotes[it.id]||D().BUGS[it.id].desc):'집에 가져가 내 방을 꾸며 봐요.';
@@ -112,6 +122,7 @@
       </div>
       <footer><b>${note}</b><button class="btn red" type="button" data-v="ok">계속 걷기</button></footer>
     </section>`,'catchOverlay');
+    if(first)SideHanja.line(m.querySelector('.catchText'),catchLetter(it));
     await new Promise(resolve=>{
       const overlay=m.parentElement,controls=new AbortController();
       const opt={signal:controls.signal};
@@ -120,13 +131,16 @@
         controls.abort();clearTimeout(timer);
         g.closeModal(m);resolve();
       };
-      const timer=setTimeout(close,first?5000:3200);
+      let timer=setTimeout(close,first?5000:3200);
+      const word=m.querySelector('.sideWord');
+      word?.addEventListener('click',()=>{clearTimeout(timer);timer=setTimeout(close,5000)},opt);
       overlay.addEventListener('click',e=>{
         if(overlay.lastElementChild!==m)return;
         e.stopPropagation();close();
       },opt);
       addEventListener('keydown',e=>{
         if(overlay.lastElementChild!==m||!['Escape','Enter',' '].includes(e.key))return;
+        if(e.target===word&&e.key!=='Escape')return;
         e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)close();
       },{...opt,capture:true});
       m.querySelector('[data-v]').focus({preventScroll:true});

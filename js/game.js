@@ -627,8 +627,8 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     if(en.kind==='npc'&&en.id==='kong'&&S.flags.oak_invite&&await GROVE.offer())return;
     if (en.kind === 'npc') { const tl = en.data.talk || [], t = tl.find(x => reqOk(x.req)); if (window.TOWN_REQ && await window.TOWN_REQ.deliverTo(en)) { updateHud(); updateQuest(); return; }
       if (!AUTO && en.id==='baker' && BAKERY.unlocked(S) && S.area==='gp' && !E.heroPose && !E.frozen) {
-        const bake=await ask('<p>불씨가 밤에 빵집을 열자고 해요.</p>',
-          [{t:'한밤의 마법 빵집',v:true,c:'gold'},{t:'사장님과 대화',v:false}]);
+        const bake=await ask('<p>불씨와 달빛 배달을 떠나거나 마법 빵집을 열 수 있어요.</p>',
+          [{t:'달빛 배달과 마법 빵집',v:true,c:'gold'},{t:'사장님과 대화',v:false}]);
         if(bake){BAKERY.open();return}
       }
       const crit = t && (t.q || (PK.scripts[t.s] || []).some(op => !['say', 'narr', 'focus'].includes(op[0]))); if (!crit && window.TOWN_REQ && await window.TOWN_REQ.talk(en)) { updateHud(); updateQuest(); return; } if (t && !t.q && t === tl[tl.length - 1] && window.FAM && await window.FAM.chat(en, t.s)) return; if (t) await run([['focus', en.x, en.z], ...(PK.scripts[t.s] || [['say', en.id, '…']])]); return; }

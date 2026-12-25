@@ -580,7 +580,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     if (e.repeat && dlgClick)return;
     if ((e.key === 'Enter' || e.key === ' ') && !dlg.hidden) { e.preventDefault(); dlgClick && dlgClick(); return; }
     if (EN.mode !== 'explore' || depth || E.camLook || e.target.closest?.('input')) return;
-    if (e.target.closest?.('#quest summary,#groveNote') && (e.key === 'Enter' || e.key === ' ')) return;
+    if (e.target.closest?.('#quest summary,#groveNote,.postInvite') && (e.key === 'Enter' || e.key === ' ')) return;
     if (e.key === ' ' || e.key === 'Enter' || e.code === 'KeyE') {
       if (E.heroPose === 'lie' || EN.nearest()) {
         e.preventDefault();
@@ -1357,6 +1357,7 @@ ${window.LeafBook.strip(S)}
       <div class="row maprow"><button class="btn sm gold" type="button" id="mZoom">확대해서 보기</button>${S.area !== 'gp' ? '<button class="btn red sm" type="button" id="mHome">관평동으로 돌아가기</button>' : '<button class="btn red sm" type="button" id="mDoor">우리 집 앞까지 걷기</button>'}
       <span class="note">노란 점 사람 · ? 글자 비석 · 보라 웅덩이 · 하늘색 방위석 · 검은 점 먹물 괴물 · 빨간 별 지금 할 일</span></div></div>`);
     const wrap = $('#mWrap', m), cv = bm.canvas; cv.className = 'bigmap'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', A.name + ' 지도'); wrap.appendChild(cv);
+    MoonPost.attachMap(m,wrap,cv);
     let zoom = false;
     $('#mZoom', m).onclick = () => { AU.play('click'); zoom = !zoom; wrap.classList.toggle('zoom', zoom); $('#mZoom', m).textContent = zoom ? '전체 보기' : '확대해서 보기'; if (zoom) requestAnimationFrame(() => { wrap.scrollLeft = cv.clientWidth * bm.hero[0] - wrap.clientWidth / 2; wrap.scrollTop = cv.clientHeight * bm.hero[1] - wrap.clientHeight / 2; }); };
     // 손가락이나 마우스로 끌어서 움직이기

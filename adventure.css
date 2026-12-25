@@ -1244,3 +1244,21 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
  .dm[data-scene=guess] .dmHint{min-height:2.65em}
  .dm[data-scene=end]:not(:has(img))::before{background:linear-gradient(0deg,#08182d calc(100% - min(56vh,91vw) * .87 - 13vh),transparent 55%,transparent 83%,#09192f 94%)}
 }
+
+/* 달빛 배달 첫 편지 */
+.postInvite{position:absolute;left:50%;top:24%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;border:2px solid #ffd68a;border-radius:1.4em;background:linear-gradient(130deg,#19314dfa,#08182ffc);box-shadow:0 .2em .6em #130b2266;color:#fff8e4;font:clamp(14px,3.65vmin,21px)/1.2 Jua,sans-serif;max-width:92vw}
+.postInvite button{background:none;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.postWalk{display:flex;gap:.6em;align-items:center;text-align:left;padding:.35em .6em}
+.postWalk img{width:3em;height:3em;border-radius:50%;background:#fde1a0}
+.postWalk span{word-break:keep-all}
+.postWalk b{display:block;color:#ffce74;font-weight:400;margin-bottom:.15em}
+.postWalk strong{color:#80ead5;white-space:nowrap;font-weight:400}
+.postInvite .postLater{min-height:44px;min-width:42px;font-size:1.6em;border-left:1px solid #fffffb30}
+.mapwrap{position:relative}
+.postPin{position:absolute;transform:translate(-87%,5px);cursor:pointer;border:1.5px solid #fff1b2;border-radius:1em;background:#203753;color:#fff6d8;box-shadow:0 2px 5px #0f152890;display:flex;gap:.35em;align-items:center;font:clamp(14px,2.8vmin,20px) Jua,sans-serif;white-space:nowrap;padding:.35em .64em;min-height:40px;touch-action:manipulation}
+.postPin canvas{width:1.75em;height:1.25em;pointer-events:none}
+.mapwrap:not(.zoom) .postPin{width:42px;height:38px;min-height:38px;justify-content:center;padding:0;border-radius:14px;transform:translate(-92%,5px)}
+.mapwrap:not(.zoom) .postPin span{display:none}
+.mapwrap:not(.zoom) .postPin canvas{width:29px;height:21px}
+.postPin::before{content:"";position:absolute;right:13%;top:-.38em;background:#203753;border-top:1.5px solid #fff1b2;border-left:1.5px solid #fff1b2;transform:translateX(50%) rotate(45deg);width:.62em;height:.62em}
+@media(max-width:760px){.postInvite{width:max-content;top:29%}.postWalk{gap:.42em}.postWalk img{width:2.55em;height:2.55em}}

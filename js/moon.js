@@ -70,7 +70,7 @@
     <g fill="#ff7762"><ellipse cx="46" cy="73" rx="7" ry="4"/><ellipse cx="112" cy="73" rx="7" ry="4"/></g>
     ${Array.from({length:n},(_,k)=>`<g transform="translate(${79+(k-(n-1)/2)*23} ${38+Math.abs(k-(n-1)/2)*5})"><path fill="#ffdf36" stroke="#ad5215" stroke-width="1.7" stroke-linejoin="round" d="M0-15L4-5L14-4L7 3L9 13L0 8L-9 13L-7 3L-14-4L-4-5Z"/><path d="M-8-2L-2-3L0-10" fill="none" stroke="#fffad1" stroke-width="3"/></g>`).join('')}
     </svg>`;
-  function open({root,book,trial,save,grant,sound,audio,close,shop,shelves}){
+  function open({root,book,trial,save,grant,sound,audio,close,shop,shelves,fromPost}){
     const d=book.delivery,el=document.createElement('div');
     el.className='dm';root.append(el);
     const $=q=>el.querySelector(q),find=k=>$('[data-dm="'+k+'"]');
@@ -412,7 +412,7 @@
         <p>${a.gift}</p>${row('<div>'+a.stamp+' 도장　★ '+d.stars+'/15'+(coins?'<br>동전 +'+coins+'개':'')+'</div>'+go('list',d.done<3?'다음 편지　›':'배달 수첩　›'))}</section>`,d.night?lake:arrival);
       click=k=>{if(k==='list')list()};
     }
-    home();
+    if(fromPost)resume();else home();
     return {dispose,keyboard};
   }
   window.MoonMail={open,read};

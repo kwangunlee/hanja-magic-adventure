@@ -77,7 +77,7 @@
   ];
   const icon=i=>`<svg viewBox="0 0 60 60" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="#69392b">${art[i]}</svg>`;
   const button=(key,title,style='')=>`<button type="button" data-bk="${key}" class="${style}">${title}</button>`;
-  function open(trial=false){
+  function open(trial=false,fromPost=false){
     if(active)return;
     const g=G(),owner=g.S;
     if(!trial&&(!unlocked(owner)||g.EN.mode!=='explore'||g.depth||g.E.frozen||g.E.heroPose||!['home','gp'].includes(owner.area)))return;
@@ -533,11 +533,11 @@
       }
       raf=requestAnimationFrame(frame);
     };
-    function mail(){
+    function mail(readNow=false){
       phase=root.dataset.phase='moon';view.hidden=true;ui.innerHTML='';
       root.setAttribute('aria-label','불씨의 달빛 배달');
       root.style.backgroundImage='none';$('.bkLight').hidden=true;
-      courier=MoonMail.open({root,book,trial,save,close,shelves,
+      courier=MoonMail.open({root,book,trial,save,close,shelves,fromPost:readNow,
         sound:(id,n)=>{if(!muted){if(id==='click')g.AU.start();sound(id,n)}},
         audio:toggle=>{if(toggle)muted=!muted;return !muted},
         grant:n=>{
@@ -550,7 +550,7 @@
         }
       });
     }
-    mail();frame(previous);
+    mail(fromPost);frame(previous);
   }
   window.BAKERY={get active(){return active},unlocked,invite,open};
 })();

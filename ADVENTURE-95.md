@@ -2,6 +2,15 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 빵집 앞에 도착한 첫 편지
+
+소스 `dd7c748`과 프리뷰 `f21a6b5`에서 이어서 작업했다. [본편 프리뷰](https://kwangunlee.github.io/hanja-magic-adventure-preview/)의 기존 저장으로 관평동에 들어오면 된다. 불씨가 동료이거나 합류 표시 또는 1장 완료 기록이 있고, 아직 첫 편지를 읽고 별빵 만들기로 넘어가지 않은 칸에만 봉투가 보인다. 밤까지 기다리거나 케이크를 만들 필요는 없다.
+
+- `js/moon-post.js`에 관평동 빵집 앞의 부딪히지 않는 봉투, 불씨의 첫 안내, 길 찾기를 넣었다. 깨비 초대가 있으면 먼저 보여 주고, 대화와 메뉴가 닫혔을 때만 안내 시간을 센다. 현재 칸의 `flags.bulssiPostHint`는 안내를 실제로 띄울 때만 기록한다. ×를 누르거나 8초가 지나면 안내만 닫힌다.
+- ‘길 안내’, 큰 지도의 봉투, 거리의 반짝이는 봉투를 누르면 캐릭터가 빵집까지 걸어가 편지를 펼친다. 직접 걸어가 ‘불씨와 편지 열기’를 눌러도 된다. 별빵 만들기로 넘어가면 거리와 지도의 봉투가 사라진다. 이후 친구 도감이나 빵집 사장님을 통해 이어 간다.
+- `js/engine.js`의 `bigMap`과 `drawMini`, `js/game.js`의 `openMap`과 탐험 키 입력, `js/bakery.js`와 `js/moon.js`의 `open`을 연결했다. 체험 링크는 원래처럼 첫 화면에서 열린다.
+- `tests/moon-post.js`로 이전 HTML에서 만든 가상 저장을 불러와 미해금·합류·1장 완료·두 초대 순서, 닫기와 재접속, 불꽃골 귀환, 확대 지도와 거리에서 편지 열기, 첫 체크포인트와 진열장, 다른 두 칸과 가족판 키 유지를 검사했다. Chromium 자동 진행에서는 배경 연속 렌더링을 줄였다. Linux WebKit에서 실제 3D 거리, 안내, 지도 확대, 길 안내, 행동 버튼 터치와 재접속을 확인했다. 실물 아이패드는 사용하지 않았다.
+
 ## 불씨의 달빛 배달과 곁가지 한자
 
 작업 브랜치 `b5aee76`, 프리뷰 `ed34350`에서 이어서 작업했다. [불씨 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?story=bulssi)은 기존처럼 탭 안에서만 기록한다. [본편 프리뷰](https://kwangunlee.github.io/hanja-magic-adventure-preview/)에서는 불씨를 만난 칸으로 불러와 동네나 집의 친구 도감에서 ‘달빛 배달’을 고른다. 동네 빵집 사장님에게 말을 걸어도 된다. 예전 가게와 진열장은 첫 화면의 ‘마법 빵집’에 남아 있다.

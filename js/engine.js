@@ -1005,6 +1005,7 @@
     const dot = (x, y, r, col) => { g.fillStyle = col; g.strokeStyle = '#1d1714'; g.lineWidth = Math.max(1.5, r / 4); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); };
     (area.labels || []).forEach(l => chip(X(l.x), Z(l.z), l.text, 'rgba(255,255,255,.88)', '#2a3a5a', u * 1.05));
     for (const en of E.ents) {
+      if(en.data?.type==='bulssiPost')continue; // 확대·축소되는 지도에 별도 길 안내 버튼을 붙인다.
       if(en.data?.type==='trace'&&(en.hidden||!en.data.discovered))continue;
       const x = X(en.x), y = Z(en.z);
       if (en.kind === 'npc') { dot(x, y, u * 0.42, '#ffd23f'); if (nameOf) chip(x, y - u * 1.15, nameOf(en.id), '#fff6c8', '#1d1714', u * 0.78); }
@@ -1038,6 +1039,7 @@
       g.beginPath();g.moveTo(-8,-1);g.lineTo(0,-8);g.lineTo(8,-1);g.lineTo(6,-1);g.lineTo(6,6);g.lineTo(-6,6);g.lineTo(-6,-1);g.closePath();g.fill();g.stroke();
       g.fillStyle='#fff0a8';g.fillRect(-2,0,4,6);g.restore();
     }
+    window.MoonPost?.mini(g,X,Z);
     const h = E.hero.position; g.save(); g.translate(X(h.x), Z(h.z)); g.rotate(-E.hero.rotation.y + Math.PI); g.fillStyle = '#ffffff'; g.strokeStyle = '#d6302f'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.stroke(); g.restore();
   }
 

@@ -1263,6 +1263,8 @@
   // ---------- 루프 ----------
   let mode = 'none', scene = null, last = performance.now(), clock = 0, overlayCb = null;
   function loop(now) {
+    // 작업대가 열려 있으면 본편의 이동, 시계, 3D 그리기를 모두 멈춘다.
+    if (window.BAKERY?.active) { last = now; requestAnimationFrame(loop); return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
     for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t += dt; const k = Math.min(1, tw.t / tw.dur); tw.fn(tw.ease(k)); if (k >= 1) { tweens.splice(i, 1); tw.res(); } }
     if (mode === 'explore') updateExplore(dt, clock);

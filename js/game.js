@@ -51,9 +51,10 @@
     return url.href;
   }
   const BASEKEY = window.ADVENTURE_PREVIEW ? 'hanja-preview-95' : 'hanja-adventure-2', SLOTS = 3;
+  const bakeryTest = !!window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('story')==='bulssi';
   const nightTest = !!window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('story')==='kkaebi';
   let nightBase=null;
-  let slot = 1; if (!drill && !nightTest) try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
+  let slot = 1; if (!drill && !nightTest && !bakeryTest) try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
   const keyOf = n => n === 1 ? BASEKEY : BASEKEY + ':p' + n, docOf = n => n === 1 ? 'save2' : 'save2_p' + n;
   let KEY = keyOf(slot), dbApi = null, userId = null;
   const fresh = () => ({ v: 2, ver: VERSION, name: '하람', diff: 'easy', bgm: true, sfx: true, voice: false, flags: {}, learned: [], party: [], lv: 1, xp: 0, gifts: [], met: [], foes: [], diary: [], deck: [], area: 'gp', pos: null, saved: 0, best: 0, packs: [], rides: [], ride: null, bag: [], coins: 0, energy: 100, inkBoost: 0, caught: {}, home: { fish: [], bugs: [], plush: [], slots: {}, wall: 'cream', floor: 'oak' }, time: 540, day: 1, fam: {}, cond: {}, today: {}, aiChat: true });
@@ -79,7 +80,7 @@
     return area === 'home' && pos && window.FAM ? FAM.homePosition(pos) : pos;
   }
   function save() {
-    if (drill) return;
+    if (drill || bakeryTest) return;
     if(nightTest){ if(S.night)NIGHT.remember(S.night); return; }
     // 꿈속에서 얻은 임시 장비, 레벨과 좌표는 모험 저장에 넣지 않는다.
     if(nightBase){
@@ -624,7 +625,13 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     E.target = null;
     if (en.obj && en.kind === 'npc') { const h = E.hero.position; en.obj.rotation.y = Math.atan2(h.x - en.x, h.z - en.z); E.hero.rotation.y = Math.atan2(en.x - h.x, en.z - h.z); }
     if(en.kind==='npc'&&en.id==='kong'&&S.flags.oak_invite&&await GROVE.offer())return;
-    if (en.kind === 'npc') { const tl = en.data.talk || [], t = tl.find(x => reqOk(x.req)); if (window.TOWN_REQ && await window.TOWN_REQ.deliverTo(en)) { updateHud(); updateQuest(); return; } const crit = t && (t.q || (PK.scripts[t.s] || []).some(op => !['say', 'narr', 'focus'].includes(op[0]))); if (!crit && window.TOWN_REQ && await window.TOWN_REQ.talk(en)) { updateHud(); updateQuest(); return; } if (t && !t.q && t === tl[tl.length - 1] && window.FAM && await window.FAM.chat(en, t.s)) return; if (t) await run([['focus', en.x, en.z], ...(PK.scripts[t.s] || [['say', en.id, '…']])]); return; }
+    if (en.kind === 'npc') { const tl = en.data.talk || [], t = tl.find(x => reqOk(x.req)); if (window.TOWN_REQ && await window.TOWN_REQ.deliverTo(en)) { updateHud(); updateQuest(); return; }
+      if (!AUTO && en.id==='baker' && BAKERY.unlocked(S) && S.area==='gp' && !E.heroPose && !E.frozen) {
+        const bake=await ask('<p>불씨가 밤에 빵집을 열자고 해요.</p>',
+          [{t:'한밤의 마법 빵집',v:true,c:'gold'},{t:'사장님과 대화',v:false}]);
+        if(bake){BAKERY.open();return}
+      }
+      const crit = t && (t.q || (PK.scripts[t.s] || []).some(op => !['say', 'narr', 'focus'].includes(op[0]))); if (!crit && window.TOWN_REQ && await window.TOWN_REQ.talk(en)) { updateHud(); updateQuest(); return; } if (t && !t.q && t === tl[tl.length - 1] && window.FAM && await window.FAM.chat(en, t.s)) return; if (t) await run([['focus', en.x, en.z], ...(PK.scripts[t.s] || [['say', en.id, '…']])]); return; }
     if (en.kind === 'portal') { const p = en.data; AU.play('leaf'); await enterArea(p.to, p.to === 'gp' ? S.area : 'start'); return; }
     { const h = window.LIFE && window.LIFE.interact(en); if (h) { await h; updateHud(); updateQuest(); return; } }
     if (en.kind === 'stele') {
@@ -1314,6 +1321,9 @@ ${window.LeafBook.strip(S)}
     if(tab==='friends' && NIGHT.unlocked(S) && EN.mode==='explore'){
       NIGHT.invite(m,S,direct=>{closeModal(m);startNight(false,direct)});
     }
+    if(tab==='friends' && EN.mode==='explore'){
+      BAKERY.invite(m,S,()=>{closeModal(m);BAKERY.open()});
+    }
     $('#ppX', m).onclick = () => { AU.play('click'); closeModal(m); };
     $$('[data-t]', m).forEach(b => b.onclick = () => { AU.play('click'); closeModal(m); openPeople(b.dataset.t); });
     await wait(30);
@@ -1441,7 +1451,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
 
   // 가로 화면 안내
   let rotOk = false;
-  function checkRotate() { $('#rotate').hidden = rotOk || !(innerHeight > innerWidth * 1.05); }
+  function checkRotate() { $('#rotate').hidden = rotOk || bakeryTest || window.BAKERY?.active || !(innerHeight > innerWidth * 1.05); }
   $('#rotOk').onclick = () => { rotOk = true; checkRotate(); };
   addEventListener('resize', checkRotate);
 
@@ -1516,6 +1526,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
       $('#loading').textContent = '획순 자료를 열지 못했어요. 한 파일로 만든 모험판이나 게임 주소를 열어 주세요.';
       return;
     }
+    if (bakeryTest) { $('#loading').hidden=true; BAKERY.open(true); return; }
     if (nightTest) return startNight(true);
     if (drill) return startDrill();
     if (window.ADVENTURE_PREVIEW) {

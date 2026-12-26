@@ -1,0 +1,76 @@
+// node tests/save-copy.js 이전.html 새.html   ·   브라우저 별 격리 저장, 한 칸씩 옮기기
+const assert=require('node:assert/strict'),fs=require('node:fs'),pw=require('playwright');
+const [old,next]=process.argv.slice(2);
+const url='https://game.test/hanja-magic-adventure-preview/?lowgfx';
+const key='hanja-preview-95',family='hanja-adventure-2';
+(async()=>{
+  const source=await pw[process.env.BROWSER||'chromium'].launch(process.env.BROWSER==='webkit'?{}:{executablePath:process.env.CHROME_PATH,args:['--enable-unsafe-swiftshader']});
+  let target;
+  const errors=[];
+  async function page(browser){
+    const p=await browser.newPage({hasTouch:true,viewport:{width:844,height:390},isMobile:true});
+    p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+    await p.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html',path:r.request().url().includes('&old')?old:next}):r.abort());
+    return p;
+  }
+  const get=(p,k)=>p.evaluate(k=>localStorage.getItem(k),k);
+  const snap=async(p,n)=>{if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+n+'.png'})};
+  try{
+    const a=await page(source);
+    await a.goto(url+'&old');await a.waitForSelector('#bNew');
+    const raw=await a.evaluate(key=>{
+      const s=__game.S;
+      Object.assign(s,{name:'초롱',lv:6,gender:'girl',area:'gp',pos:[-49,36],coins:31,bag:[{k:'bug',id:'stag'}],
+        caught:{'b:stag':1},flags:{got_bag:1,got_net:1,'tr:intro':1,p_done:1,oak_invite:1},learned:['一','十'],deck:['十'],kkaebiNight:{wins:4}});
+      LIFE.ensure();GAME_API.save();
+      for(const i of [2,3])localStorage.setItem(key+':p'+i,JSON.stringify({...s,name:'친구'+i,lv:2+i}));
+      return localStorage.getItem(key);
+    },key);
+    const other=await get(a,key+':p2');
+    await a.goto(url+'&move=1');
+    await a.waitForSelector('.saveCopy [data-list] button');
+    assert.equal(await a.locator('.saveCopy [data-list] button').count(),3);
+    await snap(a,'export');
+    await a.locator('.saveCopy [data-list] button').first().tap();
+    const code=await a.locator('.saveCopy textarea').inputValue();
+    await a.locator('.saveCopy [data-copy]').tap();
+    await a.waitForFunction(()=>/복사했어요|전체 선택/.test(document.querySelector('.saveCopy [role=status]').textContent));
+    await snap(a,'code');
+    await a.setViewportSize({width:390,height:844});
+    await a.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:null,configurable:true}));
+    await a.locator('.saveCopy [data-copy]').tap();
+    assert.match(await a.locator('.saveCopy [role=status]').innerText(),/전체 선택/);
+    assert.equal(await a.locator('.saveCopy textarea').evaluate(t=>t.selectionEnd-t.selectionStart),code.length);
+    await snap(a,'manual');
+    const file=await Promise.all([a.waitForEvent('download'),a.locator('.saveCopy [data-file]').tap()]).then(([file])=>file);
+    const path=await file.path();assert.equal(fs.readFileSync(path,'utf8'),code);
+    assert.equal(await get(a,key),raw);assert.equal(await get(a,key+':p2'),other);
+    target=await pw.chromium.launch({executablePath:process.env.CHROME_PATH,args:['--enable-unsafe-swiftshader','--disable-gpu-compositing','--disable-accelerated-2d-canvas']});
+    const b=await page(target);
+    await b.goto(url+'&move=1');await b.waitForSelector('.saveCopy textarea');
+    await b.evaluate(([family,key,other])=>{localStorage.setItem(family,'family');localStorage.setItem(key+':p2',other)},[family,key,other]);
+    await b.locator('.saveCopy textarea').fill(code.slice(0,-5));
+    await b.locator('[data-check]').tap();
+    await b.waitForFunction(()=>document.querySelector('.saveCopy [role=status]').textContent.includes('확인할 수 없어요'));
+    assert.equal(await get(b,key),null);
+    await b.locator('.saveCopy textarea').fill(code);await b.locator('[data-check]').tap();
+    await b.waitForSelector('[data-commit]');await snap(b,'import');
+    assert.deepEqual(await b.locator('.saveCopy option').evaluateAll(es=>es.map(e=>e.value)),['1','3']);
+    assert.equal(await get(b,key),null);
+    await b.locator('[data-commit]').tap();await b.waitForSelector('.players [data-go="1"]');
+    assert.match(await b.locator('.players h2').innerText(),/1번에 기록을 가져왔어요/);
+    assert.equal(await get(b,key),raw);
+    await b.locator('.transfer').tap();await b.locator('.saveCopy [data-in]').tap();
+    await b.locator('.saveCopy input[type=file]').setInputFiles({name:'hanja.txt',mimeType:'text/plain',buffer:fs.readFileSync(path)});
+    await b.waitForSelector('[data-commit]');
+    await b.evaluate(key=>localStorage.setItem(key+':p3','occupied'),key);
+    await b.locator('[data-commit]').tap();
+    assert.equal(await get(b,key+':p3'),'occupied');
+    await b.locator('.saveCopy [data-in]').tap();assert.match(await b.locator('.saveCopy [role=status]').innerText(),/빈칸이 없어요/);
+    await b.goto(url);await b.waitForSelector('#bCont');
+    assert.deepEqual(await b.evaluate(()=>{const s=__game.S;return [s.name,s.kkaebiNight.wins,s.bag[0].id,s.coins,s.pos]}),['초롱',4,'stag',31,[-49,36]]);
+    await b.locator('#bCont').tap();await b.waitForSelector('#stick');
+    assert.equal(await get(b,key+':p2'),other);assert.equal(await get(b,family),'family');assert.deepEqual(errors,[]);
+    console.log('PASS',source.browserType().name(),'→ Chromium, 세 칸, 텍스트/파일, 잘림, 빈칸 재검사, 가족판 보존, 재접속');
+  }finally{await target?.close();await source.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

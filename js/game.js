@@ -1420,13 +1420,24 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   }
   // 플레이어 고르기: 세 칸 (이어서 하기 · 새 주인공 · 지우기)
   function slotInfo(n) { const d = n === slot ? S : readSlot(n); if (!d || !(d.learned.length || Object.keys(d.flags).length)) return null; return d; }
-  function openPlayers() {
+  function openPlayers(imported = 0) {
     const cards = [1, 2, 3].map(n => { const d = slotInfo(n); const pic = d ? EN.portrait(d.gender === 'girl' ? 'heroGirl' : 'heroBoy') : '';
       return d ? `<div class="pslot${n === slot ? ' cur' : ''}"><button class="pmain" type="button" data-go="${n}"><img src="${pic}" alt=""><b>${esc(d.name)}</b><small>${d.gender === 'girl' ? '여자아이' : '남자아이'} · Lv ${d.lv} · 한자 ${d.learned.length}자</small><small>${esc((PK.areas[d.area] || {}).name || '관평동')}</small></button><button class="btn sm pdel" type="button" data-del="${n}">지우기</button></div>`
         : `<div class="pslot empty"><button class="pmain" type="button" data-new="${n}"><span class="plus">+</span><b>${n}번 자리</b><small>새 주인공 만들기</small></button></div>`; }).join('');
     const m = modal(`<div class="mcard players" role="dialog" aria-label="플레이어 고르기" style="width:min(760px,calc(100vw - 24px))"><button class="btn sm mclose" type="button" data-x>닫기</button><h2>누가 모험할까요?</h2><p class="note">플레이어마다 이름, 진행, 가방, 우리 집 꾸미기가 따로 저장돼요.</p><div class="pslots">${cards}</div></div>`);
     m.querySelector('[data-x]').onclick = () => { AU.play('click'); closeModal(m); };
-    m.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { AU.start(); AU.play('click'); closeModal(m); const n = +b.dataset.go; if (n !== slot) { save(); await useSlot(n); } enterArea(S.area || 'gp', 'start', S.pos); });
+    if (window.ADVENTURE_PREVIEW && !drill && !nightTest && !bakeryTest) {
+      const copy = document.createElement('button');
+      copy.className = 'btn sm gold transfer'; copy.textContent = '기록 옮기기';
+      m.querySelector('.note').replaceWith(copy);
+      if (imported) m.querySelector('h2').textContent = imported + '번에 기록을 가져왔어요!';
+      copy.onclick = () => {
+        m.hidden = true;
+        window.openSaveCopy({ modal, closeModal, keyOf, areas: PK.areas, back: () => { m.hidden = false; },
+          done: async n => { closeModal(m); await useSlot(n); openTitle(); openPlayers(n); } });
+      };
+    }
+    m.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { AU.start(); AU.play('click'); closeModal(m); const n = +b.dataset.go; if (n !== slot) { if(hasSave()) save(); await useSlot(n); } enterArea(S.area || 'gp', 'start', S.pos); });
     m.querySelectorAll('[data-new]').forEach(b => b.onclick = async () => { AU.start(); AU.play('click'); closeModal(m); if (+b.dataset.new !== slot) { save(); await useSlot(+b.dataset.new); } openTitle(); openNewForm(false); });
     m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const n = +b.dataset.del, d = slotInfo(n); const v = await ask(`<p><b>${esc(d.name)}</b>의 모험 기록을 지울까요? 지운 기록은 되돌릴 수 없어요.</p>`, [{ t: '그대로 두기', v: 0 }, { t: '지우기', v: 1, c: 'red' }]); if (v !== 1) return; clearTimeout(pendingWrites.get(n)); pendingWrites.delete(n); try { localStorage.removeItem(keyOf(n)); } catch (e) { } if (dbApi && userId) try { await dbApi.doc('data/users/' + userId + '/' + docOf(n)).set({ deleted: Date.now() }); } catch (e) { } if (n === slot) { S = Object.assign(fresh(), { bgm: S.bgm, sfx: S.sfx }); applyGender(); } closeModal(m); openTitle(); openPlayers(); });
   }
@@ -1543,7 +1554,12 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
     if (!window.ADVENTURE_PREVIEW) window.claude?.hot?.snapshot?.(() => { if(nightBase)return nightBase; if (EN.mode === 'explore' && E.hero) S.pos = [E.hero.position.x, E.hero.position.z]; return S; });
     $('#loading').hidden = true; checkRotate();
     let wantPlayers = false; try { wantPlayers = localStorage.getItem(BASEKEY + ':players') === '1'; localStorage.removeItem(BASEKEY + ':players'); } catch (e) { }
-    if (h && hasSave() && !wantPlayers) enterArea(S.area || 'gp', 'start', S.pos); else { openTitle(); if (wantPlayers) openPlayers(); }
+    if (h && hasSave() && !wantPlayers) enterArea(S.area || 'gp', 'start', S.pos); else {
+      openTitle();
+      const transfer = window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('move') === '1';
+      if (wantPlayers || transfer) openPlayers();
+      if (transfer) $('.players .transfer')?.click();
+    }
     (async () => {
       try {
         if (window.ADVENTURE_PREVIEW || !window.claude?.use) return;

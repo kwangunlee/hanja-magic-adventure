@@ -156,5 +156,72 @@
       Object.assign(m.userData,{bug:true,scuttle:o.userData.scuttle});return m;
     };
   }
+  // 길 가장자리의 수액 자리. 기존 곤충의 추첨 순서와 밤나무산 수첩은 그대로 둔다.
+  const perches={
+    gp:[['stag',-84.45,-13.3],['flatstag_f',-90.7,-14],['sawstag',-92.4,-21.65]],
+    forest:[['flatstag',-32,-2.5],['sawstag_f',-24,2.35],['stag_f',-14,-2.6]]
+  };
+  function stump(scene,x,z,angle){
+    // 나이테, 갈라진 껍질과 수액, 이끼 사이의 버섯을 정적인 메시 하나로 묶는다.
+    const {CYL,geo}=M;
+    const wood=batch(scene,'stag-oak',p=>{
+      const ball=(c,v,s,r)=>put(p,new T.Mesh(geo('oak-leaf',()=>new T.SphereGeometry(1,9,6)),mat(c)),v,s,r);
+      put(p,CYL(.82,.98,.58,'#6e3922',{},14),[0,.27,0]);
+      for(let i=0;i<18;i++){
+        const a=i*Math.PI/9,u=Math.sin(a),v=Math.cos(a);
+        put(p,CYL(.093,i%3?.14:.235,.56,['#854321','#a25b32','#65351f'][i%3],{},6),
+          [u*.837,.258,v*.837],1,[-v*.18,0,u*.18]);
+        if(i%3)ball(i%2?'#659131':'#96b938',[u*.99,.085,v*.99],[.29,.16,.24]);
+        if(i%4===0)for(let k=-1;k<=1;k++){
+          const b=a+k*.63;
+          ball(k?'#659634':'#bdd952',[u*1.07,.19,v*1.07],[.081,.26,.048],[Math.cos(b)*.8,a,-Math.sin(b)*.8]);
+        }
+      }
+      ['#cc8649','#ffda83','#df9f5c','#f5c175','#d4914c','#ffda87','#be783c'].forEach((c,i)=>{
+        const r=[.8,.75,.56,.53,.36,.32,.12][i];
+        put(p,CYL(r,r,.016,c,{},22),[i*.01,.562+i*.005,0],[1,1,.97]);
+      });
+      for(const [u,v,h] of [[-.83,.76,.33],[-1.14,.48,.46],[.82,-.78,.36]]){
+        put(p,CYL(.04,.06,h,'#ffefd2',{},8),[u,h/2,v]);
+        ball('#e86526',[u,h,v],[.155,.114,.155]);
+        ball('#fff6c3',[u+.045,h+.098,v+.01],[.038,.014,.032]);
+      }
+      for(let i=0;i<3;i++){
+        const a=.74+i*.14;
+        ball('#ffae27',[Math.sin(a)*.86,.52-i*.038,Math.cos(a)*.86],[.092,.11+.035*i,.093]);
+      }
+    });
+    wood.position.set(x,0,z);wood.rotation.y=angle;
+  }
+  function forager(bug,seed){
+    const sparkle=put(bug,new T.Group());
+    const gold=mat('#fffccc',M.GLOW('#ffbc22',1.4));
+    for(const s of [[.025,.095,.025],[.077,.021,.021]])
+      put(sparkle,new T.Mesh(M.geo('sap-spark',()=>new T.OctahedronGeometry(1)),gold),[0,0,0],s);
+    return (en,t)=>{
+      const d=Math.hypot(ENGINE.E.hero.position.x-en.cx,ENGINE.E.hero.position.z-en.cz);
+      bug.visible=d<30;
+      if(!bug.visible)return;
+      // 잠깐 멈춰 수액을 핥고 큰턱과 다리가 향하는 쪽으로 다시 걷는다.
+      const q=t*.87+seed,a=q+.91*Math.sin(q);
+      en.x=en.cx+.245*Math.sin(a);en.z=en.cz+.245*Math.cos(a);
+      bug.position.set(en.x,.59,en.z);bug.rotation.y=a+Math.PI/2;
+      bug.userData.scuttle(6*a+.25*Math.sin(t*2));
+      sparkle.visible=d>2.3&&d<12;
+      sparkle.position.set(.064,.32+.06*Math.sin(t*2.7),0);
+      sparkle.scale.setScalar(.61+.4*Math.cos(t*3.6+seed));
+    };
+  }
+  ENGINE.E.sceneHooks.push((scene,area)=>{
+    for(const [id,px,pz] of perches[area.id]||[]){
+      const [x,z]=ENGINE.freeSpot(px,pz),seed=x+z;
+      stump(scene,x,z,seed);
+      // 채집하면 기존 LIFE 처리로 벌레와 반짝임만 사라진다.
+      const obj=put(scene,M.build('bug_'+id),[x,.59,z],id.endsWith('_f')?1.98:1.76);
+      const data={fly:false,id,forage:forager(obj,seed)};
+      const en={kind:'bug',id,obj,x,z,cx:x,cz:z,r:2.15,data};
+      ENGINE.E.ents.push(en);data.forage(en,0);
+    }
+  });
   Object.assign(PLAY,{specimen,beetles:ids});
 })();

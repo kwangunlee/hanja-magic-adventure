@@ -1262,3 +1262,21 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
 .mapwrap:not(.zoom) .postPin canvas{width:29px;height:21px}
 .postPin::before{content:"";position:absolute;right:13%;top:-.38em;background:#203753;border-top:1.5px solid #fff1b2;border-left:1.5px solid #fff1b2;transform:translateX(50%) rotate(45deg);width:.62em;height:.62em}
 @media(max-width:760px){.postInvite{width:max-content;top:29%}.postWalk{gap:.42em}.postWalk img{width:2.55em;height:2.55em}}
+
+/* 프리뷰에서 플레이어 한 칸씩 복사 */
+.players .transfer{display:flex;margin:0 auto 10px}
+.saveCopy{width:min(540px,100%);text-align:center}
+.saveCopy .copyTabs,.saveCopy [data-list]{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.saveCopy [data-list]{flex-direction:column}
+.saveCopy p{margin:12px 0}
+.saveCopy p[role=status]{color:#8b3d22;line-height:1.35}
+.saveCopy small{color:#65543f}
+.saveCopy textarea,.saveCopy select{font:16px/1.3 system-ui;background:#fffdf3;color:#41301f;border:2px solid #ae8153;border-radius:12px;padding:8px;touch-action:auto;-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
+.saveCopy textarea{width:100%;height:4.2em;resize:none;display:block}
+.saveCopy .row{justify-content:center;margin:9px 0 0}
+
+
+#ov>.modal:has(.saveCopy){width:min(540px,100%);min-width:0}
+body:has(.saveCopy,.players .transfer) #rotate{display:none}
+@media(max-width:540px){.players:has(.transfer) h2,.saveCopy h2{font-size:21px;margin-right:54px}.saveCopy .copyTabs button{padding-inline:9px}}
+@media(max-height:440px){.saveCopy{padding:12px 16px}.saveCopy p{margin:7px 0}.saveCopy small{font-size:13px}}

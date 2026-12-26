@@ -18,8 +18,10 @@
   const view=E.view,hands=new Map();
   const enabled=()=>ENGINE.mode==='explore'&&!E.frozen&&!E.camLook&&!E.focus&&!hud.hidden&&document.getElementById('ov').hidden;
   const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+  const fixedSize=()=>E.area?.id==='arcade';
   const changed=()=>!!(view.pitch||view.yaw||view.zoom!==1);
   function updateZoom(){
+    zoom.hidden=fixedSize();
     const active=changed();
     zoom.setAttribute('aria-pressed',String(active));
     zoom.querySelector('span').textContent=active?'기본':'가까이';
@@ -30,8 +32,11 @@
     return Math.max(16,Math.hypot(a.x-b.x,a.y-b.y));
   }
   function setZoom(value){view.zoom=clamp(value,.5,1.65);updateZoom()}
+  for(const type of ['gesturestart','gesturechange','touchmove'])canvas.addEventListener(type,e=>{
+    if(fixedSize()&&(!e.touches||e.touches.length>1))e.preventDefault();
+  },{passive:false});
   zoom.onclick=()=>{
-    if(!enabled())return;
+    if(!enabled()||fixedSize())return;
     const reset=changed();
     view.yaw=view.pitch=0;
     setZoom(reset?1:.57);
@@ -39,6 +44,7 @@
   canvas.addEventListener('wheel',e=>{
     if(!enabled())return;
     e.preventDefault();
+    if(fixedSize())return;
     const steps=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
     setZoom(view.zoom*Math.exp(clamp(steps,-240,240)*.0014));
   },{passive:false});
@@ -55,7 +61,7 @@
     if(!h||!enabled())return;
     const dx=e.clientX-h.x,dy=e.clientY-h.y;
     if(!h.drag&&Math.hypot(dx,dy)<7)return;
-    const pinch=hands.size===2?pinchDistance():0;
+    const pinch=!fixedSize()&&hands.size===2?pinchDistance():0;
     h.x=e.clientX;h.y=e.clientY;h.drag=true;
     if(pinch)setZoom(view.zoom*pinch/pinchDistance());
     else if(h.turn){
@@ -103,7 +109,7 @@
     if(changed()!==(zoom.getAttribute('aria-pressed')==='true'))updateZoom();
     if(!off){
       needle.setAttribute('transform','rotate('+(view.angle*180/Math.PI)+' 24 24)');
-      const label=hands.size===2?Math.round(100/view.zoom)+'%':changed()?'시점':'끌어 보기';
+      const label=!fixedSize()&&hands.size===2?Math.round(100/view.zoom)+'%':changed()?'시점':'끌어 보기';
       if(hint.textContent!==label)hint.textContent=label;
     }
     const goal=E.target?.guide?E.target:null,next=goal?.route?.[0];

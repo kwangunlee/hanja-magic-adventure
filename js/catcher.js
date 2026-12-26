@@ -220,15 +220,16 @@
       const core=s.diff==='easy'?.44:.36,peak=3.68,keys=new Set();
       let index=-1,x=.4,z=0,y=peak,age=0,state='aim',fromX,fromZ,distance=Infinity;
       let hold=contact(null),swing=0,speed=0;
-      let stick=null,drag=null,dx=0,dz=0,above=false,angle=0,follow=0,delay=0;
+      let stick=null,drag=null,dx=0,dz=0,above=false,angle=0,delay=0;
+      const hands=new Set();
       function stopPad(){stick=null;dx=dz=0;pad.firstChild.style.transform=''}
-      function release(){keys.clear();drag=null;stopPad()}
+      function release(){keys.clear();hands.clear();drag=null;stopPad()}
       const next=n=>{state=n;age=0;cv.dataset.state=n};
       function ready(hint){
         next('aim');view.disabled=false;btn.disabled=!can;
         message(can?hint:'동전을 모아 와요.',can?'뽑기!':'동전 부족');
       }
-      ready('화면을 끌어 이동 · 위에서 중심을 맞춰요');
+      ready('한 손가락으로 이동 · 위에서 중심을 맞춰요');
       function move(a,b){
         x=clamp(a,-2.74,3.76);z=clamp(b,-1.75,1.71);
         message(above?'노란 원을 머리 한가운데로!':'앞뒤가 헷갈리면 위에서 봐요.','뽑기!');
@@ -240,21 +241,30 @@
         const n=Math.max(1,Math.hypot(dx,dz));dx/=n;dz/=n;
         pad.firstChild.style.transform='translate('+dx*r+'px,'+dz*r+'px)';
       }
-      pad.onpointerdown=e=>{if(state==='aim'&&stick===null&&!drag&&e.button===0){stick=e.pointerId;pad.setPointerCapture(stick);slide(e)}};
+      pad.onpointerdown=e=>{if(state==='aim'&&stick===null&&!hands.size&&e.button===0){stick=e.pointerId;pad.setPointerCapture(stick);slide(e)}};
       pad.onpointermove=slide;pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===stick)stopPad()};
       view.onclick=()=>{release();above=!above;view.textContent=above?'앞에서':'위에서';move(x,z);btn.focus({preventScroll:true})};
+      // 오락실은 고정 배율이다. 두 손가락이 닿으면 진행 중이던 끌기도 멈춘다.
+      const machine=find('.machine');
+      for(const ev of ['gesturestart','gesturechange','wheel'])listen(machine,ev,e=>e.preventDefault());
+      listen(machine,'touchmove',e=>{if(e.touches.length>1)e.preventDefault()});
       listen(cv,'pointerdown',e=>{
-        if(state!=='aim'||drag||stick!==null||e.button!==0)return;
+        if(state!=='aim'||stick!==null||e.button!==0)return;
+        hands.add(e.pointerId);
+        cv.setPointerCapture(e.pointerId);
+        if(hands.size>1){drag=null;return}
         const from=stage.onPlane(...point(e),1.5);
-        if(!from)return;
-        drag={id:e.pointerId,from,x,z};cv.setPointerCapture(e.pointerId);
+        if(from)drag={id:e.pointerId,from,x,z,lastX:e.clientX,lastY:e.clientY};
       });
       listen(cv,'pointermove',e=>{
-        if(drag?.id!==e.pointerId)return;
+        if(drag?.id!==e.pointerId||(e.clientX===drag.lastX&&e.clientY===drag.lastY))return;
+        drag.lastX=e.clientX;drag.lastY=e.clientY;
         const to=stage.onPlane(...point(e),1.5);
-        if(to)move(drag.x+to.x-drag.from.x,drag.z+to.z-drag.from.z);
+        if(to)move(drag.x+(to.x-drag.from.x),drag.z+(to.z-drag.from.z));
       });
-      for(const ev of ['pointerup','pointercancel','lostpointercapture'])listen(cv,ev,e=>{if(e.pointerId===drag?.id)drag=null});
+      for(const ev of ['pointerup','pointercancel','lostpointercapture'])listen(cv,ev,e=>{
+        if(hands.delete(e.pointerId))drag=null;
+      });
       function drop(){
         if(state!=='aim'||!can)return;
         release();above=false;btn.disabled=view.disabled=true;view.textContent='위에서';
@@ -342,12 +352,11 @@
           stars.forEach((o,i)=>o.rotation.z=.24*Math.sin(t*1.4+i));
           const smooth=1-Math.exp(-dt*7);
           if(!drag)angle+=((above?1:0)-angle)*smooth;
-          follow+=((held||state==='release'?1:0)-follow)*smooth;
           place(x,y,z,grip,sway,angle>.34,load);
           target.visible=state==='aim';target.position.set(x,1.5,z);
           guide.visible=state==='aim'&&angle<.62;guide.position.set(x,0,z);
-          cam.position.set(x*.32*follow*(1-angle),5.48+5.35*angle-.97*follow,9.65-9.6*angle-1.12*follow);
-          cam.lookAt(x*.53*follow*(1-angle),1.61*(1-angle)+.29*follow,0);
+          cam.position.set(0,5.48+5.35*angle,9.65-9.6*angle);
+          cam.lookAt(0,1.61*(1-angle),0);
         }
       };
     });

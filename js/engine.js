@@ -844,6 +844,7 @@
         if (!E.frozen && Math.hypot(h.position.x - en.x, h.position.z - en.z) < en.r && E.onTrigger && reqOk(en.data.req, E.S)) { E.onTrigger(en); break; }
       } else if (en.kind === 'bug') {
         if (en.hidden) { en.obj.visible = false; continue; } en.obj.visible = true;
+        if(en.data.forage){en.data.forage(en,t);continue}
         en.obj.userData.scuttle?.(t*6);
         const q = t * (en.data.fly ? 0.55 : 0.25) + en.ph, nx = en.cx + Math.cos(q) * en.R + Math.sin(q * 2.3) * en.R * 0.35, nz = en.cz + Math.sin(q * 1.3) * en.R * 0.8;
         if (!blocked(nx, nz)) { const dxb = nx - en.x, dzb = nz - en.z; if (dxb || dzb) en.obj.rotation.y = Math.atan2(dxb, dzb); en.x = nx; en.z = nz; }

@@ -2,6 +2,14 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 깨비 놀이마당에서 본편으로 나가기
+
+소스 `07caef4`와 프리뷰 `b76ac16`에서 이어서 작업했다. 기존 작은 ‘목록’과 ‘돌아가기’는 들어온 곳에 따라 목적지가 달랐다. [본편](https://kwangunlee.github.io/hanja-magic-adventure-preview/)과 [체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?story=kkaebi&play=yard) 모두 빨간 ‘나가기’를 제공한다.
+
+- `js/lantern-yard.js`에서 목록, 내 등불, 난이도 선택, 풀이, 성공 연출, 결과 화면에 나가기를 추가했다. `adventure.css`에서 오른쪽 아래에 최소 46px 높이로 두고 세로 화면의 목록과 조작부를 다시 배치했다. ‘목록’은 놀이를 바꾸는 용도다. 완료한 판의 등불과 별가루는 유지하고 미완성 문제는 다음 입장 때 새로 시작한다.
+- `js/lantern.js`에서 진입 경로별로 메뉴와 숨긴 판을 정리한 뒤 원래 저장으로 돌아간다. 이동 중에는 오른쪽 위에 같은 버튼을 둔다. 목표를 찾지 못해도 나가기는 남는다. Esc도 지원한다. 본편은 입장 전 집 또는 관평동으로, 체험은 본편 첫 화면으로 이동한다. 저장 형식, 세 칸 키와 가족판은 유지했다.
+- `tests/lantern-exit.js`로 이전 프리뷰 HTML의 가상 기록에서 Chromium과 Linux WebKit을 확인했다. 중간 단계 변경, Esc, 앨범, 결과, 돌다리, 장단, 마을, 체험 종료, 세 칸과 가족판 격리를 검사했다. 실물 아이패드는 쓰지 않았다. `tests/lantern.js`의 초대 선택자를 깨비로 한정해 불씨 초대와 구분했다. 전체 외전과 집 복귀, 그네 진입, 직접 조작과 35단계, 한자 검사, 곁가지, 플레이어 전환을 통과했다. 긴 Chromium 시험에서는 배경 연속 렌더링을 줄였다. 본편 자동 진행 첫 실행이 지우개 거인에서 진전이 없어 중단했다. 상태 출력을 추가한 재실행은 엔딩과 한자 59자까지 오류 없이 통과했다.
+
 ## 브라우저 사이 기록 복사와 캐치팡팡 고정 배율, 길가 사슴벌레
 
 소스 `b8329a1`과 프리뷰 `944c4dd`에서 이어서 작업했다. 가족판, 기존 세 칸의 키, 저장 버전과 한자 자료는 그대로다.

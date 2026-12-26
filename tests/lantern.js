@@ -14,7 +14,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   const slots=()=>p.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>/^hanja-(preview-95|adventure-2)/.test(k))));
   const invite=async()=>{
     if(!await p.locator('#hPeople').isVisible())await tap('#hMenu');
-    await tap('#hPeople');await tap('.knInvite');await kn('start');
+    await tap('#hPeople');await p.getByRole('button',{name:/깨비 외전/}).tap();await kn('start');
   };
   try{
     const base='http://127.0.0.1/hanja-magic-adventure-preview/?autotest&lowgfx';

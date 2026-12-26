@@ -1562,9 +1562,8 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
     let wantPlayers = false; try { wantPlayers = localStorage.getItem(BASEKEY + ':players') === '1'; localStorage.removeItem(BASEKEY + ':players'); } catch (e) { }
     if (h && hasSave() && !wantPlayers) enterArea(S.area || 'gp', 'start', S.pos); else {
       openTitle();
-      const transfer = window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('move') === '1';
-      if (wantPlayers || transfer) openPlayers();
-      if (transfer) $('.players .transfer')?.click();
+      // 예전 기록 이전 주소로 다시 접속해도 옮기기 창은 직접 선택할 때만 연다.
+      if (wantPlayers) openPlayers();
     }
     (async () => {
       try {

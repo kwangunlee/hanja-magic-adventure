@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),pw=require('playwright');
 const [old,next]=process.argv.slice(2);
 const url='https://game.test/hanja-magic-adventure-preview/?lowgfx';
+const oldBookmark='https://game.test/hanja-magic-adventure-preview/?move=1&v=1ab2899';
 const key='hanja-preview-95',family='hanja-adventure-2';
 (async()=>{
   const source=await pw[process.env.BROWSER||'chromium'].launch(process.env.BROWSER==='webkit'?{}:{executablePath:process.env.CHROME_PATH,args:['--enable-unsafe-swiftshader']});
@@ -15,6 +16,18 @@ const key='hanja-preview-95',family='hanja-adventure-2';
   }
   const get=(p,k)=>p.evaluate(k=>localStorage.getItem(k),k);
   const snap=async(p,n)=>{if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+n+'.png'})};
+  async function titleOnly(p){
+    await p.waitForSelector('#bPlayers');
+    assert.equal(await p.locator('.players,.saveCopy').count(),0);
+    assert.equal(await p.locator('#ov').isVisible(),false);
+  }
+  async function openCopy(p){
+    await titleOnly(p);
+    await p.locator('#bPlayers').tap();
+    await p.waitForSelector('.players .transfer');
+    assert.equal(await p.locator('.saveCopy').count(),0);
+    await p.locator('.players .transfer').tap();
+  }
   try{
     const a=await page(source);
     await a.goto(url+'&old');await a.waitForSelector('#bNew');
@@ -32,6 +45,9 @@ const key='hanja-preview-95',family='hanja-adventure-2';
     },key);
     const other=await get(a,key+':p2');
     await a.goto(url+'&move=1');
+    await titleOnly(a);
+    await a.reload();
+    await openCopy(a);
     await a.waitForSelector('.saveCopy [data-list] button');
     assert.equal(await a.locator('.saveCopy [data-list] button').count(),3);
     await snap(a,'export');
@@ -76,7 +92,7 @@ const key='hanja-preview-95',family='hanja-adventure-2';
     await a.evaluate(([key,third])=>localStorage.setItem(key+':p3',third),[key,third]);
     target=await pw.chromium.launch({executablePath:process.env.CHROME_PATH,args:['--enable-unsafe-swiftshader','--disable-gpu-compositing','--disable-accelerated-2d-canvas']});
     const b=await page(target);
-    await b.goto(url+'&move=1');await b.waitForSelector('.saveCopy textarea');
+    await b.goto(oldBookmark);await openCopy(b);await b.waitForSelector('.saveCopy textarea');
     await b.evaluate(([family,key,other])=>{localStorage.setItem(family,'family');localStorage.setItem(key+':p2',other)},[family,key,other]);
     await b.locator('.saveCopy textarea').fill(code.slice(0,-5));
     await b.locator('[data-check]').tap();
@@ -96,7 +112,13 @@ const key='hanja-preview-95',family='hanja-adventure-2';
     await b.locator('[data-commit]').tap();
     assert.equal(await get(b,key+':p3'),'occupied');
     await b.locator('.saveCopy [data-in]').tap();assert.match(await b.locator('.saveCopy [role=status]').innerText(),/빈칸이 없어요/);
-    await b.goto(url);await b.waitForSelector('#bCont');
+    // 예전 주소로 돌아와도 가져오기 완료 메시지가 다시 뜨지 않고, 기록은 그대로다.
+    await b.goto(oldBookmark);await titleOnly(b);
+    await b.reload();await titleOnly(b);
+    await b.waitForSelector('#bCont');await snap(b,'reopened');
+    assert.equal(await get(b,key),raw);
+    assert.equal(await get(b,key+':p3'),'occupied');
+    await b.goto(url);await titleOnly(b);await b.waitForSelector('#bCont');
     assert.deepEqual(await b.evaluate(()=>{const s=__game.S;return [s.name,s.kkaebiNight.wins,s.bag[0].id,s.coins,s.pos]}),['초롱',4,'stag',31,[-49,36]]);
     await b.locator('#bCont').tap();await b.waitForSelector('#stick');
     assert.equal(await get(b,key+':p2'),other);assert.equal(await get(b,family),'family');assert.deepEqual(errors,[]);

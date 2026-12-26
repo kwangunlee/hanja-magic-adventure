@@ -1324,11 +1324,19 @@ body:has(.mfScene) #rotate{display:none}
 .saveCopy{width:min(540px,100%);text-align:center}
 .saveCopy .copyTabs,.saveCopy [data-list]{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
 .saveCopy [data-list]{flex-direction:column}
+.saveCopy [data-list] button{justify-content:space-between;text-align:left;overflow-wrap:anywhere;gap:8px}
+.saveCopy [data-list] strong{flex:none;color:#04634c}
+.saveCopy .copyTabs{margin:10px 0}
+.saveCopy .row{gap:7px}
+.saveCopy [data-who]{font-family:Jua,sans-serif;overflow-wrap:anywhere}
 .saveCopy p{margin:12px 0}
-.saveCopy p[role=status]{color:#8b3d22;line-height:1.35}
+.saveCopy p[role=status]{color:#8b3d22;line-height:1.35;white-space:pre-line;overflow-wrap:anywhere}
+.saveCopy p[role=status]:empty{display:none}
+.saveCopy p.copyOK{color:#075941;background:#d9f3dc;border-radius:10px;padding:5px}
 .saveCopy small{color:#65543f}
 .saveCopy textarea,.saveCopy select{font:16px/1.3 system-ui;background:#fffdf3;color:#41301f;border:2px solid #ae8153;border-radius:12px;padding:8px;touch-action:auto;-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
 .saveCopy textarea{width:100%;height:4.2em;resize:none;display:block}
+.saveCopy textarea[readonly]{height:2.65em;white-space:pre;overflow:auto}
 .saveCopy .row{justify-content:center;margin:9px 0 0}
 
 

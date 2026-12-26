@@ -20,8 +20,12 @@ const key='hanja-preview-95',family='hanja-adventure-2';
     await a.goto(url+'&old');await a.waitForSelector('#bNew');
     const raw=await a.evaluate(key=>{
       const s=__game.S;
+      // 실제 숫자 징검돌 이력에는 따옴표가 있다. 한 문제만 풀어도 이전 내보내기 검사가 거부했다.
+      const history={};
+      for(let l=0;l<4;l++)MOON_PUZZLES.make(1,l,history);
       Object.assign(s,{name:'초롱',lv:6,gender:'girl',area:'gp',pos:[-49,36],coins:31,bag:[{k:'bug',id:'stag'}],
-        caught:{'b:stag':1},flags:{got_bag:1,got_net:1,'tr:intro':1,p_done:1,oak_invite:1},learned:['一','十'],deck:['十'],kkaebiNight:{wins:4}});
+        caught:{'b:stag':1},flags:{got_bag:1,got_net:1,'tr:intro':1,p_done:1,oak_invite:1},learned:['一','十'],deck:['十'],
+        kkaebiNight:{wins:4,step:9,won:true,yard:{history,dust:41}}});
       LIFE.ensure();GAME_API.save();
       for(const i of [2,3])localStorage.setItem(key+':p'+i,JSON.stringify({...s,name:'친구'+i,lv:2+i}));
       return localStorage.getItem(key);
@@ -44,7 +48,32 @@ const key='hanja-preview-95',family='hanja-adventure-2';
     await snap(a,'manual');
     const file=await Promise.all([a.waitForEvent('download'),a.locator('.saveCopy [data-file]').tap()]).then(([file])=>file);
     const path=await file.path();assert.equal(fs.readFileSync(path,'utf8'),code);
+    const status=a.locator('.saveCopy [role=status]');
+    assert.ok((await status.innerText()).includes(file.suggestedFilename()));
+    assert.doesNotMatch(await status.innerText(),/파일 확인 완료/);
+    async function verify(text,expected){
+      const choose=a.waitForEvent('filechooser');
+      await a.locator('.saveCopy [data-verify]').tap();
+      await (await choose).setFiles({name:'hanja.txt',mimeType:'text/plain',buffer:Buffer.from(text)});
+      await a.waitForFunction(t=>document.querySelector('.saveCopy [role=status]').textContent.includes(t),expected);
+      assert.equal(await a.locator('.saveCopy [data-commit]').count(),0);
+    }
+    await verify(code.slice(0,-4),'확인할 수 없어요');
+    await verify(fs.readFileSync(path,'utf8'),'파일 확인 완료');
+    await snap(a,'verified');
+    await a.locator('.saveCopy [data-out]').tap();
+    await a.locator('.saveCopy [data-list] button').nth(1).tap();
+    await verify(code,'다른 기록이에요');
     assert.equal(await get(a,key),raw);assert.equal(await get(a,key+':p2'),other);
+    const third=await get(a,key+':p3');
+    for(const bad of [{name:'"잘못된 이름"'},{kkaebiNight:{yard:{history:{'1-0':['[[1,2],["text"],3]']}}}}]){
+      await a.evaluate(([key,raw,bad])=>localStorage.setItem(key+':p3',JSON.stringify({...JSON.parse(raw),...bad})),[key,raw,bad]);
+      await a.locator('.saveCopy [data-out]').tap();
+      assert.equal(await a.locator('.saveCopy [data-list] button').count(),2);
+      assert.match(await status.innerText(),/3번 · 문자 형식/);
+      await a.locator('.saveCopy [data-list] button').first().tap();
+    }
+    await a.evaluate(([key,third])=>localStorage.setItem(key+':p3',third),[key,third]);
     target=await pw.chromium.launch({executablePath:process.env.CHROME_PATH,args:['--enable-unsafe-swiftshader','--disable-gpu-compositing','--disable-accelerated-2d-canvas']});
     const b=await page(target);
     await b.goto(url+'&move=1');await b.waitForSelector('.saveCopy textarea');
@@ -71,6 +100,6 @@ const key='hanja-preview-95',family='hanja-adventure-2';
     assert.deepEqual(await b.evaluate(()=>{const s=__game.S;return [s.name,s.kkaebiNight.wins,s.bag[0].id,s.coins,s.pos]}),['초롱',4,'stag',31,[-49,36]]);
     await b.locator('#bCont').tap();await b.waitForSelector('#stick');
     assert.equal(await get(b,key+':p2'),other);assert.equal(await get(b,family),'family');assert.deepEqual(errors,[]);
-    console.log('PASS',source.browserType().name(),'→ Chromium, 세 칸, 텍스트/파일, 잘림, 빈칸 재검사, 가족판 보존, 재접속');
+    console.log('PASS',source.browserType().name(),'→ Chromium, 숫자 징검돌, 세 칸, 코드/파일 대조, 잘림, 다른 주인공, 빈칸 재검사, 가족판 보존, 재접속');
   }finally{await target?.close();await source.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

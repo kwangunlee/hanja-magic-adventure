@@ -580,7 +580,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     if (e.repeat && dlgClick)return;
     if ((e.key === 'Enter' || e.key === ' ') && !dlg.hidden) { e.preventDefault(); dlgClick && dlgClick(); return; }
     if (EN.mode !== 'explore' || depth || E.camLook || e.target.closest?.('input')) return;
-    if (e.target.closest?.('#quest summary,#groveNote,.postInvite') && (e.key === 'Enter' || e.key === ' ')) return;
+    if (e.target.closest?.('#quest summary,#groveNote,#cleanupRoutes button,.postInvite') && (e.key === 'Enter' || e.key === ' ')) return;
     if (e.key === ' ' || e.key === 'Enter' || e.code === 'KeyE') {
       if (E.heroPose === 'lie' || EN.nearest()) {
         e.preventDefault();
@@ -698,10 +698,16 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   function mainStep() { const q = PK.quests.find(x => x.main); return q.steps.find(s => !S.flags[s.done] && (!s.req || reqOk(s.req))); }
   function hintText() { const s = mainStep(); return s ? `지금 할 일: ${s.t}` : '동네를 자유롭게 돌아다니며 글자 비석을 찾아보거라.'; }
   let showKong=false;
+  $('#quest').addEventListener('toggle', e => {
+    const quest = e.currentTarget, routes = $('#cleanupRoutes');
+    if (quest.open) quest.querySelector('summary').after(routes);
+    else quest.after(routes);
+  });
   $('#groveNote').onclick=()=>{
     showKong=!showKong;$('#quest').open=false;updateQuest();
   };
   function updateQuest() {
+    window.TOWN_REQ?.routes();
     if(S.night){NIGHT.status();return}
     const s = S.area==='grove'?GROVE.objective(S):mainStep(); const el = $('#quest'); if (!el) return;
     let txt = s ? s.t : '자유 탐험';

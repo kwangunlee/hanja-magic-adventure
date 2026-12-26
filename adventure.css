@@ -306,6 +306,13 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
 .woodland footer{background:linear-gradient(transparent,#0b311ff5 80%)}
 .oakPair{display:flex;justify-content:center;gap:22px}
 .oakPair div{display:grid;justify-items:center;color:#285144}
+#cleanupRoutes{position:absolute;top:62px;left:max(12px,env(safe-area-inset-left));display:grid;justify-items:start;gap:4px;pointer-events:none}
+#cleanupRoutes:empty,.inNight #cleanupRoutes{display:none}
+#quest #cleanupRoutes{position:static;margin:0 10px 6px}
+#cleanupRoutes button{display:flex;align-items:center;gap:6px;min-height:44px;padding:5px 12px;pointer-events:auto;touch-action:manipulation;cursor:pointer;font:16px Jua,sans-serif;background:#163c40f5;color:white;border:2px solid #ffdb55;border-radius:22px;box-shadow:0 2px 5px #28162655}
+#cleanupRoutes button::before{content:"";width:9px;height:9px;border:3px solid #ffdb55;border-radius:50%}
+#cleanupRoutes [data-giver=otter],#cleanupRoutes [data-giver=otter]::before{border-color:#53f7ff}
+#cleanupRoutes button:active{transform:translateY(2px)}
 #groveNote{display:block;color:#146657;margin-top:.35em}
 .petalMeter{position:absolute;top:18%;left:50%;transform:translateX(-50%);display:flex;gap:9px;padding:.38em .75em .55em;border-radius:30px;background:#1b422edb;pointer-events:none}
 .petalMeter i{width:1.15em;height:1.15em;background:#436759;border:2px solid #fff4cb;border-radius:80% 15%;transform:rotate(-9deg)}

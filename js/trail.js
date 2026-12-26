@@ -118,7 +118,7 @@
     if((home.getAttribute('aria-pressed')==='true')!==!!goal){
       home.setAttribute('aria-pressed',String(!!goal));
       home.querySelector('span').textContent=goal?'멈춤':'우리 집';
-      home.title=goal?'집으로 걷기 멈추기':'우리 집 앞까지 걷기';
+      home.title=goal?'길 안내 멈추기':'우리 집 앞까지 걷기';
     }
     const aim=goal?[goal.x,goal.z]:E.mark,p=E.hero.position;
     if(off||!aim){arrow.hidden=true;return}
@@ -126,7 +126,8 @@
     arrow.hidden=d<4||!!(E.house&&!goal&&Math.hypot(E.house.position.x-p.x,E.house.position.z+3-p.z)<4);
     if(!arrow.hidden){
       direction.style.transform='rotate('+(Math.atan2(next?next.z-p.z:z,next?next.x-p.x:x)+view.angle)+'rad)';
-      const label=(goal?'집 ':'')+Math.round(d)+' m';
+      const destination=goal?.label || (goal && !goal.ent ? '집' : '');
+      const label=(destination ? destination+' ' : '')+Math.round(d)+' m';
       if(distance.textContent!==label)distance.textContent=label;
     }
   });

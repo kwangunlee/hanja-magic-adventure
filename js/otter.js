@@ -143,13 +143,13 @@
     }
     if (!f.otter_m1_done) { await g.run([['say', 'sudal', f.baby_found ? '아가야! 이리 와!' : '아기는 밤에 갈대숲 어딘가에 숨어 있을 거야. 부스럭 소리를 잘 들어 봐!']]); return; }
     if (!f.otter_m2) {
-      await g.run([['say', 'sudal', '아기를 찾아 줘서 다시 한번 고마워!', 'happy'], ['say', 'sudal', '그런데 요즘 윗물에 쓰레기가 자꾸 떠내려와. 물이 더러워지면 물고기들이 떠나 버려.'], ['say', 'sudal', '관평천 윗물, 북쪽 둑에 있는 쓰레기 여섯 개를 같이 주워 줄래?']]);
+      await g.run([['say', 'sudal', '아기를 찾아 줘서 다시 한번 고마워!', 'happy'], ['say', 'sudal', '그런데 요즘 윗물에 쓰레기가 자꾸 떠내려와. 물이 더러워지면 물고기들이 떠나 버려.'], ['say', 'sudal', '관평천 윗물의 쓰레기 여섯 개를 같이 주워 줄래? 왼쪽 위 ‘윗물 쓰레기 찾기’를 누르고 하늘색 고리를 찾아봐!']]);
       const v = await g.ask('<p class="reqcard"><b>수달이의 부탁</b>관평천 윗물 쓰레기 6개 줍기</p>', [{ t: '좋아, 깨끗하게!', v: 1, c: 'red' }, { t: '조금 이따가', v: 0 }]);
       if (v) { S.flags.otter_m2 = 1; g.save(); g.refreshArea(); }
       return;
     }
     if (!f.otter_m2_done) {
-      if (!f.otter_m2_clean) { await g.run([['say', 'sudal', `윗물 쓰레기가 아직 ${6 - o.trash.length}개 남았어. 북쪽 둑을 따라가 봐!`]]); return; }
+      if (!f.otter_m2_clean) { await g.run([['say', 'sudal', `윗물 쓰레기가 아직 ${6 - o.trash.length}개 남았어. 왼쪽 위 ‘윗물 쓰레기 찾기’를 눌러 봐!`]]); return; }
       await g.run([['say', 'sudal', '와! 물이 반짝반짝해졌어!', 'happy'], ['say', 'sudal', '이제 물고기들이 돌아올 거야. 황금 잉어도 더 자주 올걸?'], ['say', 'sudal', '이건 내가 모아 둔 물빛 조약돌이야. 집에 예쁘게 놓아 줘!'], ['flag', 'otter_m2_done'], ['flag', 'clean_stream'], ['life', 'coins', 10], ['life', 'gotItem', '물빛 조약돌을']]);
       gain(10); return;
     }
@@ -195,14 +195,15 @@
     if (f.otter_m1_done && en) { const b = wl.otterModel(); b.scale.setScalar(0.55); s.add(b); family = { obj: b, x: en.x, z: en.z }; }
     // 윗물 쓰레기 (부탁 2)
     if (f.otter_m2 && !f.otter_m2_clean) {
-      const a = wl.sOf(67.9, 91.5), b = wl.sOf(96, 31.7);
-      for (let i = 0; i < 6; i++) { if (o.trash.includes(i)) continue; const p = wl.at(a + (b - a) * (i + 0.5) / 6, wl.WEST * 4.2 * (i % 2 ? 1 : -1)), [x, z] = window.ENGINE.freeSpot(p.x, p.z); const t0 = trashModel(i); t0.position.set(x, 0, z); t0.rotation.y = rnd(0, 6); s.add(t0); E.ents.push({ kind: 'otrash', id: 'otrash' + i, idx: i, x, z, r: 1.7, obj: t0 }); }
+      // 예전 수집 번호를 유지하고 양쪽 둑을 건너지 않아도 되는 산책로에 놓는다.
+      const spots = [[72,67],[75,60],[79,53],[82,46],[84,41],[89,33]];
+      spots.forEach((p,i) => { if (!o.trash.includes(i)) window.TOWN_REQ.placeTrash(s, E, null, i, p); });
     }
   }
   function sparkle(g, y = 0.7, col = '#fff4a8') { const sp = new T.Mesh(new T.OctahedronGeometry(0.11), new T.MeshBasicMaterial({ color: col, toneMapped: false })); sp.position.y = y; g.add(sp); g.userData.spark = sp; return sp; }
   function shellModel() { const g = new T.Group(); [-1, 1].forEach(sd => put(g, SPH(0.17, '#f4e4d0', { roughness: 0.35 }), [sd * 0.08, 0.05, 0], [1, 0.35, 0.85], [0, 0, sd * 0.5])); put(g, SPH(0.05, '#ffe0f0', { roughness: 0.2 }), [0, 0.09, 0.02]); sparkle(g); return g; }
   function reedModel() { const g = new T.Group(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28, r = 0.35 + (i % 3) * 0.12; put(g, CONE(0.05, 0.9 + (i % 4) * 0.2, '#7a9a4a', null, 5), [Math.cos(a) * r, 0.45, Math.sin(a) * r], 1, [Math.sin(a) * 0.15, 0, Math.cos(a) * 0.15]); } sparkle(g, 1.3, '#d8f0ff'); return g; }
-  function trashModel(i) { const g = new T.Group(); if (i % 3 === 0) put(g, CYL(0.07, 0.07, 0.24, '#3a8ad8', { metalness: 0.5, roughness: 0.3 }), [0, 0.07, 0], 1, [0, 0, Math.PI / 2]); else if (i % 3 === 1) put(g, BOX(0.3, 0.06, 0.22, '#e8e0d0'), [0, 0.04, 0], 1, [0, 0.5, 0]); else put(g, SPH(0.17, '#c8c8c0', { roughness: 0.9 }), [0, 0.12, 0], [1.2, 0.7, 1]); sparkle(g, 0.6, '#c8f0ff'); return g; }
+
   function buildHome(s, E) {
     homeTub = new T.Group(); put(homeTub, CYL(0.85, 0.75, 0.42, '#6ab0e0', { roughness: 0.4 }), [0, 0.21, 0]); put(homeTub, CYL(0.76, 0.76, 0.02, '#bfe8ff', { roughness: 0.1, transparent: true, opacity: 0.85 }), [0, 0.4, 0]); homeTub.position.set(-4.6, 0, 7.6); s.add(homeTub);
     homeOt = W().otterModel(); homeOt.position.set(-4.6, 0.32, 7.6); homeOt.userData.h = 0.55; s.add(homeOt);
@@ -222,10 +223,14 @@
     await g.run([['narr', '갈대를 살짝 헤치자… 아기 수달이 웅크리고 떨고 있어요!'], ['narr', '“끼잉…” 아기 수달이 졸졸 따라와요. 수달이에게 데려다주자!']]); g.save(); g.updateQuest();
   }
   async function pickTrash(en) {
-    const g = G(), o = st(); if (!o.trash.includes(en.idx)) o.trash.push(en.idx); window.ENGINE.removeEnt(en); g.AU.play('click');
-    const p = window.ENGINE.toScreen(g.E.hero, 1.1); g.floatText && g.floatText(p.x, p.y, `윗물 쓰레기 ${o.trash.length}/6`, 'heal');
-    if (o.trash.length >= 6) { g.S.flags.otter_m2_clean = 1; await g.banner('윗물이 깨끗해졌어요!', '수달이에게 알려 주자', 1800); }
-    g.save(); g.updateQuest();
+    const g = G(), o = st();
+    if (!g.E.ents.includes(en) || o.trash.includes(en.idx)) return;
+    o.trash.push(en.idx); window.ENGINE.removeEnt(en);
+    if (o.trash.length >= 6) g.S.flags.otter_m2_clean = 1;
+    g.save(); g.updateQuest(); g.AU.play('click');
+    if (g.S.flags.otter_m2_clean) return g.banner('윗물이 깨끗해졌어요!', '수달이에게 알려 주자', 1800);
+    const p = window.ENGINE.toScreen(g.E.hero, 1.1);
+    g.floatText?.(p.x, p.y, `윗물 쓰레기 ${o.trash.length}/6`, 'heal');
   }
   async function reunion() {
     const g = G(), S = g.S; if (g.depth || g.E.frozen) return; S.flags.otter_m1_done = 1;
@@ -259,7 +264,7 @@
     if (lastDay && S.day !== lastDay && S.area === 'home' && o.home) pendingMorning = true;
     lastDay = S.day;
     if (pendingMorning && !g.depth && !E.frozen) { pendingMorning = false; morning(); }
-    E.ents.forEach(en => { const sp = en.obj && en.obj.userData && en.obj.userData.spark; if (sp && /ottergift|babyotter|otrash/.test(en.kind)) { sp.position.y = (en.kind === 'babyotter' ? 1.3 : 0.65) + Math.sin(t * 3 + en.x) * 0.1; sp.rotation.y = t * 2; } });
+    E.ents.forEach(en => { const sp = en.obj && en.obj.userData && en.obj.userData.spark; if (sp && /ottergift|babyotter|otrash/.test(en.kind)) { sp.position.y = (en.kind === 'babyotter' ? 1.3 : en.kind === 'otrash' ? 1.05 : 0.65) + Math.sin(t * 3 + en.x) * 0.1; sp.rotation.y = t * 2; } });
     if (homeOt) { const u = homeOt.userData; u.paws.forEach(p => p.visible = homeRoll > 0); if (homeRoll > 0) { homeRoll -= dt; u.b.rotation.z = Math.sin(t * 3) * 1.4; } else { u.b.rotation.z = 0; u.b.rotation.x = -0.2 + Math.sin(t * 1.3) * 0.1; homeOt.rotation.y += dt * 0.4; } homeOt.position.y = 0.3 + Math.sin(t * 2) * 0.03; u.tail.rotation.y = Math.sin(t * 4) * 0.3;
       if (u.tip) M.otterArt.animate(u, homeRoll > 0 ? 'roll' : 'tub', dt, t);
     }
@@ -297,7 +302,7 @@
     { id: 'h_gift', title: '히든 미션 · 수달이의 선물', giver: '수달', req: 'fr3', steps: [{ t: '수달이가 자주 오르는 바위 근처 물가를 살펴보자', done: 'otter_gift', at: { gp: [98.6, -1.5] } }] },
     { id: 'h_word', title: '히든 미션 · 물의 말', giver: '하천 지킴이', req: 'fr4_told', steps: [{ t: '수달이 앞에서 물 수(水) 자를 써 주자', done: 'otter_talk' }] },
     { id: 'o_baby', title: '수달이의 부탁 · 아기 수달', giver: '수달이', req: 'otter_m1', steps: [{ t: '밤에 갈대숲에서 부스럭 소리를 찾자', done: 'baby_found' }, { t: '아기 수달을 수달이에게 데려다주자', done: 'otter_m1_done' }] },
-    { id: 'o_clean', title: '수달이의 부탁 · 맑은 윗물', giver: '수달이', req: 'otter_m2', steps: [{ t: '관평천 윗물(북쪽 둑)의 쓰레기 6개를 줍자', done: 'otter_m2_clean', at: { gp: [80, 62] } }, { t: '수달이에게 알려 주자', done: 'otter_m2_done' }] },
+    { id: 'o_clean', title: '수달이의 부탁 · 맑은 윗물', giver: '수달이', req: 'otter_m2', steps: [{ t: '관평천 윗물의 하늘색 고리에서 쓰레기 6개를 줍자', done: 'otter_m2_clean', at: { gp: [80, 62] } }, { t: '수달이에게 알려 주자', done: 'otter_m2_done' }] },
     { id: 'o_gold', title: '수달이의 부탁 · 황금 잉어', giver: '수달이', req: 'otter_m3', steps: [{ t: '황금 잉어를 낚아 수달이에게 보여 주자', done: 'otter_m3_done' }] },
     { id: 'h_home', title: '히든 미션 · 수달이와 하룻밤', giver: '수달이', req: 'fr5_told', steps: [{ t: '수달이에게 “같이 가자” 하고 우리 집에 가자', done: 'otter_visit', at: { gp: [36.5, 18.6] } }, { t: '수달이와 함께 밤에 잠을 자자', done: 'otter_night', at: { home: [-11.9, -6.4] } }] }
   ];

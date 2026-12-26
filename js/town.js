@@ -30,11 +30,15 @@
   function allNpcs(S) { const A = G().PK.areas.gp; return (A.npcs || []).filter(n => GIVERS[n.id] && G().EN.reqOk(n.req, S)).map(n => n.id); }
   function make(S) {
     const t = st(); if (!S.flags.p_done) return; if (t.day === (S.day || 1) && t.reqs.length) return;
-    t.day = S.day || 1; t.reqs = [];
-    const ids = shuffle(npcList(S)), everyone = allNpcs(S), used = new Set();
+    // 이미 수락한 청소와 완료 보고는 자정·숙박 뒤에도 같은 의뢰인에게 이어진다.
+    t.day = S.day || 1;
+    t.reqs = t.reqs.filter(activeCleanup);
+    refreshMarks();
+    const ids = shuffle(npcList(S)), everyone = allNpcs(S), used = new Set(t.reqs.map(r => r.giver));
     for (const id of ids) {
       if (t.reqs.length >= ((window.SKY && window.SKY.weekday().ch) === '土' ? 4 : 3)) break;
-      const types = shuffle(GIVERS[id]);
+      if (t.reqs.some(r => r.giver === id)) continue;
+      const types = shuffle(GIVERS[id]).filter(ty => ty !== 'trash' || !t.reqs.some(r => r.type === ty));
       for (const ty of types) { const r = build(id, ty, S, everyone.filter(x => x !== id && !used.has(x))); if (r) { t.reqs.push(r); used.add(id); if (r.to) used.add(r.to); break; } }
     }
   }
@@ -70,7 +74,7 @@
     find: r => [`아이고, ${r.place[2]}에서 ${jo(r.item, '을', '를')} 잃어버렸지 뭐니. 좀 찾아 줄 수 있겠니?`, '반짝이는 걸 잘 찾아보렴.'],
     deliver: r => [`이 ${jo(r.item, '을', '를')} ${nameOf(r.to)}께 좀 갖다 드릴 수 있겠니?`],
     write: r => [`오늘의 한자는 ${r.target}! ${window.DATA.HANJA[r.target].hun} ${window.DATA.HANJA[r.target].eum}. 한번 멋지게 써 볼래?`],
-    trash: () => ['관평천 물가에 누가 쓰레기를 버리고 갔어. 같이 주워 줄 수 있니?', '물이 깨끗해야 물고기도 수달도 살 수 있단다.']
+    trash: () => ['관평천 산책로에 캔이랑 빈 병이 흩어져 있어. 수달이 다치기 전에 다섯 개만 같이 주워 줄래?']
   };
   const THANKS = ['고맙다! 정말 큰 도움이 됐어.', '와, 벌써? 대단하구나!', '역시 우리 동네 꼬마 영웅이야!', '덕분에 오늘 하루가 즐겁구나.'];
 
@@ -90,7 +94,9 @@
       r.state = 'doing'; g.save();
       if (r.type === 'write') { await g.run([['focus']]); const before = !!(window.FAM && window.FAM.ensure().today.practiced); if (window.FAM) window.FAM.ensure().today.practiced = 0; await g.practice(r.target); const did = window.FAM ? window.FAM.ensure().today.practiced : 1; if (window.FAM && before) window.FAM.ensure().today.practiced = 1; if (did) { r.wrote = 1; await g.run([['say', en.id, `${r.target}! 아주 반듯하게 잘 썼구나.`]]); return finish(r, en); } await g.run([['say', en.id, '써 보기를 누르면 따라 쓸 수 있단다. 다음에 또 해 보자!']]); r.state = 'new'; return true; }
       if (r.type === 'find' || r.type === 'trash') g.refreshArea();
-      await g.run([['say', en.id, r.type === 'deliver' ? '고맙다! 조심해서 갖다 드리렴.' : '고맙다! 기다릴게.'], ['focus']]); g.updateQuest(); return true;
+      const reply = r.type === 'trash' ? '관평천 둑의 노란 고리를 찾아봐. 왼쪽 위 ‘쓰레기 찾기’를 누르면 한 개씩 주우러 갈 수 있어!' :
+        r.type === 'deliver' ? '고맙다! 조심해서 갖다 드리렴.' : '고맙다! 기다릴게.';
+      await g.run([['say', en.id, reply], ['focus']]); g.updateQuest(); return true;
     }
     if (r.state === 'doing') {
       if (ready(r)) {
@@ -98,8 +104,8 @@
         await g.run([['focus', en.x, en.z], ['say', en.id, r.type === 'photo' ? '우와, 정말 멋진 사진이구나!' : r.type === 'find' ? `내 ${r.item}! 찾아 줘서 정말 고맙다.` : r.type === 'trash' ? '물가가 반짝반짝해졌네. 물고기들도 좋아하겠다!' : '바로 이거야!']]);
         return finish(r, en);
       }
-      if (Math.random() < 0.4) return false;              // 가끔은 평소 이야기
-      await g.run([['focus', en.x, en.z], ['say', en.id, r.type === 'trash' ? `쓰레기가 아직 ${r.left}개 남았단다.` : r.type === 'deliver' ? `${nameOf(r.to)}께 갖다 드렸니?` : `${r.label}, 부탁할게!`], ['focus']]);
+      if (r.type !== 'trash' && Math.random() < 0.4) return false;              // 가끔은 평소 이야기
+      await g.run([['focus', en.x, en.z], ['say', en.id, r.type === 'trash' ? `관평천에 ${r.left}개 남았어. 왼쪽 위 ‘쓰레기 찾기’를 눌러 봐!` : r.type === 'deliver' ? `${nameOf(r.to)}께 갖다 드렸니?` : `${r.label}, 부탁할게!`], ['focus']]);
       return true;
     }
     return false;
@@ -116,6 +122,20 @@
   }
 
   // ---------- 잃어버린 물건 · 쓰레기 ----------
+  const activeCleanup = r => r.type === 'trash' && r.state === 'doing';
+  // 마을 쪽 산책로. 같은 날 두 사람이 부탁한 이전 저장은 별도 구간을 쓴다.
+  const BANKS = [
+    [[83.4,-23], [83,-27.5], [79,-33], [78,-41], [87,-15]],
+    [[92,-6], [94,-1], [95,7], [95,14], [94,21]]
+  ];
+  function placeTrash(s, E, req, i, [x,z]) {
+    const obj = trashModel(i, !req);
+    obj.position.set(x, 0, z);
+    obj.rotation.y = i * 1.9 + .45;
+    s.add(obj);
+    const id = req ? 'trash_' + req.id + '_' + i : 'otrash' + i;
+    E.ents.push({kind:req ? 'trash' : 'otrash', id, idx:i, req, x, z, r:1.7, obj});
+  }
   function onScene(s, area, S) {
     marks.forEach(m => m.el.remove()); marks = [];
     if (area.id !== 'gp' || !S.flags.p_done) return; make(S);
@@ -123,9 +143,11 @@
     st().reqs.forEach(r => {
       if (r.state !== 'doing') return;
       if (r.type === 'find' && !r.got) { const [x, z] = window.ENGINE.freeSpot(r.place[0] + rnd(-5, 5), r.place[1] + rnd(-5, 5)); const o = lostModel(r); o.position.set(x, 0, z); s.add(o); E.ents.push({ kind: 'lost', id: 'lost_' + r.id, req: r, x, z, r: 1.8, obj: o }); }
-      if (r.type === 'trash' && r.left > 0 && window.WILD) {
-        const pts = window.GP_MAP && window.GP_MAP.water[0].pts; if (!pts) return;
-        for (let i = 0; i < r.left; i++) { const a = pts[6 + (i * 2) % 9], b = pts[7 + (i * 2) % 9], k = Math.random(); const cx = a[0] + (b[0] - a[0]) * k, cz = a[1] + (b[1] - a[1]) * k; const [x, z] = window.ENGINE.freeSpot(cx - 4 - Math.random() * 2, cz + rnd(-1, 1)); const o = trashModel(i); o.position.set(x, 0, z); o.rotation.y = rnd(0, 6); s.add(o); E.ents.push({ kind: 'trash', id: 'trash_' + i, req: r, x, z, r: 1.6, obj: o }); }
+      if (r.type === 'trash' && r.left > 0) {
+        // 이전 저장에는 남은 개수만 있다. 새 좌표 중 그만큼만 남기고 이후에는 위치별로 기록한다.
+        if (!r.picked) r.picked = Array.from({length:5-r.left}, (_,i) => i);
+        if (r.bank == null) r.bank = st().reqs.some(q => q !== r && activeCleanup(q) && q.bank === 0) ? 1 : 0;
+        BANKS[r.bank].forEach((p,i) => { if (!r.picked.includes(i)) placeTrash(s, E, r, i, p); });
       }
     });
   }
@@ -139,12 +161,31 @@
     const sp = new T.Mesh(new T.OctahedronGeometry(0.12), new T.MeshBasicMaterial({ color: '#fff4a8', toneMapped: false })); sp.position.y = 0.75; g.add(sp); g.userData.spark = sp;
     return g;
   }
-  function trashModel(i) {
-    const g = new T.Group();
-    if (i % 3 === 0) M.put(g, M.CYL(0.07, 0.07, 0.24, '#d83a3a', { metalness: 0.5, roughness: 0.3 }), [0, 0.07, 0], 1, [0, 0, Math.PI / 2]);
-    else if (i % 3 === 1) M.put(g, M.CYL(0.06, 0.08, 0.34, '#9fd8e8', { transparent: true, opacity: 0.8, roughness: 0.1 }), [0, 0.08, 0], 1, [0, 0, Math.PI / 2]);
-    else M.put(g, M.SPH(0.18, '#e8e8e0', { roughness: 0.9 }), [0, 0.12, 0], [1.2, 0.7, 1]);
-    const sp = new T.Mesh(new T.OctahedronGeometry(0.09), new T.MeshBasicMaterial({ color: '#c8f0ff', toneMapped: false })); sp.position.y = 0.6; g.add(sp); g.userData.spark = sp;
+  function trashModel(i, upstream) {
+    const g = new T.Group(), metal = {metalness:.35,roughness:.38};
+    const body = M.put(g, new T.Group(), [0,.22,0], 1, [0,0,Math.PI/2]);
+    const part = (mesh,y) => M.put(body,mesh,[0,y,0]);
+    if (i % 3 === 0) { // 음료 캔
+      part(M.CYL(.19,.19,.5,'#d52a29',metal),0);
+      for (const end of [-1,1]) part(M.CYL(.18,.18,.045,'#e4e9ef',metal),end*.25);
+      part(M.CYL(.193,.193,.105,'#fff4bf'),.045);
+      part(M.TOR(.058,.018,'#53657a'),.28).rotation.x = Math.PI/2;
+    } else if (i % 3 === 1) { // 라벨과 뚜껑이 달린 빈 병
+      part(M.CYL(.165,.18,.48,'#27accb'),-.07);
+      part(M.CYL(.08,.165,.14,'#85e8f4'),.24);
+      part(M.CYL(.096,.096,.095,'#e44128'),.35);
+      part(M.CYL(.18,.18,.17,'#f2fcff'),-.08);
+    } else { // 과자 봉지
+      body.position.y=.17;
+      part(M.BOX(.25,.48,.43,'#ff8217'),0);
+      for (const end of [-1,1]) part(M.BOX(.07,.09,.47,'#cf3226'),end*.27);
+      M.put(body,M.SPH(.13,'#fff699'),[.12,0,0],[.32,1,1]);
+    }
+    const color = upstream ? '#53f7ff' : '#ffda32';
+    const badge = shape => new T.Mesh(shape,new T.MeshBasicMaterial({color,toneMapped:false,side:T.DoubleSide}));
+    M.put(g,badge(new T.RingGeometry(.47,.56,32)),[0,.075,0],1,[-Math.PI/2,0,0]);
+    const tip = M.put(g,badge(new T.ConeGeometry(.2,.27,4)),[0,1,0],1,[Math.PI,0,0]);
+    g.userData.spark=tip;
     return g;
   }
   async function pickLost(en) {
@@ -152,10 +193,50 @@
     await g.banner(`${jo(r.item, '을', '를')} 찾았다!`, `${nameOf(r.giver)}께 갖다 드리자`, 1700); g.save(); g.updateQuest(); refreshMarks();
   }
   async function pickTrash(en) {
-    const g = G(), r = en.req; r.left = Math.max(0, r.left - 1); g.AU.play('click'); window.ENGINE.removeEnt(en); if (en.obj.parent) en.obj.parent.remove(en.obj);
-    g.floatText && (() => { const p = window.ENGINE.toScreen(g.E.hero, 1.1); g.floatText(p.x, p.y, r.left ? `쓰레기 줍기 ${5 - r.left}/5` : '깨끗해졌다!', 'heal'); })();
-    if (!r.left) await g.banner('물가가 깨끗해졌어요!', `${nameOf(r.giver)}께 알려 드리자`, 1700);
-    g.save(); g.updateQuest(); refreshMarks();
+    const g = G(), r = en.req;
+    if (!g.E.ents.includes(en) || !activeCleanup(r) || r.picked.includes(en.idx)) return;
+    r.picked.push(en.idx);
+    r.left = 5 - r.picked.length;
+    window.ENGINE.removeEnt(en);
+    g.save(); g.updateQuest(); refreshMarks(); g.AU.play('click');
+    if (!r.left) return g.banner('물가가 깨끗해졌어요!', `${nameOf(r.giver)}께 알려 드리자`, 1700);
+    const p = window.ENGINE.toScreen(g.E.hero, 1.1);
+    g.floatText?.(p.x, p.y, `쓰레기 줍기 ${5-r.left}/5`, 'heal');
+  }
+
+  // 한 번에 한 곳만 안내한다. 도착 전에는 기존 조이스틱·멈춤으로 중단할 수 있다.
+  function guide(req) {
+    const g = G(), E = g.E;
+    if (E.area?.id !== 'gp' || E.frozen || g.depth || window.ENGINE.mode !== 'explore') return;
+    const h = E.hero.position, dist = e => Math.hypot(e.x-h.x, e.z-h.z);
+    const target = E.ents.filter(e => !req ? e.kind === 'otrash' :
+      req.left ? e.kind === 'trash' && e.req === req : e.kind === 'npc' && e.id === req.giver)
+      .sort((a,b) => dist(a)-dist(b))[0];
+    if (!target) return;
+    document.getElementById('quest').open = false;
+    const label = target.kind === 'npc' ? '보고' : req ? '쓰레기' : '윗물';
+    E.target = {x:target.x, z:target.z, ent:target, guide:true, label};
+    g.AU.play('click');
+  }
+  function routes() {
+    const box = document.getElementById('cleanupRoutes'), S = G().S;
+    box.replaceChildren();
+    if (S.area !== 'gp' || S.night) return;
+    const tasks = (S.town?.reqs || []).filter(activeCleanup);
+    function add(req, label) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.giver = req ? req.giver : 'otter';
+      btn.textContent = label;
+      btn.onclick = () => guide(req);
+      box.appendChild(btn);
+    }
+    for (const r of tasks) {
+      const prefix = tasks.length > 1 ? (r.giver === 'guard' ? '경비 · ' : '지킴이 · ') : '';
+      add(r, r.left ? `${prefix}쓰레기 찾기 ${5-r.left}/5` : `${nameOf(r.giver)}께 가기`);
+    }
+    if (S.flags.otter_m2 && !S.flags.otter_m2_clean && G().E.ents.some(e => e.kind === 'otrash'))
+      add(null, `윗물 쓰레기 찾기 ${S.otter.trash.length}/6`);
   }
 
   // ---------- 머리 위 표시 ----------
@@ -179,14 +260,14 @@
       const p = window.ENGINE.toScreen(en.obj, 1.32); m.el.hidden = false; m.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
       m.el.dataset.k = kind; m.el.textContent = kind === 'new' ? '!' : kind === 'ok' ? '✓' : kind === 'box' ? '📦' : '…';
     });
-    g.E.ents.forEach(en => { if ((en.kind === 'lost' || en.kind === 'trash') && en.obj.userData.spark) { const sp = en.obj.userData.spark, tt = performance.now() / 1000; sp.position.y = 0.6 + Math.sin(tt * 3 + en.x) * 0.1; sp.rotation.y = tt * 2; } });
+    g.E.ents.forEach(en => { if ((en.kind === 'lost' || en.kind === 'trash') && en.obj.userData.spark) { const sp = en.obj.userData.spark, tt = performance.now() / 1000; sp.position.y = (en.kind === 'trash' ? 1.05 : 0.6) + Math.sin(tt * 3 + en.x) * 0.1; sp.rotation.y = tt * 2; } });
   }
 
   // ---------- 퀘스트 수첩에 보이기 ----------
   function questRows() {
     const S = G().S; if (!S.flags.p_done) return ''; make(S); const t = st();
-    const row = r => `<div class="qrow ${r.state === 'done' ? 'done' : ''}"><b>동네 부탁 · ${esc(nameOf(r.giver))}</b><span>${r.state === 'new' ? '말을 걸면 부탁을 들려줘요' : r.state === 'done' ? '다 했어요! 고마워요' : esc(r.label) + (r.type === 'trash' ? ` (${5 - r.left}/5)` : '') + (ready(r) ? ' · 다 됐어요, 알려 드리자!' : '')}</span></div>`;
-    return `<h3 class="qsub">오늘의 동네 부탁 <small>${S.day || 1}일째 · 칭찬 도장 ${t.stamps || 0}개</small></h3>${t.reqs.map(row).join('') || '<p class="note">오늘은 부탁이 없어요.</p>'}<p class="note">부탁은 날마다 바뀌어요. 집에서 자고 일어나면 새 부탁이 생겨요.</p>`;
+    const row = r => `<div class="qrow ${r.state === 'done' ? 'done' : ''}"><b>동네 부탁 · ${esc(nameOf(r.giver))}</b><span>${r.state === 'new' ? '말을 걸면 부탁을 들려줘요' : r.state === 'done' ? '다 했어요! 고마워요' : esc(r.label) + (r.type === 'trash' ? ` (${5 - r.left}/5) · ${r.left ? '관평동 왼쪽 위 ‘쓰레기 찾기’로 이동' : '왼쪽 위 버튼으로 돌아가기'}` : '') + (ready(r) ? ' · 다 됐어요, 알려 드리자!' : '')}</span></div>`;
+    return `<h3 class="qsub">오늘의 동네 부탁 <small>${S.day || 1}일째 · 칭찬 도장 ${t.stamps || 0}개</small></h3>${t.reqs.map(row).join('') || '<p class="note">오늘은 부탁이 없어요.</p>'}<p class="note">부탁은 날마다 바뀌어요. 시작한 청소는 다음 날에도 이어져요.</p>`;
   }
 
   window.ENT_FN = Object.assign(window.ENT_FN || {}, { lost: pickLost, trash: pickTrash });
@@ -197,5 +278,5 @@
   setInterval(() => { const g = G(); if (!g || !window.ENGINE || window.ENGINE.mode !== 'explore') marks.forEach(m => m.el.hidden = true); }, 400);
   // 배달은 받는 사람이 이야기 중이어도 먼저 전한다
   async function deliverTo(en) { const g = G(); if (!g.S.flags.p_done || AUTO) return false; const dl = toMe(en.id)[0]; if (!dl) return false; dl.given = 1; await g.run([['focus', en.x, en.z], ['say', en.id, `어머, ${nameOf(dl.giver)}께서 보내신 ${jo(dl.item, '이', '가')}구나? 고맙다!`]]); return finish(dl, en); }
-  window.TOWN_REQ = { deliverTo, talk, questRows, make, list: () => st().reqs, ready, refreshMarks };
+  window.TOWN_REQ = { placeTrash, routes, deliverTo, talk, questRows, make, list: () => st().reqs, ready, refreshMarks };
 })();

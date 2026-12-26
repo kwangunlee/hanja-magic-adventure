@@ -2,6 +2,16 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 관평천 청소 · 쓰레기 찾기와 이전 기록 이어 하기
+
+소스 `31a9bdd`와 프리뷰 `7b93de2` 기준. 기존 동네 부탁의 쓰레기는 장면을 불러올 때마다 긴 물가에 다시 흩어졌다. WebKit 화면에서 캔은 작은 점, 흰 봉투는 돌처럼 보였다. 수락한 부탁도 날짜가 바뀌면 목록에서 빠질 수 있었다.
+
+- `js/town.js`에서 하천 지킴이 또는 경비 아저씨가 부탁한 5개를 관평천 산책로에 고정했다. 왼쪽 위 ‘쓰레기 찾기’는 한 번에 가까운 물건 하나를 주우러 간다. 다 주우면 원래 의뢰인에게 안내한다. 이동 중 조이스틱이나 ‘멈춤’으로 끊을 수 있다. `js/otter.js`의 윗물 6개는 별도 하늘색 고리를 쓰며 기존 수집 번호를 유지한다.
+- 진행 중인 청소와 완료 보고는 자정과 숙박 뒤에도 남는다. 옛 부탁은 남은 수 `left`로 복원하고 이후 `picked`로 위치를 기억한다. 예전에 같은 날 두 사람이 청소를 요청했으면 구간을 분리한다. 이전 버전에서 이미 사라진 부탁은 추측해서 다시 만들지 않는다. 기존 저장 키와 보상은 유지한다.
+- `index.html`, `adventure.css`, `js/game.js`의 updateQuest와 퀘스트 창 펼침 처리, `js/trail.js`의 목적지 표시, `js/engine.js`의 bigMap과 drawMini를 수정했다. 노란 마름모와 하늘색 마름모로 남은 위치를 구별한다.
+- `tests/stream-cleanup.js 이전.html 수정판.html`로 격리된 2번 저장에서 수락, 중복 줍기 방지, 2개 수집 후 날짜 변경·재접속, 남은 3개와 보고·동전·칭찬 도장, 이전 2/5 저장과 동시 부탁, 윗물 6개를 검증했다. 나머지 두 칸과 가족판 세 칸의 비교값은 같았다. Chromium은 화면 렌더링을 생략한 동작 시험, Linux WebKit은 실제 WebGL과 터치 시험을 했다. 아이패드 실기와 자녀 저장은 사용하지 않았다.
+- 수정 전후 물가와 지도 확대 화면을 비교했다. 콘텐츠 점검, 본편 59자·엔딩, 곁가지, 플레이어 세 칸, 동네 부탁 6종, 수달이 친구 시험에서 오류가 없었다. 배포 대상은 `dev/standalone.py`가 생성한 별도 프리뷰의 `index.html` 한 파일이다.
+
 ## 깨비 놀이마당에서 본편으로 나가기
 
 소스 `07caef4`와 프리뷰 `b76ac16`에서 이어서 작업했다. 기존 작은 ‘목록’과 ‘돌아가기’는 들어온 곳에 따라 목적지가 달랐다. [본편](https://kwangunlee.github.io/hanja-magic-adventure-preview/)과 [체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/index.html?story=kkaebi&play=yard) 모두 빨간 ‘나가기’를 제공한다.

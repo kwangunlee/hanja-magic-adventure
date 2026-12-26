@@ -995,6 +995,13 @@
     miniBase = renderBase(area, S, 200, false);
     mini.width = miniBase.c.width; mini.height = miniBase.c.height;
   }
+  function cleanupPin(g,x,y,r,kind) {
+    const col = kind === 'trash' ? '#ffda32' : '#53f7ff';
+    g.fillStyle = col; g.strokeStyle = '#143637'; g.lineWidth = Math.max(1.6,r*.23);
+    g.beginPath(); g.moveTo(x,y-r); g.lineTo(x+r*.8,y); g.lineTo(x,y+r);
+    g.lineTo(x-r*.8,y); g.closePath(); g.fill(); g.stroke();
+    return col;
+  }
   // 크게 보기: 화면 해상도에 맞춰 새로 그리고, 이름표를 단다
   function bigMap(area, S, px, nameOf) {
     const B = renderBase(area, S, px, true), g = B.c.getContext('2d'), { X, Z } = B, u = Math.max(10, px / 95), placed = [];
@@ -1004,17 +1011,33 @@
       let y = y0; for (const dy of [0, -(h + 2), h + 2, -2 * (h + 2), 2 * (h + 2), -3 * (h + 2)]) { if (!hit(y0 + dy)) { y = y0 + dy; break; } }
       placed.push({ x, y, w, h }); g.fillStyle = bg; g.strokeStyle = '#1d1714'; g.lineWidth = Math.max(1.5, fs / 9); g.beginPath(); if (g.roundRect) g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); else g.rect(x - w / 2, y - h / 2, w, h); g.fill(); g.stroke(); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + fs * 0.05); };
     const dot = (x, y, r, col) => { g.fillStyle = col; g.strokeStyle = '#1d1714'; g.lineWidth = Math.max(1.5, r / 4); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); };
+    // 산책로의 수집 표시를 가리지 않게 먼저 자리를 잡고, 이름표는 부탁마다 하나만 붙인다.
+    const named = new Set(), cleaning = E.ents.some(e => e.kind === 'trash');
+    for (const en of E.ents) {
+      if (en.kind === 'trash' || en.kind === 'otrash') placed.push({x:X(en.x), y:Z(en.z), w:u, h:u*1.2});
+    }
     (area.labels || []).forEach(l => chip(X(l.x), Z(l.z), l.text, 'rgba(255,255,255,.88)', '#2a3a5a', u * 1.05));
     for (const en of E.ents) {
       if(en.data?.type==='bulssiPost')continue; // 확대·축소되는 지도에 별도 길 안내 버튼을 붙인다.
       if(en.data?.type==='trace'&&(en.hidden||!en.data.discovered))continue;
       const x = X(en.x), y = Z(en.z);
-      if (en.kind === 'npc') { dot(x, y, u * 0.42, '#ffd23f'); if (nameOf) chip(x, y - u * 1.15, nameOf(en.id), '#fff6c8', '#1d1714', u * 0.78); }
+      if (en.kind === 'npc') {
+        dot(x, y, u * 0.42, '#ffd23f');
+        const labelX = cleaning && en.id === 'ranger' ? x - u*3.2 : x;
+        if (nameOf) chip(labelX, y - u * 1.15, nameOf(en.id), '#fff6c8', '#1d1714', u * 0.78);
+      }
       else if (en.kind === 'portal') { dot(x, y, u * 0.6, '#8a6aff'); chip(x, y - u * 1.3, en.data.label || '웅덩이', '#e6dcff'); }
       else if (en.kind === 'spot') { const home = en.data.home, fish = en.data.type === 'fish'; dot(x, y, u * 0.5, home ? '#ff5a3a' : fish ? '#3fa8ff' : '#ff9a3a'); if (!fish || en.id.endsWith('1')) chip(x, y - u * 1.2, home ? '우리 집' : fish ? '낚시터' : (en.data.label || '').replace(/에 들어가기|하기$/g, ''), home ? '#ffd8cc' : fish ? '#d8f0ff' : '#ffe6c8'); }
       else if (en.kind === 'ride') { dot(x, y, u * 0.45, '#ff5aa8'); chip(x, y - u * 1.1, RIDE_NAME[en.id] || '탈것', '#ffd8ec', '#1d1714', u * 0.75); }
       else if (en.kind === 'stele') { dot(x, y, u * 0.42, en.found ? '#bbbbbb' : '#ffffff'); g.fillStyle = '#1d1714'; g.font = `bold ${Math.round(u * 0.6)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(en.found ? '✓' : '?', x, y + 1); }
       else if (en.kind === 'dir') { dot(x, y, u * 0.55, '#3fd0ff'); g.fillStyle = '#1d1714'; g.font = `${Math.round(u * 0.75)}px 'Noto Serif KR', serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(en.data.ch, x, y + 1); }
+      else if (en.kind === 'trash' || en.kind === 'otrash') {
+        const col = cleanupPin(g,x,y,u*.6,en.kind), key = en.req || en.kind;
+        if (!named.has(key)) {
+          named.add(key);
+          chip(Math.min(x+u*3.6,B.c.width-u*2.7),y,en.kind === 'trash' ? '쓰레기' : '윗물 쓰레기',col,'#1d1714',u*.78);
+        }
+      }
       else if (en.kind === 'foe') dot(x, y, u * 0.38, '#1a1826');
     }
     if (E.mark) { const x = X(E.mark[0]), y = Z(E.mark[1]), r = u * 0.95; g.fillStyle = '#ff3b3b'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); chip(x, y + u * 1.5, '지금 할 일', '#ff3b3b', '#ffffff', u * 0.8); }
@@ -1031,6 +1054,10 @@
       if(en.data?.type==='trace'&&(en.hidden||!en.data.discovered))continue;
       const col = en.kind === 'spot' ? (en.data.type === 'fish' ? '#3fa8ff' : '#ff9a3a') : en.kind === 'ride' ? '#ff5aa8' : en.kind === 'bug' ? null : en.kind === 'portal' ? (en.data.home ? '#ff5a3a' : '#8a6aff') : en.kind === 'npc' ? '#ffd23f' : en.kind === 'stele' ? (en.found ? '#bbbbbb' : '#ffffff') : en.kind === 'foe' ? '#1a1826' : en.kind === 'dir' ? '#3fd0ff' : null;
       if (!col) continue; g.fillStyle = col; g.strokeStyle = '#1d1714'; g.lineWidth = 1; g.beginPath(); g.arc(X(en.x), Z(en.z), en.kind === 'portal' ? 4 : 3, 0, 7); g.fill(); g.stroke();
+    }
+    for (const en of E.ents) {
+      if (en.kind !== 'trash' && en.kind !== 'otrash') continue;
+      cleanupPin(g,X(en.x),Z(en.z),5,en.kind);
     }
     if (E.mark) { g.fillStyle = '#ff3b3b'; g.beginPath(); const x = X(E.mark[0]), y = Z(E.mark[1]); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 3 : 7; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); g.strokeStyle = '#fff'; g.stroke(); }
     const home=E.ents.find(en=>en.id==='home_in');

@@ -44,6 +44,15 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),pw=require('pla
       assert(!await p.evaluate(()=>!!ENGINE.E.camLook));await check();
       console.log(branch,'시작·종료 확인');
     }
+    for(const branch of ['city','library','fountain','bridge']){
+      await p.goto(url+'&stage='+branch,{waitUntil:'domcontentloaded'});
+      const sel=branch==='city'?'.sjAtlas [data-act=close]':'.sjTop [data-sj=close]';
+      await p.waitForSelector(sel);
+      if(branch!=='city')assert(await p.evaluate(()=>!!ENGINE.E.camLook?.from));
+      await check();await p.locator(sel).tap();await ready();await check();
+      assert(!await p.evaluate(()=>!!ENGINE.E.camLook));
+      console.log(branch,'바로가기·나가기·기록 격리 확인');
+    }
     await load(url+'&stage=final');
     assert.equal(await p.evaluate(()=>ENGINE.nearest()?.id),'sjStage');
     await p.waitForSelector('#act:visible');

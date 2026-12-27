@@ -2,6 +2,21 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 세종시 · 여덟 통의 답장
+
+작업 브랜치 `codex/adventure-95`의 `d4930c9`, 별도 프리뷰 `gh-pages`의 `de94b45`에서 이어 작업했다. main과 가족판은 변경하지 않는다. 프리뷰 HTML은 `python3 dev/standalone.py 출력경로`로 생성한다. 이번 배포 후보의 SHA-256은 `175f8481feeff0a4d506c4cc0f4040b9551d920ca7f376a804b3b6221ac30500`이다.
+
+- [일반 플레이](https://kwangunlee.github.io/hanja-magic-adventure-preview/)에서 불꽃골을 마치고 관평동 수첩에서 버스를 탄다. 공원에 도착하자마자 도시를 탐험할 수 있다. [지도 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=city)과 [다온 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=library)은 임시 상태다. `stage=mission1`부터 `stage=mission16`까지 각 장소의 대화를 열 수 있다.
+- `dev/sejong_map.py`로 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 자료를 투영하고 단순화했다. 파생 지도 데이터 `js/sejong-map.js`는 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)으로 제공한다. Overpass 질의는 생성 스크립트에 있다. `python3 dev/sejong_map.py /tmp/sj-map --fetch`로 최신 자료를 가져올 수 있다. 원본 지도는 시간이 지나면서 바뀌므로 다시 생성한 뒤 반드시 동선을 검사한다.
+- 관평동의 게임 좌표 범위는 220×160, 기존 호수공원은 44×48, 새 세종시 영역은 260×224다. 전체 시 경계와 도로망을 그대로 옮긴 지도가 아니다. 신도심의 금강, 이응다리, 호수, 공원, 주요 도로 161구간과 건물 중심 91곳을 바탕으로 예전 공원 자리를 보존했다. 광장과 보행로, 시설 크기와 위치, 다리 접속부는 놀이에 맞췄다. 도시 수목 459그루는 게임용 배치다. 건물 외형과 인물, 이야기는 창작이다.
+- `js/sejong-city-art.js`에서 호안, 다리 보행 판정, 장소별 건축물, 친구 8명과 동행, 금빛 편지, 무대 등불을 그린다. `js/sejong-letters.js`는 인물과 사건 데이터, `js/sejong-play.js`는 순서·가방·수량·균형·박자·길찾기·길 잇기·표식 찾기, `js/sejong-city.js`는 상호작용·지도·답장·동행·비밀 편지와 두 번째 결말을 담당한다. `index.html`의 스크립트 순서와 버튼, `adventure.css`의 가로·세로 화면 배치를 변경했다.
+- `js/game.js`의 변경 범위는 `updateQuest`, `openMap`, 지도 버튼 연결과 `boot`의 세종 체험 분기다. 저장소 키와 슬롯 수, 가족판 로직, `js/data.js`의 한자·획순은 그대로다. `js/sejong.js`에서 네 이야기에 실제 생활 문제를 추가하고 버스, 수첩, 길 안내, 단장 표정과 축하 효과, 앙코르를 연결했다. 기존 도장 세 개와 단장 전투의 조건은 유지한다.
+- 사건 진행은 `flags.sjLetter0`부터 `flags.sjLetter15`로 구분한다. 놀이를 끝내고 뜻을 확인하기 전에 창을 닫으면 각 키 뒤의 `Solved` 표시로 이어 읽는다. 같은 친구의 두 사건이 완료되면 답장 한 통과 동행이 열린다. 첫 사건은 동전 3개, 두 번째는 6개다. `sjLead`는 목적지, `sjCompanion`은 세종시에서 동행 중인 친구 번호다. `flags.sjPost0`부터 `flags.sjPost7`은 선택형 비밀 편지로 각 4개를 준다. `sjWon`과 여덟 답장이 모이면 수상 무대에서 두 번째 결말 `flags.sjEncore`와 동전 12개를 얻는다. 반복 보상은 없다.
+- WebKit 896×414의 이전·수정판 지도, 도서관 대화, 방축천과 이응다리, 수목원, 놀이판, 편지, 마지막 무대 등을 확인했다. 버스 하차 때 주인공이 친구를 가리던 위치, 무대 바닥에 파묻힌 발과 작게 보이던 등불을 조정했다. 색상 배열을 한꺼번에 넘겨 검게 그려지던 효과는 입자 묶음마다 한 색만 넘기도록 고쳤다. 실제 기기의 Safari와 아이들의 저장 원본은 시험에 쓰지 않았다.
+- `tests/sejong.js`를 Chromium·WebKit에서 실행했다. 호수 나루에서 컨벤션센터로 가던 중 호안 모서리에 걸리는 문제를 고치고 23개 지점 간 506개 방향의 경로 계산과 이동을 확인했다. 이전 HTML에서 만든 합성 저장으로 도장, 한자 놀이터, 재대결, 귀환, 다른 칸과 가족판 키 보존을 확인했다. 이 시험은 렌더링을 줄이고 필기와 방어를 성공 처리한다.
+- `tests/sejong-city.js`로 두 브라우저에서 사건 16개를 순서를 바꿔 플레이했다. 세 난이도에 걸쳐 무작위 판, 오답 후 재시도, 중단·복원, 재도전 보상 중복 방지, 동행, 편지까지 이동, 두 번째 결말과 수첩 총 20개를 확인했다. `tests/sejong-trial.js`에서 체험 입출구와 슬롯 접근 감시를 확인했다. 위 진행 시험과 별도로 일반 렌더링을 켠 WebKit에서 이전판 지도, 수정판 도서관과 지도 전환을 확인했다.
+- `tests/lint.js`, `tests/sejong-words.js`, `tests/battle-pace.js`와 Chromium의 `full-playthrough.js`(엔딩·한자 59자), `players.js`, `side-quests.js`를 통과했다. 진행 시험은 렌더링을 생략한 자동화이며 실제 기기 프레임 속도나 아이들의 이해도는 측정하지 않았다.
+
 ## 세종시 전면 개편 · 호숫가의 네 이야기와 먹구름 단장
 
 소스 `85d7795`, 별도 프리뷰 `34dabfe`에서 이어 작업했다. 가족판과 main은 건드리지 않는다. 기존의 `sjStump`, `sjWell`, `sjBoat`, `sjNut`, `sjWon` 도장과 학습·복습 기록의 의미, 저장 키와 세 칸의 형식은 바꾸지 않았다.

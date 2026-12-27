@@ -56,10 +56,10 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
         if(from===to)continue;
         const q={x:from.x,z:from.z},goal={x:to.x,z:to.z,ent:to,guide:true};
         let success=false;
-        for(let i=0;i<900;i++){
+        for(let i=0;i<3600;i++){
           const step=ENGINE.walk.steer(q,goal,.02);
           if(step.arrived!=null){success=step.arrived;break}
-          const d=Math.min(.1,step.len);ENGINE.walk.move(q,step.dx*d,step.dz*d);
+          const d=Math.min(.29,step.len);ENGINE.walk.move(q,step.dx*d,step.dz*d);
         }
         if(!success)bad.push([from.id,to.id]);
       }
@@ -75,6 +75,7 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
       await pick('next');await pick('1');await pick('0');await pick('read');
       await pick('meaning');
       await pick(id==='sjStump'?'sjBoat':'sjStump');await pick(id);
+      await pick('miss');await pick('solve');
       await pick(id==='sjStump'?'guide':'ok');
       assert((await state()).flags[id]);
       console.log('결말과 뜻',id);
@@ -83,7 +84,7 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
         assert.equal((await state()).coins,original.coins+6);
       }
     }
-    await visit('sjNut');await tap('[data-confirm]');await tap('[data-time="1"]');await tap('[data-confirm]');await pick('more');await pick('same');await pick('ok');
+    await visit('sjNut');await tap('[data-confirm]');await tap('[data-time="1"]');await tap('[data-confirm]');await pick('more');await pick('same');await pick('solve');await pick('ok');
     assert((await state()).flags.sjNut);console.log('조삼모사 성공');
     await visit('sjStudy');await pick('7');await pick('pairs');
     for(let i=0;i<4;i++){await tap('[data-ch="'+i+'"]');await tap('[data-read="'+i+'"]')}

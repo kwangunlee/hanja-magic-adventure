@@ -4,7 +4,7 @@
 
 처음이라면 서예 학원의 첫 전투를 마치고 **5단지 우리 집**에 들러 보세요. 가족에게서 가방, 낚싯대, 잠자리채를 받으면 갈 수 있는 곳이 늘어나요. 수달이를 만나고 싶다면 낮에 먼저 하천 지킴이 선생님을 찾아가세요.
 
-## 챕터 2 · 세종시 호수공원
+## 챕터 2 · 세종시
 
 [공원 입구](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong) · [토끼밭](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=farm) · [우물 정원](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=well) · [호수 나루](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=pier) · [원숭이 간식집](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=nuts) · [한자 놀이터](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=study) · [수상 무대](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=final)
 
@@ -20,6 +20,32 @@
 - 원숭이 간식집에서 도토리를 옮기면 네 번째 도장에 도전할 수 있어요. 수첩에서 모은 사자성어를 누르고 **어떤 상황에 쓸까?**를 골라요. 내 생활에서 이 말을 언제 쓸지 떠올려 봐요.
 - 공원이나 수첩에서 **한자 놀이터**를 열면 7급과 6급을 골라 한자와 낱말을 익혀요. 한 판을 끝내면 새로 익힌 글자마다 동전을 받아요. 글자가 낯설면 **메뉴 → 내 정보 → 쉬움**으로 바꿔요.
 - 한 판을 마치고 **생활 속 한자**를 골라요. 입구에서 배운 入을 입학식에서도 찾을 수 있을까요? 새 문장에서 혼자 처음 맞히면 글자마다 동전을 하나 더 받아요. 헷갈렸던 글자는 다음 판에서 먼저 나와요. **배운 글자**에서 다시 볼 글자와 성공한 글자를 확인해요.
+
+### 여덟 통의 답장
+
+단장은 공연이 끝나면 다들 떠날까 봐 결말을 감췄어요. 친구들은 단장에게 어떤 약속을 해 줄까요? 공원에 도착한 날부터 다른 동네에도 갈 수 있어요. 먼저 누구를 도울지는 내가 정해요.
+
+[탐험 지도 열기](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=city) · [다온의 지도](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=library) · [은재의 분수](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=fountain) · [강이와 이응다리](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=bridge)도 저장하지 않는 체험용이에요.
+
+**탐험 지도 · 버스**를 누르고 왼쪽 숫자나 오른쪽 목록에서 장소를 골라요. 빨간 점이 내 위치예요. **축제 버스**를 타고 도착하면 오른쪽 아래 친구 이름을 눌러요. **걸어가기**를 누르면 길을 따라가요. 걷는 중에 조이스틱을 움직여도 돼요.
+
+|친구|첫 장소에서 할 일|다른 곳에서 할 일|
+|---|---|---|
+|다온|도서관에서 할머니 지도 복원하기|컨벤션센터에 유모차 길 내기|
+|은재|정부세종청사에서 비상 가방 꾸리기|방축천에서 물방울로 별 만들기|
+|마루|중앙공원에서 밥 한 그릇 나누기|어린이박물관에서 유리 너머 박자 맞추기|
+|솔|수목원에서 샘으로 가는 길 열기|온실에서 관찰 일지 복원하기|
+|유담|예술의전당에서 마지막 춤 익히기|도시상징광장에서 무대 나르기|
+|강이|이응다리에서 두 배달원 만나게 하기|세종시청에 한 번에 배달하기|
+|별|나성초에서 약과에 넣을 꿀 재기|독락정에서 찻짐 나누기|
+|누리|초려역사공원에서 소문 확인하기|어진중에서 단장의 마음 읽기|
+
+- 놀이를 마치면 친구가 들려주는 결말과 네 글자의 뜻을 읽고 그 말이 어울리는 새 장면을 골라요. 놀이를 끝낸 뒤 창을 닫았다면 같은 친구에게 가서 **결말 이어 읽기**를 눌러요. 수첩에서 공원 4개와 도시 16개의 사자성어를 다시 볼 수 있어요.
+- 한 친구와 두 사건을 끝내면 답장 한 통이 생겨요. 순서는 바꿔도 돼요. 첫 사건은 동전 3개, 두 번째는 6개를 받아요. 다시 놀 때는 동전이 늘지 않아요.
+- 지도에서 친구가 있는 장소를 고르고 **함께 걷기**를 눌러요. **비밀 편지**를 누르면 둘만 열 수 있는 금빛 봉투의 단서를 알려 줘요. 가까이 가서 제목을 맞히면 친구의 뒷이야기와 동전 4개를 받아요. 동행은 그 친구의 장소에서 **동행 끝**으로 바꿀 수 있어요.
+- 단장과의 첫 공연을 마치고 답장 여덟 통을 모으면 수상 무대에서 두 번째 결말에 도전할 수 있어요. 비밀 편지와 원숭이 간식집은 따로 즐겨요.
+
+지도는 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)의 자료를 바탕으로 만들었어요. 길과 건물은 게임에 맞춰 단순화했어요. 친구와 사건은 창작이에요.
 
 ## 메인 · 사라진 글자 잎
 

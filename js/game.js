@@ -715,6 +715,8 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     showKong=!showKong;$('#quest').open=false;updateQuest();
   };
   function updateQuest() {
+    $('#sjAtlas').hidden=S.area!=='sejong';
+    if(S.area!=='sejong')$('#sjPost').hidden=true;
     window.TOWN_REQ?.routes();
     if(S.night){NIGHT.status();return}
     const s = S.area==='sejong'?SEJONG.objective(S):S.area==='grove'?GROVE.objective(S):mainStep(); const el = $('#quest'); if (!el) return;
@@ -1395,6 +1397,7 @@ ${window.LeafBook.strip(S)}
   };
   function openMap() {
     if (EN.mode !== 'explore') return;
+    if(S.area==='sejong')return SEJONG.atlas();
     const A = PK.areas[S.area], dpr = Math.min(2, devicePixelRatio || 1);
     const px = Math.min(2600, Math.round(Math.min(innerWidth * 0.94, 1180) * dpr * 1.7));
     const bm = EN.bigMap(A, S, px, id => nameOf(id).replace(S.name, '나'));
@@ -1461,6 +1464,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   $('#hQuest').onclick = () => { AU.play('click'); openQuests(); };
   $('#hMap').onclick = () => { AU.play('click'); openMap(); };
   $('#hSet').onclick = () => { AU.play('click'); openSettings(); };
+  $('#sjAtlas').onclick = openMap;
   $('#mini').onclick = () => { AU.play('click'); openMap(); };
 
   // ---------- 타이틀 ----------
@@ -1605,7 +1609,8 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
       $('#loading').hidden=true;checkRotate();
       const spot=SEJONG.trial(stage);
       await enterArea('sejong','start',spot?.at||null);
-      if(spot&&stage!=='final')interact(E.ents.find(e=>e.id===spot.id));
+      if(stage==='city')SEJONG.atlas();
+      else if(spot&&stage!=='final')interact(E.ents.find(e=>e.id===spot.id));
       if(E.exitSpot)E.exitSpot.data.label='체험 끝내기';
       return;
     }

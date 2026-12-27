@@ -53,6 +53,7 @@
     water:[{pts:[[-45,-11.7],[45,-11.7]],w:10.6,bank:'#b7ce91',col:'#309ec1'}],
     bridges:[{x:0,z:-11.7,len:12.5,w:5}],
     spots:[point('sjReturn',4.1,12,'관평동으로 돌아가기','exit'),...[...tales,monkey,study,stage].map(t=>point(t.id,...t.at,t.place+' 살펴보기'))]};
+  SJ_CITY_ART.expand(sejong);
   Object.assign(sejong.spots[0],{to:'gp',spawn:'sejong'});
   GAME_PACKS.push({id:'sejong',version:1,areas:{sejong},themes:{sejong:theme},names:{sjCloud:['먹구름 단장']},
     props:{sjSolid:o=>{const v=new T.Group();v.userData.box=[o.w,o.d];return v}},
@@ -65,9 +66,14 @@
   function guide(t){
     const ent=entity(t.id);
     if(!ent||E.area.id!=='sejong')return;
+    G().S.sjLead=t.id;G().updateQuest();
     E.target={x:ent.x,z:ent.z,ent,guide:true};
   }
   function objective(s){
+    const side=SJ_CITY.active(s),n=SJ_CITY.friends(s).length;
+    if(side)return {t:side.friend.name+' · '+side.place+'에서 만나자',at:{sejong:side.at}};
+    if(SJ_CITY.ready(s))return {t:'답장 여덟 통을 수상 무대로 가져가자',at:{sejong:stage.at}};
+    if(s.flags.sjWon&&s.flags.sjNut&&n<8)return {t:'여덟 통의 답장 '+n+'/8 · 탐험 지도에서 친구 찾기',at:{}};
     const target=destination(s);
     return {t:s.flags.sjWon?(target===monkey?'보너스 도장 · 원숭이 간식집에 가 보자':
       s.sjQuizDay===(s.day||1)?'축제 성공! 자유 탐험 · 나가기로 귀환':'수상 무대 · 오늘의 이야기 풀기'):target===stage?'다리를 건너 수상 무대에 올라가자':'이야기 '+known(s).length+'/3 · '+target.place+'에 가 보자',
@@ -94,7 +100,7 @@
     const exit=E.exitSpot=entity('sjReturn');
     exit.obj=A.bus(scene,4.1,15.5,true);
     A.text(exit.obj,'관평동 버스',0,2.81,0,3.6);
-    A.skyline(scene);A.festival(scene);SJ_SCENES.park(scene);
+    SJ_CITY_ART.install(scene,s);A.festival(scene);SJ_SCENES.park(scene);
     const stump=A.group(scene,-9,.05,3),well=A.group(scene,9,.06,3),boat=A.group(scene,-5,0,-8.3);
     const rabbit=A.grove(stump),frog=A.well(well);SJ_PIER.hull(boat);
     const band=A.group(scene,0,0,-21.6);A.hall(band);
@@ -138,6 +144,7 @@
       rabbit(t);frog(t);
       boat.position.set(-6+1.7*Math.sin(t*.48),.06+.08*Math.sin(t*1.9),-8.72);
       boat.rotation.z=.06*Math.sin(t*1.5);boat.rotation.y=.14*Math.cos(t*.48);
+      M.setMood(boss,s.flags.sjEncore?'happy':s.flags.sjWon?'normal':'sad');
       boss.position.y=.84+.14*Math.sin(t*1.65);boss.rotation.y=.28*Math.sin(t);
       wave.forEach((o,i)=>{o.position.y=.33+.058*Math.sin(t*2+i);o.rotation.z=.11*Math.sin(t+i)});
     };
@@ -170,14 +177,14 @@
     '눈물 자국 아래에 적혀 있어. “그런데 끝이라고 말하면…”',
     '세 장을 잇자 마지막 줄이 보여. “다들 집에 가 버리잖아.”'
   ];
-  async function detail(t,first){
+  async function detail(t,first,result){
     const s=G().S,n=known(s).length,next=destination(s);
     if(!first)return panel(t.name,glyphs(t)+'<p>'+t.literal+'</p><p class="sjNote">'+t.meaning+'</p>',
       [['play','이야기 다시 보기'],['ok','돌아가기']]);
     const line=scraps[n-1];
     const name='결말 '+n+'/3 · 동전 +3';
     const go=await panel(t.name+' · '+name,glyphs(t)+'<p class="sjNote">'+t.meaning+'</p>'+
-      '<p class="sjScrap">'+line+'</p>',[['guide',next.place+'까지 걷기'],['ok','직접 갈게']],'sjPrize');
+      '<p>'+result+'</p><p class="sjScrap">'+line+'</p>',[['guide',next.place+'까지 걷기'],['ok','직접 갈게']],'sjPrize');
     if(go==='guide')guide(next);
   }
   async function story(t){
@@ -199,10 +206,13 @@
       clue='그건 '+tales.find(u=>u.id===id).place+' 이야기야. '+t.literal;
     }
     if(first){
+      const result=await SJ_CITY.resolve(t);
+      if(!result)return;
       s.flags[t.id]=1;s.coins=(s.coins||0)+3;
       illuminate(s);g.save();g.updateHud();g.updateQuest();
-      g.AU.play('learn');g.FX.burst(innerWidth*.5,innerHeight*.4,['#ffd572','#78faeb','#ff8485']);
-      await detail(t,true);
+      g.AU.play('learn');
+      if(!A.reduce)g.FX.burst(innerWidth*.32,innerHeight*.4,'#ffd572');
+      await detail(t,true,result);
     }else await panel('맞았어! '+t.name,glyphs(t)+'<p>'+t.meaning+'</p>',[['ok','돌아가기']]);
   }
   async function acornTale(){
@@ -222,9 +232,11 @@
       msg='아침 하나가 늘면서 저녁 하나가 줄었어. 두 바구니를 더해 봐.';
       opts.splice(opts.findIndex(c=>c[0]===id),1);
     }
+    const result=first?await SJ_CITY.resolve(monkey):monkey.ending;
+    if(!result)return;
     if(first){s.flags.sjNut=1;s.coins=(s.coins||0)+3;g.save();illuminate(s);g.updateHud()}
     g.AU.play('learn');
-    await panel('조삼모사'+(first?' · 동전 +3':''),glyphs(monkey)+`<p>${monkey.ending}</p><p class="sjNote">${monkey.meaning}</p>`,[['ok','공원으로']]);
+    await panel('조삼모사'+(first?' · 동전 +3':''),glyphs(monkey)+`<p>${result}</p><p class="sjNote">${monkey.meaning}</p>`,[['ok','공원으로']]);
   }
   async function daily(){
     const g=G(),s=g.S,day=s.day||1,round=Number.isSafeInteger(s.sjRound)&&s.sjRound>=0?s.sjRound:0;
@@ -249,10 +261,11 @@
   }
   async function festival(rematch=false){
     const g=G(),s=g.S;
+    if(!rematch&&SJ_CITY.ready(s))return SJ_CITY.encore();
     if(s.flags.sjWon&&!rematch)return daily();
     if(!complete(s)){
-      const next=objective(s);
-      await stagePanel(s,'무대에 결말이 필요해!',`<p>세 이야기의 결말이 지워져 공연을 할 수 없어. 빈 페이지에 알맞은 결말을 찾아줘.</p><p class="sjNote">${next.t}</p>`,[['guide',destination(s).place+'까지 걷기'],['ok','직접 갈게']]).then(v=>{if(v==='guide')guide(destination(s))});return;
+      const next=destination(s);
+      await stagePanel(s,'무대에 결말이 필요해!',`<p>세 이야기의 결말이 지워져 공연을 할 수 없어. 빈 페이지에 알맞은 결말을 찾아줘.</p><p class="sjNote">${next.place}의 결말이 아직 비어 있어.</p>`,[['guide',destination(s).place+'까지 걷기'],['ok','직접 갈게']]).then(v=>{if(v==='guide')guide(destination(s))});return;
     }
     const rule=s.diff==='easy'?'세 턴 동안 성어를 맞히면 방패, 먹물, 공격 힘을 얻어.':'오른쪽 위 날씨를 읽어 봐. 약점 주문은 강타를 풀어 줘. 처음 세 턴엔 성어도 맞혀 봐!';
     const v=rematch?await stagePanel(s,'앙코르 공연',`<p class="sjLine">“이번에는 내 마법을 몇 번이나 막을 수 있을까?”</p><p>${rule}</p><p>재대결은 보상과 소모품 사용 없이 연습해.</p>`,[['fight','다시 겨루기'],['close','다음에']]):
@@ -262,10 +275,11 @@
     if(v!=='fight')return;
     await g.run([['battle',{id:'sjFinal',boss:true,enemies:['sjCloud'],rematch}],['flag','sjWon']]);
     E.frozen=true;illuminate(s);g.updateQuest();
-    for(const x of [.27,.5,.73])g.FX.burst(innerWidth*x,innerHeight*.34,['#ffcd53','#5ef3f9','#f698bb']);
+    if(!A.reduce)['#ffcd53','#5ef3f9','#f698bb'].forEach((color,i)=>g.FX.burst(innerWidth*(.27+.23*i),innerHeight*.34,color));
     if(rematch)return panel('앙코르 성공!',`<p>“우리 둘 다 한 수 배웠네!” 단장이 갓을 벗어 인사했어.</p>`,[['ok','공원으로']]);
     await stagePanel(s,'마지막 장 다음에는',`<p class="sjLine">“단장님, 한 번 더!”</p><p>개구리는 무대 밖까지 폴짝 뛰고, 토끼는 당근을 나눠 줬어. 뱃사람은 배에 새 표식을 새겼지. ‘내일도 공연!’</p><p>“아하! 결말이 있어야 다음 이야기도 시작되는구나.”</p>
-      <p class="sjNote">세종 이야기 도장 완성 · 수상 무대에 다시 오면 생활 속 사자성어 놀이가 열려요.</p>`,[['ok','축제 둘러보기']]);
+      <p class="sjNote">그때 바람이 편지를 흩뜨렸어. 도시 친구 여덟 명의 답장을 모으면 단장에게 마지막 약속을 전할 수 있어.</p>`,[['ok','축제 둘러보기']]);
+    if(SJ_CITY.ready(s))await SJ_CITY.encore();
   }
   async function pause(fn){
     if(E.frozen||G().depth||!document.querySelector('#ov').hidden)return;
@@ -283,7 +297,7 @@
     if(!open(s)||s.area!=='gp')return;
     if(E.heroPose)E.onStand?.();
     const v=await stagePanel(s,'챕터 2 · 세종시',`<p class="sjLine">${known(s).length?objective(s).t:'“토끼가 그루터기에 쿵! 그다음엔… 어?” 세종 호수공원에서 온 초대장이야. 먹구름 단장이 세 이야기의 결말을 지웠대. 직접 결말을 찾아 공연을 열어 주자!'}</p>
-      <p>공원에서 ‘나가기’를 누르면 관평동으로 돌아와.</p>`,[['ride','세종시 버스 타기'],['close','다음에']],'sjStory');
+      <p>호수공원에서 결말을 찾거나 탐험 지도를 열어 친구들의 답장을 모아 봐. ‘나가기’를 누르면 관평동으로 돌아와.</p>`,[['ride','세종시 버스 타기'],['close','다음에']],'sjStory');
     if(v==='ride')await g.enterArea('sejong','start');
   });
   async function reviewTale(t,s){
@@ -311,20 +325,22 @@
     row.innerHTML=`<div><b>챕터 2 · 세종시</b>　${s.flags.sjWon?'축제 완성':'공연 준비 '+known(s).length+' / 3'}</div>
       <div>${s.area==='gp'?'<button type="button" data-bus>세종시 버스 타기 ›</button>':s.area==='sejong'?'<button type="button" data-guide>'+destination(s).place+'까지 걷기 ›</button>':'관평동 서예 학원 옆에서 출발해요'}
       </div>${s.area==='sejong'?'<div class="sjPaths">'+[...tales,monkey,study,stage].map(t=>`<button type="button" data-route="${t.id}">${t.place}</button>`).join('')+'</div>':''}<div><button type="button" data-learn>한자 놀이터 · 7급 ${SJ_STUDY.count(s,7)} / 6급 ${SJ_STUDY.count(s,6)}</button>
-      </div><div>사자성어 ${stamps(s).length}/4　${stamps(s).map(t=>`<button type="button" data-tale="${t.id}">${t.name}</button>`).join('')}</div>`;
+      </div><div>${s.area==='sejong'?'<button data-atlas>도시 탐험 지도 · 답장 '+SJ_CITY.friends(s).length+'/8</button>':''} 사자성어 ${stamps(s).length+SJ_CITY.count(s)}/20　${[...stamps(s),...SJ_LETTERS.jobs.filter(j=>s.flags[j.id])].map(t=>`<button type="button" data-tale="${t.id}">${t.name}</button>`).join('')}</div>`;
     row.onclick=async e=>{
       if(E.frozen||G().depth||!m.isConnected||document.querySelector('.sjPaper'))return;
+      if(e.target.hasAttribute('data-atlas')){G().closeModal(m);SJ_CITY.atlas();return}
       const dest=[...tales,monkey,study,stage].find(t=>t.id===e.target.dataset.route);
       if(dest&&s.area==='sejong'){G().closeModal(m);guide(dest);return}
       if(e.target.hasAttribute('data-guide')){G().closeModal(m);guide(destination(s));return}
       if(e.target.hasAttribute('data-bus')){G().closeModal(m);SPOT_FN.sjBus();return}
       const isStudy=e.target.hasAttribute('data-learn');
-      const tale=stamps(s).find(t=>t.id===e.target.dataset.tale);
+      const tale=[...stamps(s),...SJ_LETTERS.jobs.filter(j=>s.flags[j.id])].find(t=>t.id===e.target.dataset.tale);
       if(!isStudy&&!tale)return;
       E.frozen=true;E.target=null;E.vx=E.vz=0;
       m.inert=true;
       try{
         if(isStudy)await SJ_STUDY.play(panel,true);
+        else if(tale.friend)await SJ_CITY.review(tale);
         else await reviewTale(tale,s);
       }finally{
         E.frozen=!!G().depth;m.inert=false;
@@ -370,6 +386,7 @@
       update();
     };
   }
-  const trial=key=>new Map([['farm',tales[0]],['well',tales[1]],['pier',tales[2]],['nuts',monkey],['study',study],['final',stage]]).get(key);
-  window.SEJONG={trial,journal,objective,battle,...SJ_STORM};
+  SJ_CITY.init({panel,glyphs,guide,pause,park:[...tales,monkey,study,stage]});
+  const trial=key=>SJ_CITY.trial(key)||new Map([['farm',tales[0]],['well',tales[1]],['pier',tales[2]],['nuts',monkey],['study',study],['final',stage]]).get(key);
+  window.SEJONG={atlas:SJ_CITY.atlas,trial,journal,objective,battle,...SJ_STORM};
 })();

@@ -1569,3 +1569,110 @@ body:has(#ov.sjWing) :is(#hud,.banner,.tiptoast){visibility:hidden}
 .sjCrossing footer b{white-space:nowrap}
 @media(max-height:390px){.sjCrossing footer{bottom:2vh;padding:7px 12px;font-size:15px}
  .sjCrossing .sjSteps button{min-height:44px}.sjCrossing .sjSteps b{font-size:25px}}
+
+/* 세종시의 노선도와 축제 체험 */
+#sjAtlas,#sjPost{position:absolute;top:64px;left:max(12px,env(safe-area-inset-left));background:#133b48ed;color:#fff1c8;border:1px solid #e8be79;box-shadow:0 3px 10px #122d3654;border-radius:18px;pointer-events:auto;cursor:pointer;font:16px Jua,sans-serif;padding:8px 14px}
+#sjPost{top:104px;color:#193649;background:#f4d796}
+#sjPost.near{background:#ffc744;outline:2px solid white}
+#quest[open]~:is(#sjAtlas,#sjPost){visibility:hidden}
+#ov>.modal.cityAtlas{width:min(1120px,97vw);height:min(724px,94dvh);box-shadow:0 15px 60px #071c2490;border:1px solid #ffd385;border-radius:12px;background:#113344;overflow:hidden}
+.sjAtlas{display:grid;grid-template: auto minmax(0,1fr) / 47fr 53fr;width:100%;color:#fbf1d6;font:clamp(15px,2.14vw,20px)/1.24 Jua,sans-serif;word-break:keep-all;text-align:left}
+.sjAtlas button{font:inherit;color:inherit;border:0;cursor:pointer;background:#285266;border-radius:7px;padding:7px 12px;touch-action:manipulation}
+.sjAtlas header,.sjCard>div{display:flex;align-items:center;gap:6px}
+.sjAtlas header{grid-column:1/-1;justify-content:space-between;padding:8px 14px;color:#ffdf96}
+.sjAtlas header strong{font-weight:400;font-size:1.14em}
+.sjAtlas header span{color:#e7efe0}
+.sjMapCol{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#173e49;border-top:1px solid #426675;gap:5px}
+.sjMapCol a{color:#d4e1d9;font:12px/1.2 sans-serif;text-decoration:underline}
+.sjPlan{position:relative;width:min(98%,calc(103dvh - 90px));aspect-ratio:260/224;max-height:92%}
+.sjPlan svg{width:100%;height:100%;display:block;border-radius:6px}
+.sjPlan button,.sjPlan i{position:absolute;transform:translate(-50%,-50%);font-size:clamp(14px,3.8dvh,18px);border-radius:50%;border:1px solid #ffe7b0;min-width:clamp(25px,6.8dvh,35px);aspect-ratio:1;padding:0;box-shadow:0 2px 4px #1c302b56}
+.sjPlan button.sent{background:#277060}
+.sjPlan button.picked{color:white;background:#a63d27;outline:3px solid #ffc24e;z-index:1}
+.sjPlan i{pointer-events:none;background:#db3f5c;border:2px solid white;min-width:13px;z-index:2;margin:-8px 0 0 9px}
+.sjItinerary{min-height:0;display:flex;flex-direction:column;background:#f8edd6;color:#153746}
+.sjCard{padding:12px 16px;background:#f2dbab;box-shadow:0 1px 6px #5d330e3d;z-index:1}
+.sjCard p{margin:5px 0 10px;font-size:.95em}
+.sjCard button{color:#fff8df;flex:auto;padding:8px 4px}
+.sjCard [data-act=bus]{background:#933d2a}
+.sjStops{overflow:auto;overscroll-behavior:contain;padding:0 11px 14px;touch-action:pan-y;scrollbar-gutter:stable}
+.sjStops .sjWhy{font-size:.92em;line-height:1.32;padding:8px 10px;color:#fff4d5;background:#235361;border-radius:6px;margin:9px 0 0}
+.sjStops h3{color:#7d5132;font-size:.9em;font-weight:400;margin:10px 0 5px}
+.sjStops>div{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.sjStops button{text-align:left;padding:7px;background:#fffaf0;font-size:.93em;box-shadow:0 1px 3px #61463130}
+.sjStops b{float:left;text-align:center;color:#9a492a;min-width:1.8em}
+.sjStops small{display:block;color:#53675e;margin-left:2.12em}
+.sjStops .sent b{color:#167553}
+.sjStops .picked{box-shadow:inset 0 0 0 2px #b2782a;background:#ffefbb}
+.cityBoard{display:grid;grid-template-columns:repeat(var(--side,3),minmax(0,1fr));gap:7px;margin:8px auto;max-width:500px}
+.cityBoard strong{grid-column:1/-1;color:#82451a}
+.cityBoard button{padding:6px;border-radius:8px;color:#f1edda;background:linear-gradient(#325b6a,#16384a);border:1px solid #829a95;box-shadow:inset 0 -3px #102c37,0 2px 2px #08223145;min-height:52px;transition:background .12s,color .12s}
+.cityBoard button.lit,.cityBoard button.lit:disabled{background:#ffce63;color:#492718;box-shadow:inset 0 -3px #be7920,0 0 9px #fbc854;opacity:1}
+.cityBoard button:disabled{background:#9b967e;color:#d6cbb1;box-shadow:none}
+.cityBoard button.clue{outline:3px solid #1bdba9;outline-offset:-4px}
+.cityBoard:is(.play-order,.play-echo){--side:2}
+.cityBoard.play-echo button{font-size:1.2em;min-height:70px}
+.cityBoard.play-echo button.lit{transform:scale(1.05)}
+.cityBoard:is(.play-maze,.play-find,.play-pipes){gap:3px;width:min(39dvh,78vw,330px)}
+.cityBoard:is(.play-maze,.play-find,.play-pipes) button{min-height:0;aspect-ratio:1;padding:0;border-radius:4px;line-height:1}
+.cityBoard.play-find button{font:600 clamp(21px,4dvh,34px) SJSerif,serif}
+.cityBoard.play-pipes{gap:0}
+.cityBoard.play-pipes button{font:clamp(36px,10dvh,94px)/1 monospace}
+.cityGame [data-try]{background:#195e59;color:#fff3d1}
+.cityGame .sjLine{margin:4px auto;min-height:1.5em}
+@media (max-height:510px) and (orientation:landscape){
+ .sjAtlas header,.sjCard{padding:6px 10px}
+ .sjAtlas header strong{font-size:1em}
+ .sjCard p{margin:3px 0 5px}
+ .sjAtlas .sjCard button{font-size:15px}
+ .sjPaper.cityGame{padding:6px 16px 9px;max-height:94dvh}
+ .cityGame h2{margin-bottom:7px}
+ .cityGame .sjLine,.cityGame p{margin:3px 0;padding:4px}
+ .cityGame .cityBoard{margin:3px auto}
+ .cityGame .cityBoard:is(.play-maze,.play-find,.play-pipes){width:min(45dvh,225px)}
+ .cityGame .cityBoard:not(.play-maze,.play-find,.play-pipes) button{min-height:39px}
+ .cityGame footer button{min-height:34px;padding:4px 10px}
+}
+@media (orientation:portrait){
+ .sjAtlas{grid-template: auto minmax(0,40%) minmax(0,1fr) / 100%}
+ .sjAtlas header{font-size:13px;padding:7px}
+ .sjPlan{width:min(93vw,37dvh)}
+ .sjAtlas .sjPlan button{min-width:23px;font-size:14px}
+}
+
+.sjPaper.cityGame{border-top:5px solid var(--friend)}
+.cityGame .sjTop span,.cityGame h2{color:var(--friend)}
+.cityGame .cityBoard.play-pipes{position:relative;--stream:#54e6fe;--land:#173643;--bed:#346379}
+.cityGame .play-pipes:before,.cityGame .play-pipes:after{position:absolute;width:90px;text-align:center;padding:6px;background:var(--land);color:#ffda82;border-radius:5px}
+.cityGame .play-pipes:before{content:attr(data-source) '　→';right:100%;top:16%;transform:translateY(-50%)}
+.cityGame .play-pipes:after{content:'→　' attr(data-dest);left:100%;bottom:16%;transform:translateY(50%)}
+.cityGame .play-pipes button{background:radial-gradient(var(--bed),var(--land));box-shadow:inset 0 0 0 1px #ffe3ac45;border:none;border-radius:0}
+.play-pipes svg{display:block;width:100%;height:100%}
+.play-pipes svg path{stroke:#ac956f}
+.play-pipes svg path:nth-child(2){stroke:#372c2b}
+.play-pipes .lit svg path:nth-child(2){stroke:var(--stream)}
+.play-pipes svg path:last-child{stroke:#d9c695;stroke-dasharray:12 10}
+.play-pipes .lit svg path:last-child{stroke:white}
+.cityGame[data-mission="10"] .cityBoard.play-pipes{--land:#2b4f42;--bed:#4e8372;--stream:#ffb43b}
+.cityGame[data-mission="10"] .play-pipes path:first-child{stroke:#dbc092}
+.cityGame[data-mission="6"] .play-maze button:not(.lit,:disabled){background:linear-gradient(140deg,#648542,#345b43)}
+.cityGame[data-mission="6"] .play-maze button:disabled{background:#575750;box-shadow:inset 3px 3px 4px #362c2b60}
+.sjPaper .play-echo button{border-radius:34px;border:3px double #d4af6e}
+.sjPaper .play-echo button:not(.lit){background:radial-gradient(var(--friend),#1b3548)}
+.sjPaper .play-find button:not(.lit){background:#efe4bf;color:#433c32;box-shadow:inset 0 0 0 2px #fff2da;border-color:#c39461}
+.sjPaper .play-find button.lit{background:#9e3125;color:#fff9e4}
+.cityScale{height:8px;border-radius:6px;grid-column:1/-1;background:linear-gradient(90deg,#1c9484 var(--fill),#cdbfa8 var(--fill));position:relative}
+.play-balance .cityScale{background:linear-gradient(90deg,#327288 var(--fill),#ce6635 var(--fill))}
+.play-balance .cityScale:after{content:'';position:absolute;height:14px;width:3px;left:50%;top:-3px;background:#1c2d45}
+.cityScale[data-full=true]{background:#9d3726}
+@media (max-width:600px){.cityGame .cityBoard.play-pipes{width:min(52vw,39dvh)}.cityGame .play-pipes:before,.cityGame .play-pipes:after{width:16vw;font-size:14px;padding:2px}}
+
+#ov.sjFinale{align-items:end;background:linear-gradient(0deg,#0e2433db,transparent 56%);padding:0 0 max(6px,env(safe-area-inset-bottom))}
+body:has(#ov.sjFinale) :is(#hud,.banner,.tiptoast){visibility:hidden}
+#ov.sjFinale .sjPaper{font-size:clamp(15px,3.85dvh,18px);width:min(94vw,840px);max-height:51dvh;padding:5px 12px}
+#ov.sjFinale .sjTop{height:0;justify-content:flex-end}
+#ov.sjFinale .sjTop span{display:none}
+#ov.sjFinale .sjTop button{position:absolute;right:8px;top:5px;padding:4px 9px;min-height:30px}
+#ov.sjFinale h2{margin:2px 65px;font-size:1.24em}
+#ov.sjFinale .sjPaper p{margin:3px 0;padding:3px;line-height:1.2}
+#ov.sjFinale .sjPaper footer button{min-height:33px;padding:3px 12px}

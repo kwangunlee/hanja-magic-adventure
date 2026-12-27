@@ -388,5 +388,5 @@
   }
   SJ_CITY.init({panel,glyphs,guide,pause,park:[...tales,monkey,study,stage]});
   const trial=key=>SJ_CITY.trial(key)||new Map([['farm',tales[0]],['well',tales[1]],['pier',tales[2]],['nuts',monkey],['study',study],['final',stage]]).get(key);
-  window.SEJONG={atlas:SJ_CITY.atlas,trial,journal,objective,battle,...SJ_STORM};
+  window.SEJONG={atlas:SJ_CITY.atlas,puzzles:i=>pause(()=>SJ_PUZZLES.open(i)),trial,journal,objective,battle,...SJ_STORM};
 })();

@@ -168,9 +168,87 @@
       }
     });
   }
+  // 우표 여덟 종류를 모으면 생기는 공원의 우편 기구. 탑승 중에도 저장 위치는 땅에 그대로 둔다.
+  function postalBalloon(scene){
+    const ship=group(scene);
+    batch(ship,'sj-air-post',q=>{
+      const profile=[[.37,1.44],[.57,1.78],[.94,2.21],[1.21,2.73],[1.28,3.3],[1.18,3.81],[.9,4.19],[.53,4.38],[0,4.5]];
+      const points=profile.map(([x,y])=>new T.Vector2(x,y));
+      for(let i=0;i<16;i++){
+        const a=tau*i/16,c=['#d95237','#f3c974','#23757c','#fff1c1'][i%4];
+        const g=new T.LatheGeometry(points,5,a,tau/16+.001);
+        put(q,new T.Mesh(g,M.mat(c)));
+        line(q,bronze,.014,...profile.map(([r,y])=>[r*Math.sin(a),y,r*Math.cos(a)]));
+      }
+      for(const [r,y] of [[.42,1.51],[1.25,2.91],[1.3,3.36],[.35,4.45]])drum(q,gold,0,y,0,r,.064,r,40);
+      for(let i=0;i<8;i++){
+        const a=i*tau/8;
+        ball(q,ivory,1.29*Math.sin(a),3.14,1.29*Math.cos(a),.11);
+      }
+      drum(q,wood,0,.29,0,.55,.57,.46,12);
+      for(let k=0;k<5;k++)drum(q,k===4?gold:bronze,0,.093+k*.12,0,.49+k*.023,.04,.49+k*.023,12);
+      drum(q,ink,0,1.42,0,.415,.14,.33,16);
+      for(const i of [-1,1])for(const j of [-1,1]){
+        line(q,wood,.022,[i*.36,.47,j*.36],[i*.255,1.47,j*.255]);
+        ball(q,ivory,i*.44,.36,j*.32,.105,.177,.105);
+      }
+      slab(q,ivory,0,.3,.534,.48,.294,.061);
+      for(const k of [-1,1])slab(q,bronze,.111*k,.316,.574,.268,.03,.03,.55*k);
+      ball(q,'#d34a31',0,.27,.598,.044);
+    });
+    const pilot=M.build('hero');put(ship,pilot,[0,.18,0],.67);
+    ship.visible=false;pilot.visible=false;
+    const sign=A.text(ship,'별빛 우체국',0,2,1.03,2.35);
+    const route=new T.CatmullRomCurve3([
+      [-5.6,3.3,12],[-1,6.8,2],[11,10,-6],[34,10,-6],[55,9,1],[66,10,14],[61,11,36],[60,13,57],[59,15,71],[57,17,91],[51,17,107]
+    ].map(pt=>new T.Vector3(...pt)));
+    return {ship,pilot,sign,route};
+  }
+  let balloon=null;
+  async function fly(){
+    const g=GAME_API;
+    if(!balloon||SJ_PUZZLES.count(g.S)!==8||E.area.id!=='sejong')return;
+    const {ship,pilot,sign,route}=balloon,overlay=document.querySelector('#ov'),before=E.camLook;
+    const stop=[0,.13,.35,.91,1],text=['호수공원　·　출발','수상 무대　·　水 물 수','수목원　·　木 나무 목','이응다리　·　橋 다리 교','금강　·　川 내 천'];
+    let progress=0,waiting=A.reduce,idx=-1;
+    const m=g.modal(`<div class="psTripBar"><span></span><button data-wait></button><button data-skip>다음 풍경</button><button data-land>내리기</button></div>`,'psTrip');
+    overlay.classList.add('psAir');
+    const q=k=>m.querySelector(k);
+    const camera={from:[],at:[],fov:43,follow(dt){
+      if(!waiting)progress=Math.min(1,progress+dt/32);
+      const p=route.getPointAt(progress);
+      ship.position.copy(p);ship.position.y+=waiting?0:.08*Math.sin(progress*34);
+      ship.rotation.z=waiting?0:.047*Math.sin(progress*20);
+      ship.rotation.y=-.38+.61*Math.sin(progress*6);
+      const zoom=(innerWidth<innerHeight?1.38:1)*(1+.35*T.MathUtils.smoothstep(progress,.74,.91));
+      const tx=innerWidth<innerHeight?0:1.9;
+      this.from=[p.x+tx+3*zoom,p.y+7*zoom,p.z+9*zoom];
+      this.at=[p.x+tx,p.y+1.69,p.z];
+      const spot=progress>=.96?4:progress>=.83?3:progress>=.25?2:progress>=.07?1:0;
+      if(idx!==spot){idx=spot;q('span').textContent=text[idx]}
+      if(progress===1)waiting=true;
+      const label=progress===1?'한 번 더':waiting?'계속 날기':'멈추기';
+      if(q('[data-wait]').textContent!==label)q('[data-wait]').textContent=label;
+    }};
+    const cast=[E.hero,...E.party].filter(o=>o.visible);
+    for(const o of cast)o.visible=false;
+    ship.visible=pilot.visible=true;sign.visible=false;
+    E.camLook=camera;camera.follow(0);
+    try{
+      await new Promise(resolve=>{
+        q('[data-wait]').onclick=()=>{if(progress===1)progress=0;waiting=!waiting;camera.follow(0)};
+        q('[data-skip]').onclick=()=>{progress=stop.find(v=>v>progress+.001)??0;camera.follow(0)};
+        q('[data-land]').onclick=()=>resolve();
+      });
+    }finally{
+      for(const o of cast)o.visible=true;
+      E.camLook=before;ship.rotation.set(0,0,0);pilot.visible=false;sign.visible=true;
+      overlay.classList.remove('psAir');g.closeModal(m);
+    }
+  }
   let refresh=()=>{};
   function install(scene,s){
-    crossing(scene);
+    crossing(scene);balloon=null;
     const actors=[],jets=[];
     const byFriend=crew.map((_,i)=>actor(i));
     for(const j of jobs){
@@ -208,6 +286,7 @@
     });
     A.text(envelope,'비밀 편지',0,.83,0,2.26);
     refresh=()=>{
+      if(!balloon&&SJ_PUZZLES.count(s)===8)balloon=postalBalloon(scene);
       for(const {j,ring} of actors)ring.material.color.set(s.flags[j.id]?'#81d9a0':'#ffc559');
       crew.forEach((f,i)=>{
         if(guests[i]||!s.flags[jobs[2*i].id]||!s.flags[jobs[2*i+1].id])return;
@@ -221,6 +300,14 @@
     };
     runner.userData.anim=(t,dt)=>{
       const h=E.hero.position;
+      if(balloon&&!balloon.pilot.visible){
+        const o=balloon.ship;
+        o.visible=Math.hypot(h.x+6.7,h.z-9)<33&&!(h.z<9&&Math.abs(h.x+6.7)<2);
+        if(o.visible){
+          o.position.set(-6.7,1.2+(A.reduce?0:.25*Math.sin(t*1.12)),9);
+          o.rotation.y=A.reduce?0:Math.sin(t*.58)*.23;
+        }
+      }
       lineup.visible=Math.hypot(h.x,h.z+19.8)<24;
       if(lineup.visible)guests.forEach((m,i)=>{
         M.tick(m,t+i,false,{dt,still:true});
@@ -260,7 +347,9 @@
       }
       for(const {j,root,kid,label,token} of actors){
         const [x,z]=j.at,r=Math.hypot(x-h.x,z-h.z);
-        root.visible=r<57;kid.visible=token.visible=r<31;label.visible=r>2.66&&r<17;
+        const inFlight=balloon?.pilot.visible;
+        root.visible=inFlight?Math.hypot(x-balloon.ship.position.x,z-balloon.ship.position.z)<58:r<57;
+        kid.visible=token.visible=!inFlight&&r<31;label.visible=!inFlight&&r>2.66&&r<17;
         if(!kid.visible)continue;
         const a=A.reduce?1:t+j.i;
         M.tick(kid,a,false,{dt,still:true});
@@ -280,5 +369,5 @@
     };
     E.tick.push(runner);refresh();runner.userData.anim(0,0);
   }
-  window.SJ_CITY_ART={expand,install,refresh:()=>refresh(),actor};
+  window.SJ_CITY_ART={expand,install,fly,refresh:()=>refresh(),actor};
 })();

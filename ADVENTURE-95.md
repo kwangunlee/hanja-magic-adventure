@@ -2,6 +2,18 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 세종시 · 별빛 우체국과 논리 퍼즐
+
+작업 브랜치 `codex/adventure-95`의 `e3d767b`와 별도 프리뷰 `gh-pages`의 `ef4bbab`에서 이어 작업했다. 가족판과 main은 그대로 둔다. 프리뷰는 `python3 dev/standalone.py 출력경로`로 만든 HTML 하나다. SHA-256은 `731410b6d18d346bc6cab0e3f75405a011a7a17c597e61a8dbf90bc9c4fe7963`이다.
+
+- 세종시에서 친구마다 두 장소와 첫 사건을 마친 직후에 퍼즐로 들어가는 선택지를 두었다. 탐험 지도에서 우표첩으로 들어가도 된다. 사자성어 20개, 답장, 동행, 결말은 별개로 진행된다. [우표첩 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzles)과 `stage=puzzle1`부터 `stage=puzzle8`까지는 임시 상태다. [일반 플레이](https://kwangunlee.github.io/hanja-magic-adventure-preview/)에서만 보상을 저장한다.
+- `js/sejong-brain.js`에서 순서, 점등, 반복 박자, 거울, 대칭, 한붓그리기, 간식 가격, 참과 거짓 문제를 생성하고 판정한다. `js/sejong-stamps.js`에는 우표 그림과 조작판을, `js/sejong-puzzles.js`에는 단계 전환, 두 가지 힌트, 오답 안내, 이번 판 풀이와 한자 예시를 넣었다. `index.html`의 스크립트 세 개, `adventure.css`의 가로·세로 화면 배치와 `js/game.js`의 `boot` 체험 분기만 공통 부분에 추가했다.
+- `js/sejong.js`와 `js/sejong-city.js`가 지도 및 대화로 연결한다. `js/sejong-city-art.js`에서 우편 기구를 만들고 호수공원, 수상 무대, 수목원, 이응다리, 금강 순으로 비행한다. 현재 위치를 옮기지 않고 카메라만 전환한다. 멈추기, 풍경 건너뛰기, 다시 보기, 내리기를 지원한다. 동작 줄이기 설정에서는 멈춘 상태로 시작한다.
+- 현재 칸의 `sjPuzzles.levels`와 `sjPuzzles.boards[친구 번호 × 3 + 단계]`에 마지막 단계와 판별 seed, 조작 상태 a, 최초 보상 여부 won을 기록한다. 같은 문제를 이어 풀도록 생성 규칙 변경 시 호환성을 확인한다. 다른 칸이나 저장 키, 전역 난이도는 바꾸지 않는다. 처음 성공한 단계마다 동전 1·2·3개로 최대 48개다. 우표 8종은 어느 단계라도 한 번씩 풀면 된다. 다리에서 중단한 뒤에도 지난 섬을 되짚게 했다.
+- `node tests/sejong-brain.js`에서 8종 × 3단계 × 500개, 총 12,000판의 재생성과 해법을 확인했다. 서가·거울·가격·우체통은 가능한 배치나 값을 모두 대입해 정답이 하나인지 확인했다. 12,000은 검사 횟수다. 같은 배치가 반복될 수 있다.
+- `BROWSER=webkit node tests/sejong-puzzles.js 이전.html 수정판.html`과 Chromium에서 이전 버전으로 만든 가상 저장을 불러왔다. 24단계와 반복 지급 방지, 힌트, 중단과 복귀, 다리 경로 복원과 한 수 되돌리기, 기구 탑승과 하차, 재접속 뒤 동행·학습·난이도 보존, 나머지 두 칸과 가족판 키 및 체험 격리를 검사했다. 연속 조작 시험은 3D 화면 출력을 줄였다. 별도로 배포용 HTML 그대로 WebKit에서 온실 새싹 두 거울을 돌리고 개화, 정답과 풀이, 공원 복귀, 조작 잠금 해제와 다음 프레임까지 확인했다. 후처리를 켜면 마지막 합성 호출만 집계돼 그리기 호출 수로는 복귀를 판단할 수 없다. 별도 WebKit 화면 검사에서 667×375, 844×390, 1024×768, 390×844의 조작판을 확인하고 기구와 다섯 지점은 WebGL로 그려 이응다리 구도와 안내 시점을 조정했다.
+- `tests/sejong-city.js`에서 버스 도착 후 행동 버튼이 표시된 다음 누르도록 고쳤다. 도시 사건 16개, 동행, 두 번째 결말, `sejong.js`의 공원 이야기·전투·귀환, `sejong-words.js`, `battle-pace.js`, `lint.js`, `full-playthrough.js`의 엔딩과 59자, `players.js`, `side-quests.js`를 확인했다. 실기기, 가족의 실제 저장, 어린이가 힌트 없이 푸는 시간과 다시 찾는 비율은 미측정이다. 98점은 목표로 유지한다.
+
 ## 세종시 · 여덟 통의 답장
 
 작업 브랜치 `codex/adventure-95`의 `d4930c9`, 별도 프리뷰 `gh-pages`의 `de94b45`에서 이어 작업했다. main과 가족판은 변경하지 않는다. 프리뷰 HTML은 `python3 dev/standalone.py 출력경로`로 생성한다. 이번 배포 후보의 SHA-256은 `175f8481feeff0a4d506c4cc0f4040b9551d920ca7f376a804b3b6221ac30500`이다.

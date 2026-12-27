@@ -35,7 +35,7 @@ const kind=process.env.BROWSER||'chromium';
       await tap(id==='sjStage'?'[data-route="sjStage"]':'[data-pin="'+id+'"]');
       await tap('[data-act=bus]');await ready();
       assert.equal(await p.evaluate(()=>ENGINE.nearest()?.id),id);
-      await p.locator('#act').tap({force:true});
+      await p.locator('#act:visible').tap();
     };
     // 판마다 수와 배치가 달라진다. 표시된 값과 단서만 읽어서 판을 푼다.
     const play=async j=>{

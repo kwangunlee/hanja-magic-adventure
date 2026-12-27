@@ -83,10 +83,14 @@
     const g=G(),s=g.S,f=j.friend,k=mate(j),flag=j.id+'Solved',again=!!s.flags[j.id];
     const met=s.flags[k.id],resume=!again&&s.flags[flag];
     const line=met?links[k.i]:greetings[j.i>>1];
+    const puzzle=j.i>>1;
+    const actions=again?[['again','다시 놀기'],['read',j.name+' 복습']]:[['play',resume?'결말 이어 읽기':'내가 도울게']];
+    actions.push(['stamp',(SJ_PUZZLES.star(s,puzzle)?'★ ':'퍼즐 · ')+SJ_PUZZLES.title(puzzle)]);
     const v=await atDoor(j,()=>panel(f.name+' · '+j.title,
       `<p class="sjNote" style="background:${f.col}">${j.place}　·　${f.role}</p>
        <p>${again?j.end:resume?'“다 풀었구나! 함께 결말을 읽어 볼까?”':line}</p>${again||resume?'':'<p class="sjLine">'+j.scene+'</p>'}`,
-      again?[['again','다시 놀기'],['read',j.name+' 복습']]:[['play',resume?'결말 이어 읽기':'내가 도울게']]));
+      actions));
+    if(v==='stamp')return SJ_PUZZLES.open(puzzle);
     if(v==='close')return;
     if(v==='read')return review(j);
     if(!resume){
@@ -102,10 +106,12 @@
     const next=ready(s)?park.at(-1):met?closest(s)||park.slice(0,3).find(t=>!s.flags[t.id])||park.at(-1):k;
     const bring=ready(s)?'답장 여덟 통을 수상 무대에서 열어 보자.':next===park.at(-1)?'이제 먹구름 단장을 만나러 가자.':met?next.place+'에도 도움이 필요하대.':'“'+k.place+'에서 한 번 더 만나면 편지를 마칠 수 있어.”';
     const buttons=[['go',next.place+'까지 걷기'],['city','탐험 지도']];
+    if(!met&&!SJ_PUZZLES.star(s,puzzle))buttons.push(['stamp','퍼즐 · '+SJ_PUZZLES.title(puzzle)]);
     if(met)buttons.push(['join',f.name+' · 같이 걷기']);
     const pick=await atDoor(j,()=>panel((met?'답장 「'+f.letter+'」':'이야기 한 쪽')+' · 동전 +'+(met?6:3),
       `<p class="sjLine">${met?f.bye:j.name+'을 이야기 수첩에 그려 넣었어!'}</p><p>${bring}</p><p class="sjNote">답장 ${friends(s).length} / 8　·　도시 사건 ${count(s)} / 16</p>`,buttons));
     if(pick==='go')guide(next);
+    if(pick==='stamp')return SJ_PUZZLES.open(puzzle);
     if(pick==='city')return browse(next);
     if(pick==='join'){s.sjCompanion=(j.i>>1)+1;g.save()}
   }
@@ -222,7 +228,7 @@
     const pin=(j,v,at)=>`<button style="${xy(at)}" data-pin="${j.id}" title="${j.place}" aria-label="${j.place}">${v}</button>`;
     const row=j=>`<button data-route="${j.id}"><b>${s.flags[j.id]?'✓':j.friend?j.i+1:'★'}</b>${j.place}<small>${s.flags[j.id]?j.name:j.friend?j.friend.name+' · '+j.title:j.title||'찾아가기'}</small></button>`;
     const m=g.modal(`<div class="sjAtlas" role="dialog" aria-label="세종시 탐험 지도">
-      <header><strong>세종시　·　여덟 통의 답장</strong><span>친구 ${friends(s).length}/8　성어 ${count(s)+park.filter(t=>s.flags[t.id]).length}/20</span><button data-act="close">닫기</button></header>
+      <header><strong>세종시</strong><button data-act="puzzles">★ 별빛 퍼즐 ${SJ_PUZZLES.count(s)}/8</button><span>친구 ${friends(s).length}/8　성어 ${count(s)+park.filter(t=>s.flags[t.id]).length}/20</span><button data-act="close">닫기</button></header>
       <div class="sjMapCol"><div class="sjPlan">${map()}
         ${jobs.map(j=>pin(j,j.i+1,[[-32,-22],[-20,-47],[-51,-54],[-85,-34],[24,11],[-5,35],[54,-5],[80,-25],[-39,50],[-68,58],[54,50],[82,93],[-56,25],[-23,72],[-110,-62],[-112,-18]][j.i])).join('')}
         ${pin(park[0],'★',[0,0])}<i style="${xy([E.hero.position.x,E.hero.position.z])}" title="내 위치"></i>
@@ -258,6 +264,7 @@
     });
     g.closeModal(m);
     if(act==='close')return;
+    if(act==='puzzles'){await SJ_PUZZLES.open();return browse(t)}
     if(act==='join'){
       const idx=(t.i>>1)+1;
       s.sjCompanion=s.sjCompanion===idx?0:idx;g.save();return browse(t);

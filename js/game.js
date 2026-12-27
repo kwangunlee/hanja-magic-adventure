@@ -1609,7 +1609,9 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
       $('#loading').hidden=true;checkRotate();
       const spot=SEJONG.trial(stage);
       await enterArea('sejong','start',spot?.at||null);
-      if(stage==='city')SEJONG.atlas();
+      if(stage==='puzzles')SEJONG.puzzles();
+      else if(/^puzzle[1-8]$/.test(stage))SEJONG.puzzles(Number(stage.slice(-1))-1);
+      else if(stage==='city')SEJONG.atlas();
       else if(spot&&stage!=='final')interact(E.ents.find(e=>e.id===spot.id));
       if(E.exitSpot)E.exitSpot.data.label='체험 끝내기';
       return;

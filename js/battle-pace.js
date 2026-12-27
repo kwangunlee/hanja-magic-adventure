@@ -12,10 +12,11 @@
         Math.max(base*1.25,42+level*6+s.party.length*3);
       e.hp=e.max=Math.round(base+(wanted-base)*relief);
       if(e.boss&&!retry)e.guardFloor=Math.ceil(e.max*.35);
+      if(e.id==='sjCloud'&&!retry)e.stageFloors=[0,Math.ceil(e.max*.62),Math.ceil(e.max*.26)];
     }
   }
   function damage(e,turn,amount,pending){
-    const floor=turn===1&&e.guardFloor||0;
+    const floor=e.stageFloors?.[turn] || (turn===1&&e.guardFloor) || 0;
     const after=Math.max(floor,pending?1:0,e.hp-amount);
     // 큰 주문으로 첫 방패를 부수면 대장이 한 차례 공격을 쉰다.
     const broke=!!floor&&after===floor&&e.hp>floor;

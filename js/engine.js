@@ -540,7 +540,7 @@
     const rb = [];
     for(const p of area.paths||[]){
       const col=p.col||'#d9c9a0',road=W.ribbon(p.pts,p.w,col,p.y??.02);
-      if(area.id==='gp')road.material=WATERSIDE.paving(col);
+      if(area.id==='gp'||area.id==='sejong')road.material=WATERSIDE.paving(col);
       road.userData.floorY=p.y??.02;rb.push(road);
     }
     if(area.id==='gp')SHOPFRONT.square(s,surface,E.decorMats);
@@ -548,7 +548,7 @@
 
     for(const wt of val(area.water,S)||[]){
       const col=wt.col||'#4aa8e0',wet=isWaterCol(col);
-      if(area.id==='gp'||area.id==='river')WATERSIDE.add(s,area,wt,wet,UT,E.tall,surface);
+      if(area.id==='gp'||area.id==='river'||area.id==='sejong')WATERSIDE.add(s,area,wt,wet,UT,E.tall,surface);
       else{
         rb.push(W.ribbon(wt.pts,wt.w+3,wt.bank||'#6f9a55',.014));
         const wm=W.ribbon(wt.pts,wt.w,col,.028,{roughness:wet?.15:.95,metalness:.1,flow:wet});

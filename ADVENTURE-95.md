@@ -2,6 +2,17 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 챕터 2 · 세종시 호수공원 이야기 축제
+
+소스 `81e0281`, 수정판 `e29dfbe`에서 이어 작업했다. 불꽃골을 구한 아이가 관평동 수첩이나 서예 학원 옆 버스로 오가는 독립 지역이다. 달빛배달 중엔 열리지 않는다. 실제 호수공원에서 상상한 축제이며 지도와 이동 경로는 놀이용으로 구성했다.
+
+- `js/sejong.js` 팩에 토끼밭·우물 정원·호수 나루의 결말과 뜻 찾기, 원숭이 간식집 도토리 옮기기, 수상 무대의 먹구름 단장과 생활 예시 9개를 넣었다. 첫 도장마다 동전 3개, 축제 뒤 복습은 게임 속 하루에 한 번 2개. `js/sejong-art.js`는 전용 모델·장식·삽화와 동작을 그린다.
+- `js/sejong-study.js`는 등불 짝 잇기·호수 징검돌·반딧불 기억 카드에서 난이도에 따라 3/4/6자를 뽑고 끝낸 판의 새 글자마다 동전 1개를 준다. [한자로 7급](https://www.hanjaro.com/en/hanja/geup/7)과 [6급](https://www.hanjaro.com/en/hanja/geup/6)에서 각 12자의 급수와 훈음을 대조했다. 한자 읽기·낱말 놀이용이다. 59자 마법·획순·시험은 그대로 둔다. `lib/idiom.woff`는 Noto Serif CJK KR Bold에서 뽑은 39자로 성어와 놀이 글자를 모두 확인했다. 라이선스는 `lib/Noto-CJK-LICENSE.txt`.
+- `js/game.js`의 updateQuest, openQuests, updateUI, turnPlan, castSpell, `js/engine.js`의 loadArea, `js/battle-pace.js`의 prepare와 damage를 연결했다. 세종 단장 첫 도전의 1·2턴 방패와 선택형 보너스(정저지와 방패 +1, 수주대토 먹물 +2, 각주구검 공격 ×1.3)는 해당 전투에서만 적용한다.
+- 각 저장 칸에 선택 항목 `flags.sjStump/sjWell/sjBoat/sjNut/sjWon`, `sjStudy`, `sjQuizDay`, `sjRound`를 더한다. 저장 키와 기존 기록 변환은 바꾸지 않았다. `index.html`과 `dev/standalone.py`에 팩과 글꼴을 연결했다.
+- `node tests/sejong.js 이전.html 새버전.html`을 Chromium과 WebKit에서 실행했다. 기존 2번 칸으로 출발해 7개 지점 간 42개 방향의 경로 계산, 오답·재도전·재방문, 도장 4개, 읽기 3종, 보너스 3종, 일일 보상 중복 방지, 귀환·재접속 및 다른 칸과 가족판 키 보존을 확인했다. 이 검사는 필기와 방어를 자동 성공으로 처리한다. 별도로 WebKit 896×414 WebGL에서 버스·공원·나루·카드·간식집·무대·전투 화면을 확인했다. 실기기와 아이들 실제 저장 데이터는 사용하지 않았다.
+- 이전 버전에서 만든 세 칸 복원, lint, full-playthrough(59자·엔딩), players, side-quests 통과. 공개 배포 대상은 별도 프리뷰 gh-pages의 index.html 한 파일이다.
+
 ## 탐험 속도 보정과 내 정보 난이도 선택
 
 `js/engine.js`의 loadArea, updateExplore, loop를 수정하고 moveParty를 분리했다. 한 프레임을 50ms로 잘라 20fps 아래에서 달리기가 느려지던 현상을 재현했다. 이동은 125ms까지 반영하되 충돌·가속은 50ms 이하로 나눠 계산한다. 숨은 탭과 긴 정지 직후에는 밀린 만큼 내달리지 않는다. 전투, 생활 시계, 기존 걷기·달리기·탈것의 최고 속도는 유지했다. 탐험용 동료 구체만 간소화했다.

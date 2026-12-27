@@ -709,7 +709,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   function updateQuest() {
     window.TOWN_REQ?.routes();
     if(S.night){NIGHT.status();return}
-    const s = S.area==='grove'?GROVE.objective(S):mainStep(); const el = $('#quest'); if (!el) return;
+    const s = S.area==='sejong'?SEJONG.objective(S):S.area==='grove'?GROVE.objective(S):mainStep(); const el = $('#quest'); if (!el) return;
     let txt = s ? s.t : '자유 탐험';
     let at = s && s.at ? s.at[S.area] : null;
     if (at === 'dir') { const d = (PK.areas.gp.dirs || []).find(x => !S.flags['dir:' + x.ch]); at = d ? [d.x, d.z] : null; }
@@ -876,7 +876,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       $('.sts', e.bar).innerHTML = (e.stun ? '<b>멈춤</b>' : '') + (e.burn ? '<b>화상</b>' : '') +
         (e.weak ? '<b>약화</b>' : '') + (e.charging ? '<b>힘 모으는 중!</b>' : '') +
         (e.veilKey && !e.veilOff ? '<b>장막</b>' : '') +
-        (e.guardFloor && B.turn<=1 && e.hp>e.guardFloor ? '<b>첫 턴 방패 · 깨면 멈춤</b>' : '');
+        (e.stageFloors ? (e.hp>e.stageFloors[B.turn]?'<b>이야기 방패 · '+(3-B.turn)+'</b>':'') : e.guardFloor && B.turn<=1 && e.hp>e.guardFloor ? '<b>첫 턴 방패 · 깨면 멈춤</b>' : '');
       const mark=WORD_LINKS.current(e,B.turn);
       if(mark){
         const badge=document.createElement('b');
@@ -960,7 +960,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     const quick=found.includes(S.pinnedSpell)?S.pinnedSpell:found[0];
     const offer=WORD_LINKS.suggest(B,S);
     const first=drill?.id==='chain' && B.turn===1 && !B.support;
-    const review=offer?'':BATTLE_PACE.review(B,list,usable);
+    const review=offer||(B.def.id==='sjFinal'&&B.turn<=3)?'':BATTLE_PACE.review(B,list,usable);
     const hint=S.night&&!B.support&&B.turn===1?'一心으로 약하게 · 友人으로 회복':offer ? (offer.blocked ? offer.blocked + (B.ink<WORDS.words[offer.key].cost?' · 一로 충전':'') :
       offer.rule.tag+' '+offer.left+'턴 · '+offer.rule.name+' ×'+offer.rule.factor) :
       first?'水力 다음에 雷光을 써 봐요':review?'‘'+hunEum(review)+'’ 공격 · 먹물 +1':B.support ? B.support+' 완료 · 공격을 골라요' :
@@ -987,6 +987,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       };
       else if (quick) $('#surge').onclick=()=>chooseSpell(quick,false);
     }
+    SEJONG.battle(B,plan,()=>{renderCards();updateUI()});
     plan.hidden=false;
     bmsg('');
   }
@@ -1046,6 +1047,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     let mult = r.g.m * (usedBig ? B.big : 1);
     if (attack) {
       if (B.power > 0) { mult *= 1.5; B.power--; }
+      if (B.sjPower===B.turn) mult *= 1.3;
       B.combo = r.g.gold ? (B.combo || 0) + 1 : 0;
       if (B.combo >= 2) { mult *= 1 + Math.min(5, B.combo - 1) * 0.08; const c = pos(hero, 1.2); floatText(c.x, c.y - 20, `명필 콤보 ${B.combo}!`, 'crit'); }
     } else {
@@ -1351,6 +1353,7 @@ ${window.LeafBook.strip(S)}
     const m = modal(`<div class="mcard" role="dialog" aria-label="퀘스트 수첩"><button class="btn sm mclose" type="button" id="qX">닫기</button><h2>퀘스트 수첩</h2>${window.LeafBook.journal(S)}${Byways.record(S)}${rows}${window.TOWN_REQ ? window.TOWN_REQ.questRows() : ''}<p class="note">남은 글자 비석: ${steleLeft()}개 · 찢어진 일기장: ${S.diary.length}/${D.DIARY.length}쪽</p></div>`);
     window.LeafBook.bind(m);
     NIGHT.journal(m,S);
+    SEJONG.journal(m,S);
     $('#qX', m).onclick = () => { AU.play('click'); closeModal(m); };
   }
   function guideHome(){

@@ -35,7 +35,7 @@ html = html.replace('</head>', """<script>
   document.documentElement.style.setProperty('--stream','url(' + url + ')');
 })();
 </script></head>""")
-for path, mime in [('lib/jua.woff2', 'font/woff2'), ('lib/hanja.woff', 'font/woff'), ('lib/mountain.woff','font/woff')]:
+for path, mime in [('lib/jua.woff2', 'font/woff2'), ('lib/hanja.woff', 'font/woff'), ('lib/mountain.woff','font/woff'), ('lib/idiom.woff','font/woff')]:
     css = css.replace(path, data(path, mime))
 html = re.sub('<link rel="preload" [^>]*>', '', html)
 html = html.replace('<link rel="stylesheet" href="adventure.css">', '<style>' + css + '</style>')

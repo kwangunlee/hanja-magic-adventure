@@ -1426,3 +1426,72 @@ body:has(.saveCopy,.players .transfer) #rotate{display:none}
 .sjMemory button b{font-size:29px}
 @media(max-width:440px){.sjMemory button{font-size:15px}.sjMemory{gap:5px}}
 @media(max-height:385px) and (orientation:landscape){.sjMemory button{height:42px}.sjMemory{gap:5px}.sjBoard h2{margin-bottom:6px}}
+
+/* 이야기의 결말을 모으면 메모 한 줄이 돌아온다. */
+.sjPrize h2{color:#983424}
+.sjPrize footer [data-sj=ok]{background:#fff7e1}
+.sjPaper .sjScrap{padding:10px;border-top:1px dashed #b4834d;color:#53406c;font:700 21px/1.12 Gaegu,Jua,sans-serif;margin:4px auto}
+.sjPaper.sjFlags footer button{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff9ed}
+.sjFlags footer button::before{content:"";display:inline-block;height:21px;width:21px;background:#d84028;clip-path:polygon(0 0,100% 30%,12% 59%,12% 100%,0 100%)}
+.sjFlags footer [data-sj="1"]::before{background:#2052be}
+.sjFlags .sjSail{animation:sjCross 2.6s ease-out both}
+@keyframes sjCross{0%{transform:translateX(76px)}100%{transform:translateX(255px)}}
+.sjApply b{font:700 36px/1.2 SJSerif,serif;display:inline-block}
+.sjApply h2{font-family:Jua,SJSerif,serif}
+.sjSentence{font-size:1.18em}
+.sjSentence u{display:inline-block;text-decoration-thickness:2px;font-size:1.18em;color:#ae3324;text-underline-offset:4px}
+.sjPaper [data-sj=apply]{background:#19665e;color:#fff9db}
+.sjBoard .sjLine{font-family:Jua,SJSerif,serif}
+.sjBoard [data-clue]{background:#fff6d6;min-height:36px;padding-block:4px;font:16px Jua,SJSerif,serif}
+.sjSteps{background:linear-gradient(177deg,#175269,#418693 53%,#0d5a78);box-shadow:inset 0 3px #133f51}
+.sjSteps button{background:linear-gradient(#fff8db,#efe5c5);box-shadow:0 4px #a99676,0 7px #84d4c2,0 10px #326578}
+.sjSteps button:disabled{color:#234d3d;background:#b9ef9d;box-shadow:0 4px #709b65,0 6px #7ad3b2}
+.sjMatch>div:first-child{border-radius:17px;background:linear-gradient(#164257,#23646d);padding:10px;gap:13px}
+.sjMatch [data-ch]{border:2px solid #ffd383;background:linear-gradient(90deg,#be3b38,#df5640 45%,#b73538);box-shadow:0 3px #8e4f21;color:#fff7d4;border-radius:36%;position:relative}
+.sjMatch [data-ch]::before,.sjMatch [data-ch]::after{content:'';position:absolute;top:-6px;left:30%;right:30%;height:5px;border-radius:4px;background:#ffc15b}
+.sjMatch [data-ch]::after{top:auto;bottom:-6px}
+.sjMatch [data-ch].picked:enabled{background:#ffda62;box-shadow:0 0 14px #ffe374;color:#48262a}
+.sjMatch [data-ch]:disabled{background:#22716d;color:#ddffbf}
+.sjMemory button:not(.picked){background:radial-gradient(ellipse at center,#517c69 0,#315867 35%,#16394e 69%);text-shadow:0 0 7px #ffda59;position:relative}
+.sjMemory button:not(.picked)::after{content:"";position:absolute;inset:4px;border:1px solid #82d1bb61;border-radius:8px}
+#ehps .sjCloudHp{width:clamp(126px,22vw,174px);inset:max(7px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) auto auto;transform:none!important}
+#ov .modal[inert]:has(.sjTicket){visibility:hidden}
+.sjPaper.sjApply p{font-family:Jua,SJSerif,serif}
+@media(orientation:landscape) and (max-height:400px){
+ .sjChoices footer button{padding-block:4px;font-size:15px;min-height:36px}
+ .sjChoices footer{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){.sjFlags .sjSail{animation:none}}
+@media(prefers-reduced-motion:no-preference){
+ .sjPrize .sjGlyphs>div{animation:sjStamp .32s ease-out both}
+ .sjPrize .sjGlyphs>div:nth-child(2){animation-delay:.07s}
+ .sjPrize .sjGlyphs>div:nth-child(3){animation-delay:.14s}
+ .sjPrize .sjGlyphs>div:nth-child(4){animation-delay:.21s}
+ .sjMemory button.picked:enabled{animation:sjFlip .2s ease-out}
+}
+@keyframes sjStamp{from{transform:translateY(-7px) scale(1.13);opacity:.25}to{transform:none;opacity:1}}
+@keyframes sjFlip{from{transform:rotateY(60deg)}to{transform:none}}
+@media(orientation:landscape) and (max-height:450px){
+ .sjPaper .sjScrap{padding:6px;font-size:18px}
+ .sjMatch>div,.sjSteps{margin:7px auto}
+ .sjMatch button{padding:5px 10px;min-height:37px}
+ .sjSteps button{padding:7px 11px}
+ .sjBoard [data-clue]{min-height:32px}
+ .sjBoard .sjLine{padding:6px}
+ .sjPaper.sjPrize h2{margin-inline:97px}
+}
+@media(orientation:landscape) and (max-height:375px){
+ .sjPaper{max-height:93dvh}
+ .sjStory .sjScene{max-height:100px}
+ .sjPrize .sjGlyphs>div{padding:3px 7px 5px}
+ .sjPaper .sjScrap{font-size:17px}
+ .sjMatch>div:first-child{padding:8px;gap:8px}
+ .sjMatch button{min-width:53px;padding:4px 8px}
+ .sjPaper p{line-height:1.32}
+}
+@media(max-width:575px){
+ .sjMatch button{padding:5px;min-width:47px}
+ .sjMatch>div:first-child{gap:10px}
+ .sjMatch [data-ch]{min-width:56px}
+ .sjGlyphs>div{padding-inline:4px}
+}

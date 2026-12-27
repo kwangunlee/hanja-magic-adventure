@@ -681,6 +681,11 @@
     ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
     let best = null, bd = 1e9;
     for (const en of E.ents) { if (!en.obj || en.hidden || en.kind === 'foe' || en.kind === 'trigger') continue; const p = new T.Vector3(en.x, 1+groundY(en.z), en.z); if(en.data?.type==='trace'&&!en.obj.visible)continue; const d = ray.ray.distanceToPoint(p); if (d < 1.6 && d < bd) { bd = d; best = en; } }
+    // 이야기 간판은 바닥의 상호작용 위치보다 높다. 간판을 직접 누른 경우 그 장소로 안내한다.
+    for(const en of E.ents)if(en.tapLabel?.visible&&ray.ray.origin.distanceTo(en.tapLabel.position)<40){
+      en.tapLabel.updateWorldMatrix(true,false);
+      if(ray.intersectObject(en.tapLabel,false).length){best=en;break}
+    }
     groundPlane.normal.set(0,1,E.area.slope||0).normalize();
     const hit=ray.ray.intersectPlane(groundPlane,new T.Vector3());
     // 현관은 바닥의 spot이라 기존 obj 전용 선택 검사에서 빠졌다.
@@ -1116,6 +1121,7 @@
     (th.backdrop || []).forEach(([k, x, z, sc, o]) => { const b = W.build(k, o); b.position.set(x, 0, z); b.scale.setScalar(sc || 1); s.add(b); });
     pad.renderOrder = -2;
     BT.backdrop=window.dressArena(s, town, E.S?.flags.p_rain && !E.S.flags.p_done);
+    if(foeIds.includes('sjCloud'))BT.backdrop=LAKE_ART.theater(s);
     if(partyIds.length)PALACE.battle(s,E.area?.id);
     BT.party = []; BT.foes = [];
     const ppos = [[-2.8, 0.8], [-4.55, -0.45], [-4.0, 1.65], [-5.72, -0.7], [-3.4, -2.0], [-5.0, 1.3], [-5.1, -2.4]];
@@ -1132,6 +1138,7 @@
     return BT;
   }
   function updateBattle(dt, t) {
+    BT.scene.userData.sjAnimate?.(t);
     for(const m of BT.party){M.tick(m,t,false,{dt,still:true});BATTLE_ART.pose(m,dt,t,false)}
     for(const m of BT.foes){M.tick(m,t,false,{dt,still:true});BATTLE_ART.pose(m,dt,t,true)}
     applyBattleCamera();

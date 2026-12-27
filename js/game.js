@@ -50,11 +50,18 @@
     else url.searchParams.delete('practice');
     return url.href;
   }
-  const BASEKEY = window.ADVENTURE_PREVIEW ? 'hanja-preview-95' : 'hanja-adventure-2', SLOTS = 3;
+  // 세종시 검토는 URL로만 들어가는 메모리 전용 체험이다. 슬롯 키를 선택하지 않는다.
+  const sejongTest=!!window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('story')==='sejong';
+  function leaveSejongTest(){
+    const url=new URL(location.href);
+    for(const k of ['story','stage','practice','play','autotest'])url.searchParams.delete(k);
+    location.replace(url.href);
+  }
+  const BASEKEY = sejongTest ? 'hanja-sejong-trial' : window.ADVENTURE_PREVIEW ? 'hanja-preview-95' : 'hanja-adventure-2', SLOTS = 3;
   const bakeryTest = !!window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('story')==='bulssi';
   const nightTest = !!window.ADVENTURE_PREVIEW && new URLSearchParams(location.search).get('story')==='kkaebi';
   let nightBase=null;
-  let slot = 1; if (!drill && !nightTest && !bakeryTest) try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
+  let slot = 1; if (!sejongTest && !drill && !nightTest && !bakeryTest) try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
   const keyOf = n => n === 1 ? BASEKEY : BASEKEY + ':p' + n, docOf = n => n === 1 ? 'save2' : 'save2_p' + n;
   let KEY = keyOf(slot), dbApi = null, userId = null;
   const fresh = () => ({ v: 2, ver: VERSION, name: '하람', diff: 'easy', bgm: true, sfx: true, voice: false, flags: {}, learned: [], party: [], lv: 1, xp: 0, gifts: [], met: [], foes: [], diary: [], deck: [], area: 'gp', pos: null, saved: 0, best: 0, packs: [], rides: [], ride: null, bag: [], coins: 0, energy: 100, inkBoost: 0, caught: {}, home: { fish: [], bugs: [], plush: [], slots: {}, wall: 'cream', floor: 'oak' }, time: 540, day: 1, fam: {}, cond: {}, today: {}, aiChat: true });
@@ -80,7 +87,7 @@
     return area === 'home' && pos && window.FAM ? FAM.homePosition(pos) : pos;
   }
   function save() {
-    if (drill || bakeryTest) return;
+    if (sejongTest || drill || bakeryTest) return;
     if(nightTest){ if(S.night)NIGHT.remember(S.night); return; }
     // 꿈속에서 얻은 임시 장비, 레벨과 좌표는 모험 저장에 넣지 않는다.
     if(nightBase){
@@ -501,6 +508,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   const E = EN.E;
   let enterCooldown = 0;
   async function enterArea(id, spawn, pos) {
+    if(sejongTest&&id!=='sejong')return leaveSejongTest();
     const A = PK.areas[id]; if (!A) return;
     await fade(true);
     // 일회성 시작 지점을 이미 지나간 저장도 마지막 학습 지점에서 복구한다.
@@ -735,7 +743,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       const kong=E.ents.find(e=>e.kind==='npc'&&e.id==='kong');
       if(kong){at=[kong.x,kong.z];txt='놀이터에서 콩이를 만나자'}
     }
-    el.querySelector('b').textContent=fmt(txt);
+    el.querySelector('b').textContent=(sejongTest?'체험 · 저장 안 됨  /  ':'')+fmt(txt);
     if (EN.mode === 'explore' && E.marker) EN.setMarker(at ? at[0] : null, at ? at[1] : null);
   }
   function updateHud() { const n = $('#hudStats'); if (n) n.textContent = `Lv ${S.lv} · 한자 ${S.learned.length}/${D.ORDER.length} · 잎 ${Object.values(S.leaves || {}).reduce((a, b) => a + b.length, 0)} · 기운 ${typeof S.energy === 'number' ? Math.round(S.energy) : 100}${S.cond && S.cond.well > 0 ? ' · 컨디션 최고' : S.cond && S.cond.full > 0 ? ' · 든든' : ''}${window.FAM && S.flags.p_done ? ' · ' + (window.SKY ? window.SKY.weekday().ch + '요일 ' : '') + (window.SKY && S.area !== 'home' && S.area !== 'arcade' ? window.SKY.icon() + ' ' : '') + window.FAM.clockText(S) : ''}`; }
@@ -817,7 +825,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     syncPocket();
     if (window.LIFE) window.LIFE.battleStart();
     $('#ehps').innerHTML = '';
-    B.en.forEach((e, i) => { e.obj = EN.BT.foes[i]; if (!S.foes.includes(e.id)) S.foes.push(e.id); const bar = document.createElement('div'); bar.className = 'ehp'; bar.innerHTML = `<div class="nm">${esc(e.name)} <span class="el" style="background:${D.EL_COL[e.el]}">${e.el}</span></div><div class="bar"><i></i></div><div class="sts"></div>`; bar.onclick = () => pickTarget(i); $('#ehps').appendChild(bar); e.bar = bar; });
+    B.en.forEach((e, i) => { e.obj = EN.BT.foes[i]; if (!S.foes.includes(e.id)) S.foes.push(e.id); const bar = document.createElement('div'); bar.className = e.id==='sjCloud'?'ehp sjCloudHp':'ehp'; bar.innerHTML = `<div class="nm">${esc(e.name)} <span class="el" style="background:${D.EL_COL[e.el]}">${e.el}</span></div><div class="bar"><i></i></div><div class="sts"></div>`; bar.onclick = () => pickTarget(i); $('#ehps').appendChild(bar); e.bar = bar; });
     $('#bui').hidden = false; $('#cards').innerHTML = '';
     AU.music(def.id === 'c6boss' ? 'final' : def.boss ? 'boss' : 'battle');
     await fade(false);
@@ -1405,6 +1413,12 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
     const apply = () => { S.autoLines=$('#sRead',m).checked; if ($('#sAi', m)) S.aiChat = $('#sAi', m).checked; const br = $('input[name=sbr]:checked', m); if (br) { S.brush = br.value; applyBrush(); } const nm = $('#setName', m).value.trim(); if (nm) S.name = nm.slice(0, 8); S.diff = ($('input[name=sdf]:checked', m) || {}).value || S.diff; S.bgm = $('#sBgm', m).checked; S.sfx = $('#sSfx', m).checked; if ($('#sVoice', m)) S.voice = $('#sVoice', m).checked; AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx); if (!S.voice) hush(); save(); updateQuest(); };
     $('#stX', m).onclick = () => { apply(); AU.play('click'); closeModal(m); };
     $('#stOk', m).onclick = () => { apply(); AU.play('click'); closeModal(m); };
+    if(sejongTest){
+      $('#stTitle',m).textContent='체험 끝내기';
+      $('#stTitle',m).onclick=leaveSejongTest;
+      $('#stPlayers',m).hidden=true;
+      return;
+    }
     $('#stTitle', m).onclick = () => { apply(); AU.play('click'); closeModal(m); save(); location.reload(); };
     $('#stPlayers', m).onclick = () => { apply(); AU.play('click'); closeModal(m); save(); try { localStorage.setItem(BASEKEY + ':players', '1'); } catch (e) { } location.reload(); };
   }
@@ -1412,9 +1426,9 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   const menuBtn = $('#hMenu'), menuBox = $('#hbtns');
   function setMenu(open, quiet) {
     if (open && E.heroPose === 'lie') E.onStand();
-    menuBox.classList.toggle('closed', !open); menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); menuBtn.querySelector('span').textContent = open ? '닫기' : '메뉴'; if (open) menuBtn.classList.remove('has-dot'); try { localStorage.setItem('hanja-menu', open ? '1' : '0'); } catch (e) { } if (!quiet) AU.play('click'); }
+    menuBox.classList.toggle('closed', !open); menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); menuBtn.querySelector('span').textContent = open ? '닫기' : '메뉴'; if (open) menuBtn.classList.remove('has-dot'); if(!sejongTest)try { localStorage.setItem('hanja-menu', open ? '1' : '0'); } catch (e) { } if (!quiet) AU.play('click'); }
   menuBtn.onclick = () => setMenu(menuBox.classList.contains('closed'));
-  try { setMenu(localStorage.getItem('hanja-menu') === '1', true); } catch (e) { setMenu(false, true); }
+  try { setMenu(!sejongTest && localStorage.getItem('hanja-menu') === '1', true); } catch (e) { setMenu(false, true); }
   addEventListener('keydown', e => { if (!S.night && e.code === 'KeyQ' && EN.mode === 'explore' && !E.camLook && !depth && !e.target.closest?.('input,textarea') && ov.hidden) setMenu(menuBox.classList.contains('closed')); });
   // 새 소식 표시: 메뉴가 접혀 있으면 메뉴 단추에도 빨간 점
   function notify(id) { const b = $('#' + id); if (b) b.classList.add('has-dot'); if (menuBox.classList.contains('closed')) menuBtn.classList.add('has-dot'); }
@@ -1445,7 +1459,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
         : `<div class="pslot empty"><button class="pmain" type="button" data-new="${n}"><span class="plus">+</span><b>${n}번 자리</b><small>새 주인공 만들기</small></button></div>`; }).join('');
     const m = modal(`<div class="mcard players" role="dialog" aria-label="플레이어 고르기" style="width:min(760px,calc(100vw - 24px))"><button class="btn sm mclose" type="button" data-x>닫기</button><h2>누가 모험할까요?</h2><p class="note">플레이어마다 이름, 진행, 가방, 우리 집 꾸미기가 따로 저장돼요.</p><div class="pslots">${cards}</div></div>`);
     m.querySelector('[data-x]').onclick = () => { AU.play('click'); closeModal(m); };
-    if (window.ADVENTURE_PREVIEW && !drill && !nightTest && !bakeryTest) {
+    if (window.ADVENTURE_PREVIEW && !sejongTest && !drill && !nightTest && !bakeryTest) {
       const copy = document.createElement('button');
       copy.className = 'btn sm gold transfer'; copy.textContent = '기록 옮기기';
       m.querySelector('.note').replaceWith(copy);
@@ -1555,6 +1569,23 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
     }
     if (D.ORDER.some(ch => !D.HANJA[ch].readOnly && !window.HANJA_STROKES[ch]?.strokes?.length)) {
       $('#loading').textContent = '획순 자료를 열지 못했어요. 한 파일로 만든 모험판이나 게임 주소를 열어 주세요.';
+      return;
+    }
+    if(sejongTest){
+      const final=new URLSearchParams(location.search).get('stage')==='final';
+      const flags={p_done:1,'tr:intro':1,c1done:1,join_bulssi:1};
+      if(final)Object.assign(flags,{sjStump:1,sjWell:1,sjBoat:1});
+      Object.assign(S,{name:'하람',area:'sejong',lv:5,day:1,time:1030,diff:'normal',flags,
+        party:['bulssi'],learned:[...'一大火力水心止木山土'],deck:[...'一大火力水心止木山土']});
+      Object.assign(GEAR.ensure(S).stock,{ink:2,peach:2});
+      applyGender();LIFE.ensure();
+      document.title='세종시 체험 · 한자 마법 대모험';
+      const exit=$('#hExit');
+      exit.title='체험을 끝내고 처음 화면으로';exit.setAttribute('aria-label',exit.title);
+      exit.querySelector('span').textContent='체험 끝';
+      $('#loading').hidden=true;checkRotate();
+      await enterArea('sejong','start',final?[0,-17.9]:null);
+      if(E.exitSpot)E.exitSpot.data.label='체험 끝내기';
       return;
     }
     if (bakeryTest) { $('#loading').hidden=true; BAKERY.open(true); return; }

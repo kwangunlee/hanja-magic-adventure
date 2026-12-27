@@ -64,20 +64,53 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     console.log('동선 확인',badPaths);assert.deepEqual(badPaths,[]);
     await visit('sjStage');await pick('ok');
     for(const id of ['sjStump','sjWell','sjBoat']){
-      await visit(id);await pick('next');await pick('1');await pick('0');await pick('read');
-      await pick(id==='sjStump'?'sjBoat':'sjStump');await pick(id);await pick('ok');
+      if(id==='sjWell'){
+        await p.waitForSelector('[data-sj="next"]',{timeout:18000});
+        assert.equal(await p.evaluate(()=>ENGINE.nearest()?.id),id);
+      }else await visit(id);
+      await pick('next');await pick('1');await pick('0');await pick('read');
+      await pick(id==='sjStump'?'sjBoat':'sjStump');await pick(id);
+      await pick(id==='sjStump'?'guide':'ok');
       assert((await state()).flags[id]);
       console.log('결말과 뜻',id);
-      if(id==='sjStump'){
-        await load('sejong');await visit(id);await pick('play');await pick('next');await pick('0');await pick('read');await pick(id);await pick('ok');
-        assert.equal((await state()).coins,original.coins+3);
+      if(id==='sjWell'){
+        await load('sejong');await visit('sjStump');await pick('play');await pick('next');await pick('0');await pick('read');await pick('sjStump');await pick('ok');
+        assert.equal((await state()).coins,original.coins+6);
       }
     }
     await visit('sjNut');await tap('[data-confirm]');await tap('[data-time="1"]');await tap('[data-confirm]');await pick('more');await pick('same');await pick('ok');
     assert((await state()).flags.sjNut);console.log('조삼모사 성공');
     await visit('sjStudy');await pick('7');await pick('pairs');
     for(let i=0;i<4;i++){await tap('[data-ch="'+i+'"]');await tap('[data-read="'+i+'"]')}
-    await pick('again');await pick('6');await pick('route');
+    // 한 판에서 익힌 글자를 새로운 낱말에서도 찾고 힌트 뒤의 재시도와 보상을 확인한다.
+    await pick('apply');
+    const solve=async(wrong=false)=>{
+      const letter=await p.textContent('.sjSentence u');
+      const sentence=await p.textContent('.sjSentence');
+      const ch=letter==='지'?(sentence.includes('폐지')?'紙':'地'):'春夏秋冬天入出字休旗'['춘하추동천입출자휴기'.indexOf(letter)];
+      assert(ch,sentence);
+      const options=p.locator('.sjApply footer button');
+      if(wrong)await options.filter({hasNotText:ch}).first().tap();
+      await options.filter({hasText:ch}).tap();
+      await p.locator('.sjApply h2').filter({hasText:ch}).waitFor();
+      await pick('ok');return ch;
+    };
+    const coinsBefore=(await state()).coins;
+    const retry=await solve(true);await solve();await solve();await pick('ok');
+    assert.equal((await state()).sjRecall[retry],-1);assert.equal((await state()).coins,coinsBefore+2);
+    await pick('close');await load('sejong');
+    if(await p.getAttribute('#hMenu','aria-expanded')!=='true'){await tap('#hMenu');await p.waitForTimeout(350)}
+    await tap('#hQuest');await tap('[data-learn]');await pick('7');await pick('apply');
+    assert.equal(await solve(),retry);
+    assert.equal((await state()).coins,coinsBefore+3);
+    await pick('close');await pick('close');
+    await tap('[data-tale="sjStump"]');await pick('try');
+    const wrong=p.locator('.sjChoices footer button:not([data-sj="sjStump"])').first();
+    await wrong.tap();await pick('sjStump');await pick('ok');
+    assert.equal((await state()).coins,coinsBefore+3);
+    await tap('#qX');
+    console.log('수첩 오답·새 문장 재시도·보상·다른 맥락에서 성어 쓰기 통과');
+    await visit('sjStudy');await pick('6');await pick('route');
     for(let i=0;i<4;i++){
       const text=await p.textContent('.sjLine');
       const words=['조식','야경','주간','양지','근처','원거리','속도','통로','개장','공원','가로수','태양'];
@@ -123,11 +156,14 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     await visit('sjStage');await pick('sjStump');await pick('ok');
     await visit('sjStage');await pick('sjWell');await pick('ok');
     assert.equal((await state()).coins,prize+2);
+    await visit('sjStage');await pick('sjBoat');await pick('ok');
+    await visit('sjStage');await pick('sjNut');await pick('ok');
+    assert.equal((await state()).coins,prize+2);
     await ready('sejong');await tap('#hExit');await ready('gp');await load('gp');
     assert.deepEqual(await others(),keep);
     const final=await state();
     assert.equal(final.otter.heart,27);assert.deepEqual(final.learned,original.learned);
-    assert.equal(final.sjRound,2);assert.equal(final.flags.sjWon,1);
+    assert.equal(final.sjRound,4);assert.equal(final.flags.sjWon,1);
     assert.deepEqual(errors,[]);console.log('PASS',kind,'무대·재방문·귀환·저장 복구·다른 칸 및 가족판 보존');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

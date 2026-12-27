@@ -276,5 +276,112 @@
       }
     });
   }
-  window.LAKE_ART={festival,illustrate,stall,bus,text,group,grove,well,ship,hall,skyline,cloud,reduce};
+  // 공연장의 뒷막. 그림은 한 번만 만들고, 앞쪽 난간·등불·관객은 실제 무대에 놓는다.
+  let curtain;
+  function lakeAtDusk(){
+    if(curtain)return curtain;
+    const paper=document.createElement('canvas'),W=2048,H=448;
+    paper.width=W;paper.height=H;
+    const q=paper.getContext('2d'),rnd=WORLD.rng(123);
+    const rect=(x,y,w,h,c)=>{q.fillStyle=c;q.fillRect(x,y,w,h)};
+    const dot=(x,y,r,c)=>{q.fillStyle=c;q.beginPath();q.arc(x,y,r,0,Math.PI*2);q.fill()};
+    const grad=(a,b,stops)=>{
+      const g=q.createLinearGradient(0,a,0,b);
+      stops.forEach(([k,c])=>g.addColorStop(k,c));return g;
+    };
+    rect(0,0,W,H,grad(0,341,[[0,'#141939'],[.39,'#26376a'],[.67,'#87659a'],[.88,'#f39586'],[1,'#ffd997']]));
+    for(let i=0;i<370;i++)dot(W*rnd(),294*rnd(),rnd()*1.45,'#fff4c4ae');
+    const moon=934;
+    const halo=q.createRadialGradient(moon,245,21,moon,245,108);
+    halo.addColorStop(0,'#ffeebd9f');halo.addColorStop(1,'#ffddaa00');
+    dot(moon,245,108,halo);dot(moon,245,26,'#ffebb9');dot(moon-2,242,23,'#fffce1');
+    for(let i=0;i<58;i++){
+      const x=rnd()*W,y=204+rnd()*105;
+      rect(x,y,10+rnd()*100,1+rnd()*3,'#ffdbbc55');
+    }
+    for(let j=0;j<2;j++){
+      q.beginPath();q.moveTo(0,351);
+      for(let x=0;x<=W;x+=4)q.lineTo(x,292+j*24+Math.sin(x*.023+j)*13+Math.cos(x*.041+j)*8);
+      q.lineTo(W,351);q.fillStyle=j?'#3e4776':'#765780';q.fill();
+    }
+    for(let x=0;x<W;x+=20+rnd()*17){
+      const h=(.32+.68*Math.min(1,Math.abs(x-990)/330))*(24+rnd()*89);
+      const w=18+rnd()*21;
+      rect(x,340-h,w,h,'#263b61');rect(x,340-h,w*.29,h,'#42527c');
+      if(h>80)rect(x+w*.5,333-h,2,9,'#ffe288');
+      for(let y=345-h;y<334;y+=8)for(let k=3;k<w-4;k+=7){
+        if(rnd()<.66)rect(x+k,y,4,3,rnd()>.48?'#ffce87':'#84c6cf');
+      }
+    }
+    rect(0,340,W,108,grad(340,H,[[0,'#cf858f'],[.28,'#5d6693'],[1,'#174363']]));
+    for(let i=0;i<1250;i++){
+      const x=rnd()*W,y=rnd()*105;
+      const gold=Math.abs(x-moon)<15+y*.49&&rnd()<.84;
+      rect(x,341+y,3+rnd()*(10+y*.1),rnd()*2+.55,gold?'#ffe4a6':'#add4e844');
+    }
+    for(let i=0;i<65;i++){
+      const y=rnd()*76;
+      rect(moon+(rnd()-.5)*(25+y)-10,342+y,rnd()*22+3,1.8,'#fff3c1be');
+    }
+    // 호수를 비스듬히 건너는 둥근 보행교와 불빛
+    for(const k of [-1,1]){
+      q.beginPath();q.moveTo(468,340);
+      q.bezierCurveTo(690,287+31*k,1360,287+31*k,1570,340);
+      q.lineWidth=7;q.strokeStyle='#183754';q.stroke();
+      q.lineWidth=2;q.strokeStyle=k<0?'#ffd583':'#79d9c7';q.stroke();
+    }
+    for(let x=0;x<W;x+=20){
+      if(x>554&&x<1500){
+        const a=(x-1019)/551,y=340-62*(1-a*a);
+        rect(x,y,1,44*(1-a*a),'#ffdca08a');
+        dot(x,y,2,'#fff8b4');
+        if(x%120===0)rect(x-2,y+44*(1-a*a),5,351-y-44*(1-a*a),'#233b57');
+      }
+    }
+    curtain=new T.CanvasTexture(paper);curtain.encoding=T.sRGBEncoding;
+    return curtain;
+  }
+  function theater(scene){
+    const back=new T.Mesh(geo('sj-curtain',()=>new T.PlaneGeometry(1,1)),
+      new T.MeshBasicMaterial({map:lakeAtDusk(),fog:false,toneMapped:false}));
+    back.position.z=-5.8;scene.add(back);
+    const rail=group(scene,0,0,-4.86);
+    batch(rail,'sj-orchestra',q=>{
+      for(let i=-12;i<=12;i++){
+        const x=i*.96;
+        box(q,'#474266',x,.27,0,.118,.54,.133);
+        if(i%3!==0)continue;
+        const c=i%2?'#fc8564':'#ffc763';
+        disc(q,ink,x,.55,0,.135,.13);
+        ball(q,c,x,.79,0,.191,.23,.191);
+        disc(q,wood,x,1.024,0,.125,.065);
+        ball(q,sand,x,.8,.131,.081,.13,.08);
+      }
+      for(const y of [.17,.49])box(q,wood,0,y,0,24,.094,.1);
+      box(q,gold,0,.54,0,24,.025,.11);
+    });
+    const guests=[puppet(scene,false),puppet(scene,true)];
+    guests.forEach((v,i)=>{v.scale.setScalar(.71);v.position.set(i?6.4:-6.5,.05,-3.7);v.rotation.y=i?-.56:.56});
+    const light=[];
+    for(const k of [-1,1]){
+      const b=group(scene,k*7.44,0,-3.51);
+      batch(b,'sj-moonLamp',q=>{
+        disc(q,ink,0,1.5,0,.077,3.04);
+        disc(q,gold,0,2.06,0,.41,.125);
+        disc(q,red,0,2.62,0,.44,1.04);
+        disc(q,gold,0,3.19,0,.48,.128);
+        for(let i=-2;i<=2;i++)disc(q,'#ffad57',0,2.63+.179*i,0,.448,.042);
+      });
+      for(let j=0;j<8;j++){
+        const spark=ball(scene,'#ffe6a4',k*(.75+.83*j),.6,-4.47,.033);
+        light.push(spark);
+      }
+    }
+    if(!reduce)scene.userData.sjAnimate=t=>{
+      guests.forEach((v,i)=>{v.position.y=.05+.25*Math.pow(Math.max(0,Math.sin(3*t+i*2)),2);v.rotation.z=.11*Math.sin(3*t+i*2)});
+      light.forEach((o,i)=>{o.position.y=.58+((t*.38+i*1.754)%2.5);o.scale.setScalar(.02+.019*Math.sin(3*t+i))});
+    };
+    return back;
+  }
+  window.LAKE_ART={theater,festival,illustrate,stall,bus,text,group,grove,well,ship,hall,skyline,cloud,reduce};
 })();

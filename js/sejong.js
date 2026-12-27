@@ -22,9 +22,9 @@
       quiz:['우리 반에서 제일 빠르니 세계에서 가장 빠르다고 믿는 친구','동네에 눈이 안 오니까 세상엔 눈이 없다고 말하는 아이','우리 집 김치만 먹어 보고 모든 김치가 맵다고 하는 친구']},
     {id:'sjBoat',at:[-4.6,-4],place:'호수 나루',title:'칼을 떨어뜨린 뱃사람',name:'각주구검',word:'刻舟求劍',
       read:['새길 각','배 주','구할 구','칼 검'],literal:'배에 표시를 새겨 물에 빠뜨린 칼을 찾는다.',
-      intro:'찰랑! 뱃사람이 칼을 물에 빠뜨렸어. 그런데 배 옆에 가위표만 슥슥 새기더니 팔짱을 꼈어.',
-      line:'“나중에 여기서 찾으면 돼!” 그사이 배는 빨간 깃발을 지나 파란 깃발 앞까지 갔어. 칼은 호수 바닥에 가라앉았지.',
-      ask:'구조대에 어디를 알려 줘야 할까?',answers:['처음 빠진 빨간 깃발 옆','지금 배의 가위표 아래','배를 묶을 다음 나루'],
+      intro:'빨간 깃발 앞에서 풍덩! 뱃사람이 칼을 빠뜨렸어. 배 옆에 가위표만 슥슥 새기더니 팔짱을 꼈지.',
+      line:'“나중에 여기서 찾으면 돼!” 배는 벌써 파란 깃발 앞까지 갔어. 칼은 호수 바닥에 가라앉았지.',
+      ask:'구조대에 어디를 알려 줘야 할까?',answers:['빨간 깃발 앞','파란 깃발 앞'],
       hint:'배와 가위표는 같이 움직였어. 호수 바닥의 칼도 배를 따라왔을까?',
       ending:'구조대가 빨간 깃발 아래에서 칼을 건졌어. 뱃사람은 머리를 긁적였지. “가위표는 배를 탔는데 칼은 못 탔구나!”',
       meaning:'상황이 달라졌는데도 옛 방법만 고집하는 모습이야.',
@@ -33,7 +33,8 @@
   const monkey={id:'sjNut',at:[5,-4],place:'원숭이 간식집',name:'조삼모사',word:'朝三暮四',
     read:['아침 조','석 삼','저물 모','넉 사'],literal:'아침에 세 개, 저녁에 네 개.',
     ending:'아침에 네 개를 준다고 하자 원숭이들은 폴짝폴짝 신이 났어. 그런데 하루에 받은 도토리는 여전히 일곱 개였지.',
-    meaning:'눈앞의 차이만 보고, 전체는 달라지지 않은 걸 알아차리지 못하는 모습이야.'};
+    meaning:'눈앞의 차이만 보고, 전체는 달라지지 않은 걸 알아차리지 못하는 모습이야.',
+    quiz:['아침 3개, 저녁 4개인 간식을 아침 4개, 저녁 3개로 바꿨더니 더 받는다고 좋아하는 친구','스티커를 오늘 2장, 내일 3장 대신 오늘 3장, 내일 2장 받으면 더 많다고 믿는 아이','오늘 4쪽, 내일 2쪽 읽을 책을 오늘 2쪽, 내일 4쪽으로 바꾸고 읽을 양이 줄었다고 기뻐하는 친구']};
   const study={id:'sjStudy',at:[0,6.8],place:'한자 놀이터'};
   const stage={id:'sjStage',at:[0,-18.3],place:'수상 무대'};
   const open=s=>!!s.flags.c1done&&!s.night;
@@ -67,10 +68,20 @@
     props:{sjSolid:o=>{const v=new T.Group();v.userData.box=[o.w,o.d];return v}},
     extend:{gp:{spawns:{sejong:[39.5,-2.8,Math.PI]},spots:s=>open(s)?[point('sjBus',39.5,-1.45,'챕터 2 · 세종시 버스','sjBus')]:[]}}});
   DATA.ENEMIES.sjCloud={name:'먹구름 단장',el:'水',hp:136,atk:7,xp:34,boss:true,fly:true,lines:['뒷이야기는 안 돼!','내가 결말을 지킬 거야!']};
+  function destination(s){
+    if(!s.flags.sjWon)return tales.find(t=>!s.flags[t.id])||stage;
+    return !s.flags.sjNut?monkey:stage;
+  }
+  function guide(t){
+    const ent=entity(t.id);
+    if(!ent||E.area.id!=='sejong')return;
+    E.target={x:ent.x,z:ent.z,ent,guide:true};
+  }
   function objective(s){
-    const target=tales.find(t=>!s.flags[t.id])||stage;
-    return {t:s.flags.sjWon?'축제 성공! 무대에서 오늘의 이야기 풀기':target===stage?'다리를 건너 수상 무대에 올라가자':'이야기 '+known(s).length+'/3 · '+target.place+'에 가 보자',
-      at:{sejong:target.at}};
+    const target=destination(s);
+    return {t:s.flags.sjWon?(target===monkey?'보너스 도장 · 원숭이 간식집에 가 보자':
+      s.sjQuizDay===(s.day||1)?'축제 성공! 자유 탐험 · 나가기로 귀환':'수상 무대 · 오늘의 이야기 풀기'):target===stage?'다리를 건너 수상 무대에 올라가자':'이야기 '+known(s).length+'/3 · '+target.place+'에 가 보자',
+      at:{sejong:s.flags.sjWon&&s.flags.sjNut&&s.sjQuizDay===(s.day||1)?null:target.at}};
   }
   const entity=id=>E.ents.find(e=>e.id===id&&e.kind==='spot');
   let lamps=[];
@@ -97,6 +108,14 @@
     const stump=A.group(scene,-9,.05,3),well=A.group(scene,9,.06,3),boat=A.group(scene,-5,0,-8.3);
     const rabbit=A.grove(stump),frog=A.well(well);A.ship(boat);
     const band=A.group(scene,0,0,-21.6);A.hall(band);
+    const papers=tales.map((_,i)=>{
+      const paper=A.group(band,2.25*(i-1),i===1?3.55:2.98,.1);
+      M.put(paper,M.BOX(.8,.98,.09,'#ffb043'),[0,0,0]);
+      M.put(paper,M.BOX(.69,.85,.1,'#fff2ba'),[0,0,.02]);
+      for(const y of [.19,.04,-.11])M.put(paper,M.BOX(.43,.046,.03,'#95422b'),[0,y,.086]);
+      M.put(paper,M.BOX(.117,.117,.03,'#cb4133'),[.17,-.28,.086]);
+      return paper;
+    });
     const boss=A.cloud();M.put(band,boss,[0,.62,.85],1.4);
     const wave=[];
     for(let i=0;i<14;i++){
@@ -111,7 +130,7 @@
       const halo=new T.Mesh(M.geo('sj-line',()=>new T.RingGeometry(.91,1.03,48)),new T.MeshBasicMaterial({color:'#90fbff',side:T.DoubleSide}));
       halo.rotation.x=-Math.PI/2;halo.position.set(x,.09,z);scene.add(halo);
       const badge=A.text(scene,t.place,x,t===stage?2.24:3.52,z-1.5,3.35);
-      en.obj=badge;lamps.push({t,badge,halo});
+      en.obj=badge;en.tapLabel=badge;lamps.push({t,badge,halo});
     }
     illuminate(s);
     const timer=A.group(scene);
@@ -122,6 +141,10 @@
         badge.visible=dist>2.65 && dist<16;
       }
       if(A.reduce)t=1;
+      papers.forEach((paper,i)=>{
+        paper.visible=!!s.flags[tales[i].id];paper.rotation.z=.13*Math.sin(t*1.52+i);
+        paper.position.y=(i===1?3.74:3.13)+.12*Math.sin(t*1.72+i);
+      });
       rabbit(t);frog(t);
       boat.position.set(-6+1.7*Math.sin(t*.48),.06+.08*Math.sin(t*1.9),-8.72);
       boat.rotation.z=.06*Math.sin(t*1.5);boat.rotation.y=.14*Math.cos(t*.48);
@@ -152,9 +175,20 @@
     for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
     return a;
   };
-  function detail(t,first){
-    return panel(t.name+(first?' · 이야기 도장 +1':''),glyphs(t)+`<p>${t.literal}</p><p class="sjNote">${t.meaning}</p>`,
-      first?[['ok','동전 3개 · 다음 장소로']]:[['play','이야기 다시 보기'],['ok','돌아가기']]);
+  const scraps=[
+    '종이 뒤에 단장의 낙서가 있어. “오늘도 객석이 꽉 찼다!”',
+    '눈물 자국 아래에 적혀 있어. “그런데 끝이라고 말하면…”',
+    '세 장을 잇자 마지막 줄이 보여. “다들 집에 가 버리잖아.”'
+  ];
+  async function detail(t,first){
+    const s=G().S,n=known(s).length,next=destination(s);
+    if(!first)return panel(t.name,glyphs(t)+'<p>'+t.literal+'</p><p class="sjNote">'+t.meaning+'</p>',
+      [['play','이야기 다시 보기'],['ok','돌아가기']]);
+    const line=scraps[n-1];
+    const name='결말 '+n+'/3 · 동전 +3';
+    const go=await panel(t.name+' · '+name,glyphs(t)+'<p class="sjNote">'+t.meaning+'</p>'+
+      '<p class="sjScrap">'+line+'</p>',[['guide',next.place+'까지 걷기'],['ok','직접 갈게']],'sjPrize');
+    if(go==='guide')guide(next);
   }
   async function story(t){
     const g=G(),s=g.S,first=!s.flags[t.id];
@@ -163,7 +197,9 @@
     if(await panel(t.title,scene+`<p>${t.intro}</p><p class="sjLine">${t.line}</p>`,[['next','어떻게 될까?']],'sjStory')!=='next')return;
     let options=list(t.answers.map((a,i)=>[String(i),a])),hint='';
     while(true){
-      const pick=await panel(t.ask,scene+`<p class="sjLine">${hint||t.line}</p>`,options,'sjStory');
+      const boat=t.id==='sjBoat';
+      const pick=await panel(t.ask,scene+`<p class="sjLine">${hint||t.line}</p>`,
+        boat?options.slice().sort((a,b)=>Number(a[0])-Number(b[0])):options,boat?'sjStory sjFlags':'sjStory');
       if(pick==='close')return;
       if(pick==='0')break;
       hint=t.hint;options=options.filter(([v])=>v!==pick);
@@ -203,10 +239,11 @@
     await panel('조삼모사'+(first?' · 동전 +3':''),glyphs(monkey)+`<p>${monkey.ending}</p><p class="sjNote">${monkey.meaning}</p>`,[['ok','공원으로']]);
   }
   async function daily(){
-    const g=G(),s=g.S,day=s.day||1,round=Number.isSafeInteger(s.sjRound)&&s.sjRound>=0?s.sjRound%9:0;
-    const t=tales[round%3],example=t.quiz[Math.floor(round/3)%3];
+    const g=G(),s=g.S,day=s.day||1,round=Number.isSafeInteger(s.sjRound)&&s.sjRound>=0?s.sjRound:0;
+    const pool=s.flags.sjNut?[...tales,monkey]:tales;
+    const t=pool[round%pool.length],example=t.quiz[Math.floor(round/pool.length)%3];
     let hint='';
-    const options=list(tales.map(u=>[u.id,u.name]));
+    const options=list(pool.map(u=>[u.id,u.name]));
     while(true){
       const pick=await panel('이럴 때 무슨 말이 어울릴까?',`<p class="sjLine">${example}</p><p>${hint||'세종시 오늘의 한마디 · 하루 한 번 동전 2개'}</p>`,options);
       if(pick==='close')return;
@@ -215,7 +252,7 @@
     }
     const fresh=s.sjQuizDay!==day;
     if(fresh){s.sjQuizDay=day;s.coins=(s.coins||0)+2}
-    s.sjRound=(round+1)%9;g.save();g.updateHud();g.AU.play('learn');
+    s.sjRound=(round+1)%(pool.length*3);g.save();g.updateHud();g.AU.play('learn');
     await panel(t.name+(fresh?' · 동전 +2':''),glyphs(t)+'<p>'+t.meaning+'</p>',[['ok','돌아가기']]);
   }
   async function festival(){
@@ -223,11 +260,11 @@
     if(s.flags.sjWon)return daily();
     if(!complete(s)){
       const next=objective(s);
-      await panel('무대에 결말이 필요해!',`<p>단장이 이야기의 뒷장을 삼켰어. 세 곳에서 결말을 찾고 돌아와 줘.</p><p class="sjNote">${next.t}</p>`,[['ok','찾으러 가기']]);return;
+      await panel('무대에 결말이 필요해!',`<p>세 이야기의 결말이 지워져 공연을 할 수 없어. 빈 페이지에 알맞은 결말을 찾아줘.</p><p class="sjNote">${next.t}</p>`,[['guide',destination(s).place+'까지 걷기'],['ok','직접 갈게']]).then(v=>{if(v==='guide')guide(destination(s))});return;
     }
-    const v=await panel('먹구름 단장의 비밀',`<p>단장의 갓에서 세 장의 종이가 팔랑였어. 한 장마다 눈물 자국이 있었지.</p>
+    const v=await panel('먹구름 단장의 비밀',`<p>세 장을 건네자 단장의 갓에서 먹물이 비처럼 쏟아졌어.</p>
       <p class="sjLine">“끝까지 읽으면 다들 집에 가잖아. 마지막 장을 숨기면… 여기 남아 줄 줄 알았어.”</p>
-      <p>엉킨 먹물을 풀어 줘. 전투 중 사자성어를 맞히면 보너스도 받아!</p>`,[['fight','단장 도와주기'],['close','조금 이따가']]);
+      <p>단장을 도와 엉킨 먹물을 풀어 줘. 처음 세 턴에는 ‘성어 맞히기’로 방패, 먹물, 공격 힘을 얻을 수 있어.</p>`,[['fight','단장 도와주기'],['close','조금 이따가']]);
     if(v!=='fight')return;
     await g.run([['battle',{id:'sjFinal',boss:true,enemies:['sjCloud']}],['flag','sjWon']]);
     E.frozen=true;illuminate(s);g.updateQuest();
@@ -250,23 +287,51 @@
     const g=G(),s=g.S;
     if(!open(s)||s.area!=='gp')return;
     if(E.heroPose)E.onStand?.();
-    const v=await panel('챕터 2 · 세종시',A.illustrate(3)+`<p class="sjLine">${known(s).length?objective(s).t:'“결말을 찾습니다!” 세종 호수공원에서 온 초대장이야. 먹구름 단장이 공연 직전에 이야기의 마지막 장을 몽땅 가져갔대.'}</p>
-      <p>관평동 이야기는 그대로 이어져. 언제든 ‘나가기’로 돌아와.</p>`,[['ride','세종시 버스 타기'],['close','다음에']],'sjStory');
+    const v=await panel('챕터 2 · 세종시',A.illustrate(3)+`<p class="sjLine">${known(s).length?objective(s).t:'“토끼가 그루터기에 쿵! 그다음엔… 어?” 세종 호수공원에서 온 초대장이야. 먹구름 단장이 세 이야기의 결말을 지웠대. 직접 결말을 찾아 공연을 열어 주자!'}</p>
+      <p>공원에서 ‘나가기’를 누르면 관평동으로 돌아와.</p>`,[['ride','세종시 버스 타기'],['close','다음에']],'sjStory');
     if(v==='ride')await g.enterArea('sejong','start');
   });
+  async function reviewTale(t,s){
+    const again=await panel(t.name,glyphs(t)+'<p>'+t.literal+'</p><p class="sjLine">'+t.meaning+'</p>',
+      [['try','어떤 상황에 쓸까?'],['close','수첩으로']]);
+    if(again!=='try')return;
+    // 배운 성어 하나만 있어도 문맥으로 연습할 수 있다. 수첩에서는 보상과 일일 횟수를 쓰지 않는다.
+    const others=list([...tales,monkey].filter(u=>u!==t)).slice(0,s.diff==='easy'?1:2);
+    let hint='이 말과 어울리는 장면을 골라 봐.';
+    const examples=list([t,...others]).map(u=>[u.id,list(u.quiz)[0]]);
+    while(true){
+      const id=await panel(t.name+' · 어떤 상황일까?',`<p class="sjLine">${hint}</p>`,examples,'sjChoices');
+      if(id==='close')return;
+      if(id===t.id)break;
+      const u=others.find(o=>o.id===id);
+      hint='그건 '+u.meaning+' 이번에는 '+t.literal;
+      examples.splice(examples.findIndex(o=>o[0]===id),1);
+    }
+    G().AU.play('learn');
+    await panel(t.name+' · 맞았어!',glyphs(t)+'<p>'+examples.find(o=>o[0]===t.id)[1]+'</p><p class="sjNote">'+t.meaning+'</p>',[['ok','수첩으로']]);
+  }
   function journal(m,s){
     if(!open(s))return;
     const row=document.createElement('section');row.className='sjTicket';
     row.innerHTML=`<div><b>챕터 2 · 세종시</b>　${s.flags.sjWon?'축제 완성':'공연 준비 '+known(s).length+' / 3'}</div>
-      <div>${s.area==='gp'?'<button type="button" data-bus>세종시 버스 타기 ›</button>':s.area==='sejong'?objective(s).t:'관평동 서예 학원 옆에서 출발해요'}
+      <div>${s.area==='gp'?'<button type="button" data-bus>세종시 버스 타기 ›</button>':s.area==='sejong'?'<button type="button" data-guide>'+destination(s).place+'까지 걷기 ›</button>':'관평동 서예 학원 옆에서 출발해요'}
       </div><div><button type="button" data-learn>한자 놀이터 · 7급 ${SJ_STUDY.count(s,7)} / 6급 ${SJ_STUDY.count(s,6)}</button>
       </div><div>사자성어 ${stamps(s).length}/4　${stamps(s).map(t=>`<button type="button" data-tale="${t.id}">${t.name}</button>`).join('')}</div>`;
-    row.onclick=e=>{
-      if(e.target.hasAttribute('data-learn'))SJ_STUDY.play(panel,true).then(()=>{row.remove();journal(m,s)});
-      if(e.target.hasAttribute('data-bus')){G().closeModal(m);SPOT_FN.sjBus()}
-      if(e.target.dataset.tale){
-        const t=stamps(s).find(t=>t.id===e.target.dataset.tale);
-        panel(t.name,glyphs(t)+'<p>'+t.literal+'</p><p class="sjLine">'+t.meaning+'</p>',[['close','수첩으로']]);
+    row.onclick=async e=>{
+      if(E.frozen||G().depth||!m.isConnected||document.querySelector('.sjPaper'))return;
+      if(e.target.hasAttribute('data-guide')){G().closeModal(m);guide(destination(s));return}
+      if(e.target.hasAttribute('data-bus')){G().closeModal(m);SPOT_FN.sjBus();return}
+      const study=e.target.hasAttribute('data-learn');
+      const tale=stamps(s).find(t=>t.id===e.target.dataset.tale);
+      if(!study&&!tale)return;
+      E.frozen=true;E.target=null;E.vx=E.vz=0;
+      m.inert=true;
+      try{
+        if(study)await SJ_STUDY.play(panel,true);
+        else await reviewTale(tale,s);
+      }finally{
+        E.frozen=!!G().depth;m.inert=false;
+        if(study&&m.isConnected){row.remove();journal(m,s)}
       }
     };
     m.querySelector('h2').after(row);
@@ -291,7 +356,7 @@
     plan.querySelector('small')?.remove();
     hint.after(choice);
     choice.onclick=async()=>{
-      if(!document.querySelector('#ov').hidden||b.sjSolved===b.turn)return;
+      if(!document.querySelector('#ov').hidden||b.sjSolved===b.turn||!choice.isConnected)return;
       const opts=list(tales.map(u=>[u.id,u.name]));
       let clue=call[1];
       while(true){

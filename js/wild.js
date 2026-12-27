@@ -243,7 +243,7 @@
     const wm = new T.InstancedMesh(ring, new T.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }), 40); wm.frustumCulled = false; wm.renderOrder = 3;
     const z0 = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 40; i++) wm.setMatrixAt(i, z0); s.add(wm); wake = { wm, life: new Float32Array(40), xz: new Float32Array(80), sc: new Float32Array(40), i: 0, m4: new T.Matrix4() };
     const add = (id, obj, st) => { obj.userData.h = { otter: 0.5, duck: 0.5, heron: 1.5, raccoon: 0.7 }[id]; const shadow=blob(id==='heron'?.3:.35);obj.add(shadow);if(id==='heron')obj.userData.shadow=shadow; s.add(obj); const en = { kind: 'animal', id, x: 0, z: 0, r: id === 'otter' ? 7 : 6, obj, w: st, hidden: true }; obj.visible = false; E.ents.push(en); A.push(en); return en; };
-    add('otter', otterModel(), { st: 'swim', s: (start+end)*.5, dir: 1, lat: 0, t: rnd(3, 6), alarm: 0, wary: 0, y: 0, look: 0, rock: null });
+    add('otter', otterModel(), { st: 'swim', s: (start+end)*.5, dir: 1, lat: 0, t: rnd(3, 6), alarm: 0, safeTime: 0, y: 0, look: 0, rock: null });
     for (let i = 0; i < 3; i++) add('duck', duckModel(), { st: 'swim', s: start+(end-start)*(.15+i*.29), dir: i % 2 ? 1 : -1, lat: (i - 1) * 0.6, t: rnd(2, 5), alarm: 0, y: 0 });
     { const sv = sOf(100.6, 3.5), p = at(sv, -WEST * 1.9); add('heron', HERON.build(), { st: 'stand', newPose:true, s: sv, x: p.x, z: p.z, t: rnd(4, 8), alarm: 0, away: 0, y: 0, face: Math.atan2(-WEST * p.tx, WEST * p.tz) }); }
     { const sv = S0 + (S1 - S0) * 0.7; add('raccoon', raccoonModel(), { st: 'walk', s: sv, dir: 1, lat: WEST * 5.5, t: rnd(3, 6), alarm: 0, y: 0 }); }
@@ -283,15 +283,23 @@
       if (!pres) continue;
       const d = Math.hypot(h.x - en.x, h.z - en.z);
       if (d < 16 && !en.hidden) nearWild = true;
-      // 겁먹음: 뛰거나 탈것으로 달려오면, 너무 가까우면, 두리번거릴 때 움직이면
       if (!busy && !AUTO && !en.hidden) {
-        const lookK = en.id === 'otter' ? (w.st === 'look' || w.look > 0 ? 1 : 0) : 0, lim = en.id === 'otter' ? 12 : 7;
-        let up = 0; if (loud && d < lim) up += 1.4; if (d < (en.id === 'otter' ? 2.6 : 2.0)) up += 1.2; if (lookK && vel > 0.4 && d < 16) up += 1.8 * (w.wary > 0 ? 1.4 : 1);
-        if (en.id === 'otter' && window.OTTER) up *= window.OTTER.calm();
-        w.alarm = Math.max(0, Math.min(1.2, w.alarm + (up ? up * dt : -0.25 * dt)));
+        if (en.id === 'otter') {
+          // 가만히 있거나 천천히 걷거나 물러나면 안심한다. 소음과 거리의 경고는 겹치지 않는다.
+          const approaching = (en.x-h.x)*(E.vx||0) + (en.z-h.z)*(E.vz||0) > 0;
+          let rate = 0;
+          if (!w.safeTime && w.st !== 'dive' && vel > 1.2 && approaching && d < 9) {
+            rate = loud ? .72 : d < 2.6 ? .48 : (w.st === 'look' || w.look > 0) ? .32 : 0;
+            if (window.OTTER) rate *= window.OTTER.calm();
+          }
+          w.alarm = Math.max(0, w.alarm + (rate || -1.1) * dt);
+          w.safeTime = Math.max(0,(w.safeTime || 0)-dt);
+        } else {
+          const up = (loud && d < 7 ? 1.4 : 0) + (d < 2 ? 1.2 : 0);
+          w.alarm = Math.max(0, w.alarm + (up || -.25) * dt);
+        }
         if (w.alarm >= 1 && w.st !== 'flee' && w.st !== 'dive') startle(en, d);
       }
-      if (w.wary > 0) w.wary -= dt;
       ({ otter: otterTick, duck: duckTick, heron: heronTick, raccoon: raccoonTick })[en.id](en, dt, t, d, h);
       if(en.id==='otter'){en.hidden=!!w.under;o.visible=!en.hidden}
       o.position.set(en.x, w.y || 0, en.z);
@@ -306,9 +314,9 @@
   }
   function startle(en, d) {
     if(en.id==='heron'&&!['stand','strike'].includes(en.w.st))return;
-    const w = en.w, g = G(); w.alarm = 0; w.wary = 30; if (en.id === 'otter' && window.OTTER) window.OTTER.onStartle();
+    const w = en.w, g = G(); w.alarm = 0;
     g.AU.play('wind');
-    if (en.id === 'otter') { w.st = 'dive'; w.t = 0; w.flee = true; w.rock = null; if (d < 20) say(en, '첨벙!'); hint('수달이 놀라서 물속으로 숨었어요! 두리번거릴 땐 얼음! 하고 멈춰요.'); }
+    if (en.id === 'otter') { w.st = 'dive'; w.t = 0; w.flee = true; w.rock = null; if (d < 20) say(en, '첨벙!'); hint('잠깐 숨었어요. 하트는 그대로예요!'); }
     else if (en.id === 'heron') { HERON.lift(en,g.E.hero.position,at); if (d < 20) say(en, '푸드덕!'); }
     else { w.st = 'flee'; w.t = 4; w.fdir = w.dir = (Math.random() < 0.5 ? 1 : -1); if (d < 20) say(en, en.id === 'duck' ? '꽥꽥!' : '휙!'); }
   }
@@ -434,8 +442,8 @@
       }
     }else if(pose==='dive'){
       if(w.t===0){
-        w.diveTime=w.flee?4.5:rnd(2.2,3.4);
-        const span=w.flee?rnd(13,17):rnd(3.5,6);
+        w.diveTime=w.flee?2.8:rnd(2.2,3.4);
+        const span=w.flee?rnd(3.25,4.75):rnd(3.5,6);
         const to=diveEnd(w,span);
         const p=waterline(w.s,w.lat);
         w.dive={from:w.s,to,lat:w.lat,dx:en.x-p.x,dz:en.z-p.z,y:w.y};
@@ -451,6 +459,7 @@
       w.under=w.y<-.59;
       u.b.rotation.x=.68*Math.sin(down*Math.PI)-.54*Math.sin(up*Math.PI)-.4*up;
       if(w.t>=w.diveTime){
+        if(w.flee)w.safeTime=8;
         w.under=false;w.flee=false;
         change('look',rnd(1.15,1.85));w.look=w.t;spawnWake(en.x,en.z,1.22);
       }
@@ -537,12 +546,33 @@
     const ot = A.find(a => a.id === 'otter'); const g = G();
     const show = E.area===area && ot && !ot.hidden && ot.obj.visible && Math.hypot(E.hero.position.x - ot.x, E.hero.position.z - ot.z) < 18 && !g.depth && !E.camLook && g.S.flags.got_camera;
     if (!show) { if (tagEl) tagEl.hidden = true; return; }
-    if (!tagEl) { tagEl = document.createElement('div'); tagEl.className = 'wtag'; tagEl.innerHTML = '<span class="we"></span><i><b></b></i>'; document.body.appendChild(tagEl); }
+    if (!tagEl) {
+      tagEl = document.createElement('div'); tagEl.className = 'wtag';
+      tagEl.innerHTML = '<button type="button" class="we" aria-label="수달이 만나기" disabled></button><i><b></b></i>';
+      const button=tagEl.querySelector('.we');
+      button.onclick=()=>{
+        // 옆의 오리가 행동 버튼에 잡혀도 하트를 누르면 수달이를 선택한다.
+        const g=G(),en=A.find(a=>a.id==='otter'),h=g.E.hero.position;
+        if(!en || en.hidden || g.depth || g.E.frozen || !document.getElementById('ov').hidden)return;
+        if(Math.hypot(h.x-en.x,h.z-en.z)<=en.r)g.interact(en);
+      };
+      button.onkeydown=e=>e.stopPropagation();
+      document.body.appendChild(tagEl);
+    }
     const p = window.ENGINE.toScreen(ot.obj, 1.6); if (!p) { tagEl.hidden = true; return; }
     const w = ot.w, looking = w.st === 'look' || w.look > 0;
-    tagEl.hidden = false; tagEl.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
-    tagEl.querySelector('.we').textContent = w.alarm>.57?'잠깐 멈춰요':looking ? '두리번 · 쉿!' : w.st === 'eat' ? '냠냠' : w.st === 'roll' ? '데굴데굴' : w.st === 'hunt' ? '물고기 사냥' : w.st==='carry'?'돌 옮기기':w.st === 'dive' ? '' : (window.OTTER ? window.OTTER.hearts() : '');
-    tagEl.classList.toggle('look', looking); const b = tagEl.querySelector('b'); b.style.width = Math.round(Math.min(1, w.alarm) * 100) + '%'; tagEl.querySelector('i').style.opacity = w.alarm > 0.05 ? 1 : 0;
+    // 숨쉬기와 작은 물결로 버튼이 손끝에서 떨리지 않게 한다.
+    if(tagEl.hidden || !tagEl.anchor || Math.hypot(p.x-tagEl.anchor.x,p.y-tagEl.anchor.y)>3){
+      tagEl.anchor={x:p.x,y:p.y};
+      tagEl.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+    }
+    tagEl.hidden = false;
+    const activity = w.alarm>.45?'잠깐 멈춰요':w.safeTime>0?'안심했어요':looking ? '두리번' : w.st === 'eat' ? '냠냠' : w.st === 'roll' ? '데굴데굴' : w.st === 'hunt' ? '물고기 사냥' : w.st==='carry'?'돌 옮기기':'';
+    const button=tagEl.querySelector('.we');
+    button.disabled=!g.S.flags.otter_done || E.frozen || Math.hypot(E.hero.position.x-ot.x,E.hero.position.z-ot.z)>ot.r;
+    const label=[window.OTTER?.hearts(),activity].filter(Boolean).join('  ');
+    if(button.textContent!==label)button.textContent=label;
+    tagEl.classList.toggle('look', w.alarm>.45); const b = tagEl.querySelector('b'); b.style.width = Math.round(Math.min(1, w.alarm) * 100) + '%'; tagEl.querySelector('i').style.opacity = w.alarm > 0.05 ? 1 : 0;
   }
   function say(en, text) { const fam = window.FAM; if (fam && fam.barkAt) fam.barkAt(en, text); }
 
@@ -783,7 +813,7 @@
     { t: '지킴이 선생님께 사진을 보여 드리자', done: 'otter_done', at: { gp: [81, -24] } }] }];
 
   window.ENT_FN = Object.assign(window.ENT_FN || {}, { animal: interactAnimal, track: interactTrack });
-  window.ENT_LABEL = Object.assign(window.ENT_LABEL || {}, { animal: en => `${WILD[en.id].name} ${G().S.flags.got_camera ? '사진 찍기' : '살펴보기'}`, track: () => '발자국 살펴보기' });
+  window.ENT_LABEL = Object.assign(window.ENT_LABEL || {}, { animal: en => en.id==='otter' && G().S.flags.otter_done ? '수달이 만나기' : `${WILD[en.id].name} ${G().S.flags.got_camera ? '사진 찍기' : '살펴보기'}`, track: () => '발자국 살펴보기' });
 
   function hook() { const E = window.ENGINE && window.ENGINE.E; if (!E || !E.ticks) return; if (!E.ticks.includes(tick)) E.ticks.push(tick); if (!E.sceneHooks.includes(onScene)) E.sceneHooks.push(onScene); }
   hook(); setInterval(hook, 1000);

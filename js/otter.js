@@ -12,7 +12,11 @@
   const LV = [0, 10, 25, 45, 65, 85];
   const LV_MSG = ['', '수달이가 전보다 덜 놀라요', '하천 지킴이 선생님께 가 보세요', '수달이가 낮에도 가끔 놀러 와요', '지킴이 선생님이 비밀을 알려 주신대요', '수달이가 너를 가족처럼 여겨요'];
 
-  function st() { const S = G().S; S.otter = S.otter || { heart: 0, lv: 0, day: {}, dd: 0, follow: false, home: false, trash: [] }; const o = S.otter; o.trash = o.trash || []; o.day = o.day || {}; return o; }
+  function st() { const S = G().S; S.otter = S.otter || { heart: 0, lv: 0, day: {}, dd: 0, follow: false, home: false, trash: [] }; const o = S.otter; o.trash = o.trash || []; o.day = o.day || {};
+    // 이전 저장에서 놀라서 이미 얻은 하트의 기준점 아래로 내려간 경우만 복원한다.
+    if (o.heart < LV[o.lv]) o.heart = LV[o.lv];
+    return o;
+  }
   function today() { const o = st(), d = G().S.day || 1; if (o.dd !== d) { o.dd = d; o.day = {}; } return o.day; }
   const lvOf = h => LV.reduce((l, v, i) => h >= v ? i : l, 0);
   const hearts = () => { const g = G(); if (!g || !g.S.flags.otter_photo) return ''; const l = st().lv; return '♥'.repeat(l) + '♡'.repeat(5 - l); };
@@ -24,8 +28,9 @@
   let lvQueue = [];
   function gain(n) {
     const g = G(), S = g.S, o = st(); if (!S.flags.otter_photo || AUTO) return;
-    o.heart = Math.max(0, Math.min(100, o.heart + n)); const nl = Math.max(o.lv, lvOf(o.heart));
-    if (n) float(n > 0 ? '♥ +' + n : '♡ ' + n);
+    const earned = Math.min(100 - o.heart, Math.max(0, n));
+    o.heart += earned; const nl = Math.max(o.lv, lvOf(o.heart));
+    if (earned > 0) float('♥ +' + earned);
     for (let l = o.lv + 1; l <= nl; l++) { S.flags['fr' + l] = 1; lvQueue.push(l); }
     o.lv = nl; g.save();
   }
@@ -63,18 +68,17 @@
     if (AUTO || !S.flags.otter_photo) return null; const o = st();
     if (o.home) return false;
     if (S.flags.baby_found && !S.flags.otter_m1_done) return true;     // 아기를 데려오는 중이면 엄마가 기다린다
-    if (o.lv >= 5) return true;
+    if (o.lv >= 5 || hour() >= 17 || hour() < 7.5) return true;
     if (o.lv >= 3) { const x = Math.sin(((S.day || 1) * 13 + Math.floor(hour() / 3)) * 91.7) * 43758.5; if (x - Math.floor(x) < 0.5) return true; }
     return null;
   }
   const calm = () => { const o = st(); return o.follow ? 0 : [1, 0.75, 0.6, 0.45, 0.3, 0.2][o.lv] || 1; };
-  function onStartle() { if (!G().S.flags.otter_photo || AUTO) return; const o = st(); o.heart = Math.max(0, o.heart - 3); float('♡ -3'); }
-  function onPhoto(p) { const td = today(); td.photo = (td.photo || 0) + 1; if (td.photo === 1) gain(4); else if (td.photo <= 3) gain(1); }
+  function onPhoto(p) { const td = today(); td.photo = (td.photo || 0) + 1; if (td.photo === 1) gain(6); else if (td.photo <= 3) gain(2); }
 
   // ---------- 수달 메뉴 ----------
   function nextHint() {
     const S = G().S, o = st(), f = S.flags;
-    if (o.lv < 2) return '살금살금 다가가 인사하고 사진을 찍으면 더 친해져요.';
+    if (o.lv < 2) return '하루 한 번 인사하고 사진을 찍어 봐요. 놀라도 하트는 그대로예요.';
     if (!f.fr2_told) return '하천 지킴이 선생님께 가 보세요. 수달이에 대해 알려 주실 거예요.';
     if (o.lv < 4) return '관평천 물고기를 하루 두 마리까지 줄 수 있어요. 사람 음식은 절대 안 돼요!';
     if (!f.fr4_told) return '하천 지킴이 선생님이 비밀을 알려 주신대요.';
@@ -92,7 +96,8 @@
     if (f.otter_talk) opts.push({ t: '💬 이야기하기', v: 'talk', c: 'gold' });
     if (f.otter_talk && o.lv >= 5) opts.push(o.follow ? { t: '🌊 여기서 기다려', v: 'stay' } : { t: '🏠 같이 가자', v: 'come', c: 'red' });
     opts.push({ t: '그만', v: 0 });
-    const v = await g.ask(`<p style="font-size:24px"><b>${name()}</b> <span style="color:#ff5a7a">${hearts()}</span></p><p class="note">${esc(nextHint())}</p>`, opts);
+    const progress = o.lv < 5 ? '다음 하트까지 ' + (LV[o.lv+1] - o.heart) + '점 · ' : '';
+    const v = await g.ask(`<p style="font-size:24px"><b>${name()}</b> <span style="color:#ff5a7a">${hearts()}</span></p><p class="note">${progress}${esc(nextHint())}</p>`, opts);
     if (v === 'photo') { await W().photo(en); }
     else if (v === 'greet') await greet(en);
     else if (v === 'feed') await feed(en);
@@ -110,7 +115,7 @@
     en.obj.userData.greeting=2.2;
     W().spawnWake(en.x,en.z,1.2);
     g.AU.play('leaf');
-    gain(2);
+    gain(5);
   }
   async function feed(en) {
     const g = G(), S = g.S, td = today(), L = window.LIFE_DATA;
@@ -284,7 +289,7 @@
       }
     }
     // 조용히 다가오면 하루 한 번 친밀도
-    if (en && !en.hidden && S.flags.otter_photo && Math.hypot(en.x - h.x, en.z - h.z) < 5 && !today().visit && !g.depth) { today().visit = 1; gain(1); }
+    if (en && !en.hidden && S.flags.otter_photo && Math.hypot(en.x - h.x, en.z - h.z) <= en.r && !today().visit && !g.depth) { today().visit = 1; gain(2); }
   }
 
   // ---------- 지킴이 선생님의 이야기 ----------
@@ -311,7 +316,7 @@
   window.ENT_LABEL = Object.assign(window.ENT_LABEL || {}, { ottergift: () => '반짝이는 것 살펴보기', babyotter: () => '부스럭 소리 살펴보기', otrash: () => '쓰레기 줍기', otterhome: () => '수달이와 놀기' });
   function hook() { const E = window.ENGINE && window.ENGINE.E; if (!E || !E.ticks) return; if (!E.ticks.includes(tick)) E.ticks.push(tick); if (!E.sceneHooks.includes(onScene)) E.sceneHooks.push(onScene); }
   hook(); setInterval(hook, 1000);
-  window.OTTER = { drive, present, calm, onStartle, onPhoto, menu, hearts, gain, state: st, stay };
+  window.OTTER = { drive, present, calm, onPhoto, menu, hearts, gain, state: st, stay };
 
   window.GAME_PACKS = window.GAME_PACKS || [];
   window.GAME_PACKS.push({

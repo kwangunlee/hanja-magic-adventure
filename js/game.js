@@ -805,6 +805,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     if(def.id==='lanternShadow')NIGHT_ART.arena(EN.BT.scene);
     const stats = GEAR.stats(S, retry);
     B = { def, friends:S.party.length, en: def.enemies.map(mkEnemy), max: stats.hp, attack: stats.attack, ink: stats.ink, big: 1, power: 0, shield: 0, block: 0, counter: 0, regen: 0, regenAmt: 0, cds: {}, used: new Set(), tgt: 0, turn: 0, evDone: {}, forceWin: false, xpMul: 1, support: '' };
+    if(!drill) BATTLE_PACE.prepare(B,S,retry);
     if(def.id==='lanternShadow')B.ink=10;
     if(drill?.id==='chain'){
       // 연습 전용 수치로 첫 공격 뒤에도 두 적 모두 살아 있도록 한다.
@@ -832,6 +833,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     }
     while (true) {
       B.turn++;
+      B.lastReview=B.review; B.review='';
       if (B.turn > 1) B.ink = Math.min(10, B.ink + stats.regen);
       for (const k in B.cds) if (B.cds[k] > 0) B.cds[k]--;
       if (B.regen > 0 && B.turn > 1) { healHero(B.max * B.regenAmt); B.regen--; }
@@ -873,7 +875,8 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       $('.bar>i', e.bar).style.width = (Math.max(0, e.hp) / e.max * 100) + '%';
       $('.sts', e.bar).innerHTML = (e.stun ? '<b>멈춤</b>' : '') + (e.burn ? '<b>화상</b>' : '') +
         (e.weak ? '<b>약화</b>' : '') + (e.charging ? '<b>힘 모으는 중!</b>' : '') +
-        (e.veilKey && !e.veilOff ? '<b>장막</b>' : '');
+        (e.veilKey && !e.veilOff ? '<b>장막</b>' : '') +
+        (e.guardFloor && B.turn<=1 && e.hp>e.guardFloor ? '<b>첫 턴 방패 · 깨면 멈춤</b>' : '');
       const mark=WORD_LINKS.current(e,B.turn);
       if(mark){
         const badge=document.createElement('b');
@@ -951,15 +954,16 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       if (!reduced) button.animate([{transform:'scale(.84)',filter:'brightness(1.8)'},{transform:'none',filter:'none'}],360);
     }});
   });
-  function turnPlan(list) {
+  function turnPlan(list,usable) {
     const plan=$('#turnPlan');
     const found=WORDS.known(S);
     const quick=found.includes(S.pinnedSpell)?S.pinnedSpell:found[0];
     const offer=WORD_LINKS.suggest(B,S);
     const first=drill?.id==='chain' && B.turn===1 && !B.support;
+    const review=offer?'':BATTLE_PACE.review(B,list,usable);
     const hint=S.night&&!B.support&&B.turn===1?'一心으로 약하게 · 友人으로 회복':offer ? (offer.blocked ? offer.blocked + (B.ink<WORDS.words[offer.key].cost?' · 一로 충전':'') :
       offer.rule.tag+' '+offer.left+'턴 · '+offer.rule.name+' ×'+offer.rule.factor) :
-      first?'水力 다음에 雷光을 써 봐요':B.support ? B.support+' 완료 · 공격을 골라요' :
+      first?'水力 다음에 雷光을 써 봐요':review?'‘'+hunEum(review)+'’ 공격 · 먹물 +1':B.support ? B.support+' 완료 · 공격을 골라요' :
       (list.some(c=>!SPELLS.attack(c)) ? '보조 1회 → 공격 1회' : '공격할 글자를 눌러요');
     let action='<button id="endTurn">턴 마치기</button>';
     if (!B.support) {
@@ -997,7 +1001,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     };
     if (t?.veilKey && !t.veilOff && S.learned.includes(t.veilKey) && !list.includes(t.veilKey)) list.push(t.veilKey);
     if (!list.some(c => usable(c) && D.HANJA[c].k === 'atk') && !list.includes('一')) list.unshift('一');
-    turnPlan(list);
+    turnPlan(list,usable);
     $('#cards').classList.toggle('fullDeck',list.length>=9);
     $('#cards').innerHTML = SPELLS.shelves(list, c => {
       const h = D.HANJA[c], cd = B.cds[c] || 0, col = h.el ? D.EL_COL[h.el] : KIND_COL[h.k] || '#6b4426';
@@ -1017,7 +1021,10 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   }
   function hurtEnemy(e, dmg, label) {
     const pend = (B.def.events || []).some((ev, k) => !B.evDone[k]) && e.boss;
-    e.hp = Math.max(pend ? 1 : 0, e.hp - dmg);
+    const {dealt,broke}=BATTLE_PACE.damage(e,B.turn,dmg,pend);
+    if(!dealt)return;
+    dmg=dealt;
+    if(broke)label='방패 파괴! 한 턴 멈춤';
     const c = pos(e.obj, 0.55); floatText(c.x + rnd(-20, 20), c.y, '-' + dmg, label === 'crit' ? 'crit' : '');
     if (label && label !== 'crit') floatText(c.x, c.y - 50, label, 'lbl');
     M.setMood(e.obj, 'hurt'); BATTLE_ART.react(e.obj);
@@ -1122,6 +1129,9 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       case 'reset': B.cds = {}; AU.play('buff'); FX.ring(hc.x, hc.y, '#c9b8ff', 60); bmsg('해 년(年)! 쉬던 주문을 모두 다시 쓸 수 있어!'); break;
       case 'banish': { const t = target(); const c = pos(t.obj, 0.55); await glyphFly(ch, r.from, c); if (!t.boss && t.hp / t.max <= 0.45) { AU.play('wind'); FX.wind([c.x], c.y); floatText(c.x, c.y - 40, '밖으로!', 'crit'); t.gone = true; t.hp = 0; EN.act.ko(t.obj); bmsg(`바깥 외(外)! ${jo(t.name, '이')} 전투 밖으로 쫓겨났다!`); } else { spellFx(ch, null, c.x, c.y); hurtEnemy(t, Math.round(h.pow * mult * B.attack), t.boss ? '큰 적은 못 쫓아내!' : '아직 기운이 남았다!'); } break; }
       case 'ult': await ultimate(r, mult); break;
+    }
+    if (attack && BATTLE_PACE.reward(B,ch)) {
+      floatText(hc.x,hc.y-38,B.review+' '+hunEum(B.review)+' · 먹물 +1','heal');
     }
     if (usedBig) B.big = 1;
     updateUI(); await wait(600);
@@ -1410,7 +1420,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
   $('#hBook').onclick = () => { AU.play('click'); openBook(); };
   $('#hBag').onclick = () => { AU.play('click'); window.LIFE && window.LIFE.openBag(); };
   $('#hRide').onclick = () => { window.LIFE && window.LIFE.cycleRide(); };
-  window.GAME_API = { startNight, get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, nextLevel:need, run, say, modal, closeModal, ask, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText, practice: (ch) => practice(ch, { noBook: true }), fmt };
+  window.GAME_API = { interact, startNight, get S() { return S; }, get depth() { return depth; }, PK, E, EN, AU, FX, nextLevel:need, run, say, modal, closeModal, ask, banner, save, wait, fade, enterArea, refreshArea, updateHud, updateQuest, notify, openBook, nameOf, floatText, practice: (ch) => practice(ch, { noBook: true }), fmt };
   $('#hPeople').onclick = () => { AU.play('click'); openPeople(); };
   $('#hQuest').onclick = () => { AU.play('click'); openQuests(); };
   $('#hMap').onclick = () => { AU.play('click'); openMap(); };

@@ -225,6 +225,9 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px so
 .wtag{position:fixed;left:0;top:0;z-index:29;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:Jua,sans-serif}
 .wtag .we{background:#fffdf6;border:3px solid var(--ink);border-radius:14px;padding:1px 10px;font-size:15px;color:var(--ink)}
 .wtag .we:empty{display:none}
+.wtag .we{font-family:inherit;white-space:nowrap}
+.wtag .we:enabled{pointer-events:auto;touch-action:manipulation;min-height:36px;color:#9b2546;cursor:pointer;box-shadow:0 3px 0 #622e35}
+.wtag .we:enabled::after{content:' 만나기 ›';color:#24534b}
 .wtag.look .we{background:#ffe08a;animation:barkPop .5s infinite alternate}
 .wtag i{display:block;width:64px;height:9px;border:2px solid var(--ink);border-radius:6px;background:#fff;overflow:hidden;transition:opacity .3s}
 .wtag i b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff5a3a)}
@@ -492,6 +495,7 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px so
 <script src="js/word-art.js"></script>
 <script src="js/word-book.js"></script>
 <script src="js/battle-cards.js"></script>
+<script src="js/battle-pace.js"></script>
 <script src="js/lantern-art.js"></script>
 <script src="js/lantern-games.js"></script>
 <script src="js/lantern-grid.js"></script>

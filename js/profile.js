@@ -40,9 +40,11 @@
       ['기운',Math.round(s.energy)+' / 100'],['다음 전투 먹물',stats.ink+' / 10'],
       ['배운 한자',s.learned.length+' / '+DATA.ORDER.length],['복주머니',Object.keys(k.found).length+'개']
     ];
-    const diff={easy:'쉬움',normal:'보통',hard:'어려움'}[s.diff];
+    const levels={easy:'쉬움',normal:'보통',hard:'어려움'};
     return '<dl class="kitStats">'+rows.map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+
-      `</dl><p class="kitHint">${diff} · 기본 먹물 ${stats.baseInk}칸, 다음 턴마다 +${stats.regen}.<br>먹물이 모자라면 一을 써서 1칸을 채워요.</p>`;
+      `</dl><div class="kitDiff" role="group" aria-label="난이도">난이도 ${Object.entries(levels).map(([k,name])=>
+        `<button type="button" data-level="${k}" aria-pressed="${s.diff===k}">${name}</button>`).join('')}</div>
+      <p class="kitHint">${s.diff==='easy'?'따라 쓰기 · 힌트 많이':s.diff==='hard'?'안 보고 쓰기':'따라 쓰기'} · 기본 먹물 ${stats.baseInk}칸, 다음 턴마다 +${stats.regen}.<br>먹물이 모자라면 一을 써서 1칸을 채워요.</p>`;
   }
   function open(tab='status', b=null, afterUse=null) {
     const g=game(), s=window.LIFE.ensure(), e=g.E;
@@ -95,6 +97,14 @@
       g.AU.play('click');
       if(btn.hasAttribute('data-close')) return close();
       if(d.tab) {tab=d.tab; draw();return;}
+      if(!b && d.level && ['easy','normal','hard'].includes(d.level)){
+        if(s.diff===d.level)return;
+        s.diff=d.level;
+        g.save();
+        draw(document.getElementById('saveWarning').hidden ? s.name+' · '+btn.textContent+' 적용' : '저장 공간을 확인해 주세요.');
+        find('[data-level="'+s.diff+'"]').focus({preventScroll:true});
+        return;
+      }
       if(d.equip && kit.equip(s,d.equip)){
         g.save();draw(kit.brushes[d.equip].name+' 장착 · '+kit.brushes[d.equip].text);
         find('nav [data-tab="weapons"]').focus({preventScroll:true});

@@ -515,6 +515,19 @@
 
   // 기울어진 길은 지면, 카메라, 터치 광선에 모두 같은 식을 쓴다.
   const groundY=z=>-(E.area?.slope||0)*z;
+  // 탐험용 동료의 작은 구체만 가볍게 그린다. 원본과 전투·얼굴 그림용 모델에는 손대지 않는다.
+  function follower(id) {
+    const model=M.build(id);
+    if(id==='butdol')return model;
+    model.traverse(part=>{
+      const p=part.geometry?.parameters;
+      if(!part.isMesh || part.geometry.type!=='SphereGeometry' || p.widthSegments!==28 ||
+         p.heightSegments!==20 || p.phiLength!==Math.PI*2 || p.thetaLength!==Math.PI)return;
+      const n=p.radius<.12?12:18;
+      part.geometry=M.geo('trail-sphere-'+p.radius,()=>new T.SphereGeometry(p.radius,n,n*2/3));
+    });
+    return model;
+  }
   function loadArea(area, S, spawnKey) {
     E.sneak=false;
     mode = 'explore'; E.area = area; E.S = S; E.decorMats = []; E.sunOff = [16, 30, 12]; E.ents = []; E.cols = []; E.boxes = []; E.water = []; E.bridges = []; E.polys = []; E.decor = []; E.obbGrid = {}; E.tall = []; E.tick = []; E.trail = []; E.target = null; E.focus = null; E.shrink = false;
@@ -622,7 +635,7 @@
     const sp = (area.spawns || {})[spawnKey || 'start'] || area.spawns?.start || [0, 0];
     E.hero.position.set(sp[0], groundY(sp[1]), sp[1]); E.hero.rotation.y = sp[2] ?? 0;
     E.party = [];
-    ['butdol', ...(S.party || [])].forEach((id, i) => { const m = M.build(id); m.position.set(sp[0] - 1 - i * 0.8, 0, sp[1] + 1 + i * 0.3); if (id === 'bau') m.scale.multiplyScalar(0.8); s.add(m); E.party.push(m); });
+    ['butdol', ...(S.party || [])].forEach((id, i) => { const m = follower(id); m.position.set(sp[0] - 1 - i * 0.8, 0, sp[1] + 1 + i * 0.3); if (id === 'bau') m.scale.multiplyScalar(0.8); s.add(m); E.party.push(m); });
 
     // 상호작용하는 것들
     const flags = S.flags || {};
@@ -723,10 +736,7 @@
     }
     return closest;
   }
-  function updateExplore(dt, t) {
-    const h = E.hero; if (!h) return;
-    if (E.onTick) { try { E.onTick(dt, t); } catch (e) { console.warn(e); } }
-    for (const f of E.ticks) { try { f(dt, t); } catch (e) { console.warn(e); } }
+  function moveParty(h,dt,t) {
     let mx = 0, mz = 0, steering=null;
     const stick=!E.frozen && E.stick;
     if (stick) {
@@ -828,6 +838,19 @@
       const watch=attend(m,neighbor||h,dt,mv?0:.83);
       M.tick(m,t,mv&&fsp>.3,{dt,speed:fsp/E.speed,turn:ft,...watch});
     });
+  }
+  function updateExplore(dt, t, motionTime=dt) {
+    const h = E.hero; if (!h) return;
+    if (E.onTick) { try { E.onTick(dt, t); } catch (e) { console.warn(e); } }
+    for (const f of E.ticks) { try { f(dt, t); } catch (e) { console.warn(e); } }
+    // 느린 기기에서도 달린 실시간만큼 이동한다. 충돌과 꺾기는 50ms 이하로 나눈다.
+    // 동물·시계·퀘스트·장면 이벤트는 한 프레임에 한 번만 처리한다.
+    const steps=Math.max(1,Math.ceil(motionTime/.05));
+    for(let i=0;i<steps;i++){
+      moveParty(h,motionTime/steps,t);
+      if(E.frozen || h!==E.hero || mode!=='explore')break;
+    }
+    if(h!==E.hero || mode!=='explore')return;
     // 적은 돌아다니다가 가까우면 쫓아온다
     for (const en of E.ents) {
       if (en.kind === 'foe') {
@@ -1295,9 +1318,12 @@
   function loop(now) {
     // 작업대가 열려 있으면 본편의 이동, 시계, 3D 그리기를 모두 멈춘다.
     if (window.BAKERY?.active) { last = now; requestAnimationFrame(loop); return; }
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+    const elapsed = Math.max(0,(now-last)/1000);
+    const dt = Math.min(.05,elapsed); last=now; clock+=dt;
+    // 다른 앱에서 돌아오거나 긴 로딩이 끝났을 때 밀린 거리를 한꺼번에 이동하지 않는다.
+    const motionTime = document.hidden ? 0 : elapsed>.25 ? dt : Math.min(.125,elapsed);
     for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t += dt; const k = Math.min(1, tw.t / tw.dur); tw.fn(tw.ease(k)); if (k >= 1) { tweens.splice(i, 1); tw.res(); } }
-    if (mode === 'explore') updateExplore(dt, clock);
+    if (mode === 'explore') updateExplore(dt, clock, motionTime);
     else if (mode === 'battle') updateBattle(dt, clock);
     else if (mode === 'title') updateTitle(dt, clock);
     const sk = scene && scene.userData.sky; if (sk && sk.userData.clouds) sk.userData.clouds.rotation.y += dt * 0.006;

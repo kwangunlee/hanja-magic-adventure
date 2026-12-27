@@ -43,3 +43,34 @@ b.lastReview=b.review;b.review='';
 assert.equal(BATTLE_PACE.review(b,['火','水'],()=>true),'水');
 assert.equal(BATTLE_PACE.review(b,['大'],()=>true),'');
 console.log('첫 턴 방패 · 재도전 · 복습 먹물 통과');
+
+function lead(diff,retry=0,lv=5,size=1){
+  const e={id:'sjCloud',boss:true,max:136,hp:136,atk:7,stun:0};
+  BATTLE_PACE.prepare({def:{id:'sjFinal'},en:[e]},{lv,party:Array(size),diff},retry);
+  return e;
+}
+for(const size of [1,5])for(const lv of [3,5,10,18]){
+  const easy=lead('easy',0,lv,size),normal=lead('normal',0,lv,size),hard=lead('hard',0,lv,size);
+  assert(easy.max<normal.max&&normal.max<hard.max);
+  assert.equal(easy.weather,undefined);
+  assert.equal(hit(easy,1,9999,false).broke,true);assert.equal(easy.stun,1);
+  for(const [i,e] of [normal,hard].entries()){
+    assert.equal(e.stageFloors.length,4+i);
+    for(let turn=1;turn<=8;turn++){
+      BATTLE_PACE.forecast(e,turn);
+      assert.equal(e.el,'水火土金'[(turn-1)%4]);
+      assert.equal(DATA.BEATS[e.forecast.weak],e.el);
+      assert.equal(e.charging,turn%(3-i)===0);
+      assert(!BATTLE_PACE.counter(e,e.el));
+      assert(BATTLE_PACE.counter(e,e.forecast.weak));
+      assert(!e.charging&&e.dispelled);
+      assert(!BATTLE_PACE.counter(e,e.forecast.weak));
+      hit(e,turn,9999,false);
+      assert.equal(e.hp,e.stageFloors[turn]||0);
+      assert.equal(e.stun,0);
+    }
+  }
+  const retry=lead('hard',1,lv,size);
+  assert(retry.hp<normal.max&&!retry.weather&&!retry.stageFloors);
+}
+console.log('세종시 단장 날씨 2주기 · 쉬움/보통/어려움 · 재도전 · 동료 1/5명 통과');

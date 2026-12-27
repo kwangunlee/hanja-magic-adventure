@@ -5,8 +5,8 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
 (async()=>{
   const browser=await pw[kind].launch(kind==='webkit'?{}:{executablePath:process.env.CHROME_PATH,args:['--enable-unsafe-swiftshader']});
   try{
-    const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390},reducedMotion:'reduce'});
-    p.setDefaultTimeout(11000);
+    const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390},reducedMotion:kind==='chromium'?'no-preference':'reduce'});
+    p.setDefaultTimeout(26000);
     const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message,e.stack?.slice(0,120))});
     p.on('console',m=>{if(/TypeError|ReferenceError|RangeError/.test(m.text()))errors.push(m.text())});
     const url='https://game.test/hanja-magic-adventure-preview/?lowgfx';
@@ -14,7 +14,11 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
       .replace("if (AUTO) { LOG.push('[쓰기]","if (true) { LOG.push('[쓰기]")
       .replace("if (AUTO) return Promise.resolve(pick(['perfect', 'good', 'miss']));","return Promise.resolve('perfect');")
       .replace('AUTO ? ms * 0.03 : ms','ms * .05');
-    const next=html(build);
+    // 추가 재대결 한 판에서만 적의 공격 직전에 체력을 1로 두고 완벽 방어의 마지막 반격을 검증한다.
+    const next=html(build).replace('async function enemyAct(e) {',`async function enemyAct(e) {
+      if(window.finishByGuard && B.def.rematch){
+        e.hp=1;delete e.stageFloors;delete e.guardFloor;window.guardTurn=B.turn;
+      }`);
     await p.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html',body:r.request().url().endsWith('&old')?html(old):next}):r.abort());
     const tap=sel=>p.locator(sel).first().tap({force:sel==='#act'});
     const pick=id=>tap('[data-sj="'+id+'"]');
@@ -35,7 +39,7 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     await p.goto(url+'&old');await p.waitForSelector('#bNew');
     await p.evaluate(()=>{
       const s=__game.S;
-      Object.assign(s,{area:'gp',pos:[41,-3],lv:7,time:960,day:3,coins:29,learned:['一','大','火','十','土'],deck:['一','大','火','十','土'],party:['bulssi'],diff:'normal',
+      Object.assign(s,{area:'gp',pos:[41,-3],lv:7,time:960,day:3,coins:29,learned:['一','大','火','十','土','水','木'],deck:['一','大','火','十','土','水','木'],party:['bulssi'],diff:'normal',
         name:'예슬',flags:{p_done:1,c1done:1,'tr:intro':1,fr2:1,otter_done:1,otter_photo:1},otter:{heart:27,lv:2,day:{},dd:3,trash:[]}});
       for(const e of GAME_API.PK.areas.gp.onEnter||[])s.flags['en:'+e.id]=1;
       LIFE.ensure();GAME_API.save();
@@ -69,12 +73,13 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
         assert.equal(await p.evaluate(()=>ENGINE.nearest()?.id),id);
       }else await visit(id);
       await pick('next');await pick('1');await pick('0');await pick('read');
+      await pick('meaning');
       await pick(id==='sjStump'?'sjBoat':'sjStump');await pick(id);
       await pick(id==='sjStump'?'guide':'ok');
       assert((await state()).flags[id]);
       console.log('결말과 뜻',id);
       if(id==='sjWell'){
-        await load('sejong');await visit('sjStump');await pick('play');await pick('next');await pick('0');await pick('read');await pick('sjStump');await pick('ok');
+        await load('sejong');await visit('sjStump');await pick('play');await pick('next');await pick('0');await pick('read');await pick('meaning');await pick('sjStump');await pick('ok');
         assert.equal((await state()).coins,original.coins+6);
       }
     }
@@ -110,11 +115,18 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     assert.equal((await state()).coins,coinsBefore+3);
     await tap('#qX');
     console.log('수첩 오답·새 문장 재시도·보상·다른 맥락에서 성어 쓰기 통과');
+    await visit('sjStudy');await pick('6');await pick('route');await tap('.sjCrossing [data-exit]');
+    await ready('sejong');assert(!await p.evaluate(()=>!!ENGINE.E.camLook));
     await visit('sjStudy');await pick('6');await pick('route');
     for(let i=0;i<4;i++){
       const text=await p.textContent('.sjLine');
       const words=['조식','야경','주간','양지','근처','원거리','속도','통로','개장','공원','가로수','태양'];
       const ch='朝夜晝陽近遠速通開園樹太'[words.findIndex(w=>text.includes(w+'!'))];
+      if(!i){
+        await p.locator('.sjCrossing [data-step]').filter({hasNotText:ch}).first().tap();
+        assert.equal(await p.locator('[data-step]:disabled').count(),0);
+        assert.match(await p.textContent('.sjLine'),/찾아봐/);
+      }
       await p.locator('[data-step]').filter({hasText:ch}).tap();
     }
     await pick('again');await pick('7');await pick('memory');
@@ -143,7 +155,8 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
       await p.waitForFunction(n=>document.querySelector('#turnPlan:not([hidden]) strong')?.textContent===n+'턴',i+1);
       await tap('#sjCast');await pick(id);assert(await p.isDisabled('#sjCast'));
       console.log('성어 효과',await p.textContent('#sjCast'));
-      await tap('#cards [data-c="土"]');
+      assert.match(await p.textContent('.sjThreat'),[/물보라/,/불꽃비/,/돌개바람/][i]);
+      await tap('#cards [data-c="'+['土','水','木'][i]+'"]');
     }
     for(let i=0;i<8;i++){
       await p.waitForSelector('#cards .card[aria-disabled=false],.result');
@@ -153,6 +166,24 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     await tap('.modal [data-i="0"]');await pick('ok');await ready('sejong');
     assert((await state()).flags.sjWon);
     const prize=(await state()).coins;
+    await visit('sjStage');await pick('rematch');await p.locator('.sjTop [data-sj="close"]').tap();await ready('sejong');
+    const beforeEncore=await state();
+    await visit('sjStage');await pick('rematch');await pick('fight');
+    for(let i=0;i<10;i++){
+      await p.waitForSelector('#cards .card[aria-disabled=false],[data-sj="ok"]');
+      if(await p.locator('[data-sj="ok"]').count())break;
+      await tap('#cards .card[aria-disabled=false]');
+    }
+    await pick('ok');await ready('sejong');
+    const encore=await state();
+    for(const key of ['coins','xp','lv','sjRound','sjQuizDay'])assert.equal(encore[key],beforeEncore[key],key);
+    assert.deepEqual(encore.gear.stock,beforeEncore.gear.stock);
+    console.log('재대결 보상·도구 보존 통과');
+    await p.evaluate(()=>{window.finishByGuard=true});
+    await visit('sjStage');await pick('rematch');await pick('fight');
+    await tap('#cards [data-c="一"]');await pick('ok');await ready('sejong');
+    assert.equal(await p.evaluate(()=>window.guardTurn),1);
+    console.log('마지막 반격 뒤 추가 턴 없이 승리');
     await visit('sjStage');await pick('sjStump');await pick('ok');
     await visit('sjStage');await pick('sjWell');await pick('ok');
     assert.equal((await state()).coins,prize+2);

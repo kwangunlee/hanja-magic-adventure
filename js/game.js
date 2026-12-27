@@ -823,7 +823,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     }
     B.hp = stats.startHp;
     syncPocket();
-    if (window.LIFE) window.LIFE.battleStart();
+    if (window.LIFE && !def.rematch) window.LIFE.battleStart();
     $('#ehps').innerHTML = '';
     B.en.forEach((e, i) => { e.obj = EN.BT.foes[i]; if (!S.foes.includes(e.id)) S.foes.push(e.id); const bar = document.createElement('div'); bar.className = e.id==='sjCloud'?'ehp sjCloudHp':'ehp'; bar.innerHTML = `<div class="nm">${esc(e.name)} <span class="el" style="background:${D.EL_COL[e.el]}">${e.el}</span></div><div class="bar"><i></i></div><div class="sts"></div>`; bar.onclick = () => pickTarget(i); $('#ehps').appendChild(bar); e.bar = bar; });
     $('#bui').hidden = false; $('#cards').innerHTML = '';
@@ -841,6 +841,10 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     }
     while (true) {
       B.turn++;
+      for(const foe of B.en)if(foe.weather){
+        BATTLE_PACE.forecast(foe,B.turn);
+        SEJONG.forecast(foe,S);
+      }
       B.lastReview=B.review; B.review='';
       if (B.turn > 1) B.ink = Math.min(10, B.ink + stats.regen);
       for (const k in B.cds) if (B.cds[k] > 0) B.cds[k]--;
@@ -881,10 +885,11 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     B.en.forEach(e => {
       if (!e.bar) return;
       $('.bar>i', e.bar).style.width = (Math.max(0, e.hp) / e.max * 100) + '%';
+      if(e.weather)SEJONG.refreshForecast(e);
       $('.sts', e.bar).innerHTML = (e.stun ? '<b>멈춤</b>' : '') + (e.burn ? '<b>화상</b>' : '') +
-        (e.weak ? '<b>약화</b>' : '') + (e.charging ? '<b>힘 모으는 중!</b>' : '') +
+        (e.weak ? '<b>약화</b>' : '') + (e.charging&&!e.weather ? '<b>힘 모으는 중!</b>' : '') +
         (e.veilKey && !e.veilOff ? '<b>장막</b>' : '') +
-        (e.stageFloors ? (e.hp>e.stageFloors[B.turn]?'<b>이야기 방패 · '+(3-B.turn)+'</b>':'') : e.guardFloor && B.turn<=1 && e.hp>e.guardFloor ? '<b>첫 턴 방패 · 깨면 멈춤</b>' : '');
+        (e.stageFloors ? (e.hp>e.stageFloors[B.turn]?'<b>이야기 방패 · '+(e.stageFloors.length-B.turn)+'</b>':'') : e.guardFloor && B.turn<=1 && e.hp>e.guardFloor ? '<b>첫 턴 방패 · 깨면 멈춤</b>' : '');
       const mark=WORD_LINKS.current(e,B.turn);
       if(mark){
         const badge=document.createElement('b');
@@ -900,11 +905,12 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   function syncPocket() {
     const stock = GEAR.ensure(S).stock;
     const used = B.itemTurn === B.turn;
+    if(B.def.rematch){pocketButton.disabled=true;pocketButton.textContent='재대결';return}
     pocketButton.disabled = !cardRes || used;
     pocketButton.textContent = used ? '사용 완료' : '주머니 ' + (stock.ink + stock.peach);
   }
   pocketButton.onclick = () => {
-    if (!B || !cardRes || B.itemTurn === B.turn) return;
+    if (!B || B.def.rematch || !cardRes || B.itemTurn === B.turn) return;
     PROFILE.open('pocket', B, text => {
       renderCards(); updateUI(); syncPocket(); $('#turnHint').textContent = text;
     });
@@ -1033,7 +1039,10 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     const {dealt,broke}=BATTLE_PACE.damage(e,B.turn,dmg,pend);
     if(!dealt)return;
     dmg=dealt;
-    if(broke)label='방패 파괴! 한 턴 멈춤';
+    if(broke){
+      label=e.weather?'이야기 방패 파괴!':'방패 파괴! 한 턴 멈춤';
+      if(e.id==='sjCloud')SEJONG.shatter(e);
+    }
     const c = pos(e.obj, 0.55); floatText(c.x + rnd(-20, 20), c.y, '-' + dmg, label === 'crit' ? 'crit' : '');
     if (label && label !== 'crit') floatText(c.x, c.y - 50, label, 'lbl');
     M.setMood(e.obj, 'hurt'); BATTLE_ART.react(e.obj);
@@ -1108,6 +1117,10 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
             if (t.veilKey && !t.veilOff && !h.pierce) { if (ch === t.veilKey) { t.veilOff = 2; label = t.veilKey === '風' ? '먹구름 장막을 걷어 냈다!' : '망각의 장막이 깨졌다!'; } else { em *= 0.25; label = '장막에 막혔다!'; } }
             if (h.flyBonus && t.fly) { em *= h.flyBonus; label = '땅으로 쿵!'; }
             if(link){em*=link.factor;label=link.name+' ×'+link.factor}
+            if(t.weather&&BATTLE_PACE.counter(t,h.el)){
+              label=t.forecast.strong?'큰 공격 해제!':'기세 꺾기!';
+              SEJONG.parry(t);
+            }
             if(cancelCharge){t.charging=false;label='필살기 취소!'}
             const dmg = Math.max(1, Math.round((h.pow+team) * mult * em * rnd(0.92, 1.08)));
             hurtEnemy(t, dmg, hits > 1 ? '' : (label || (r.g.gold ? 'crit' : '')));
@@ -1168,17 +1181,18 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     if (e.hp <= 0 || e.gone) return;
     const hero = EN.BT.party[0];
     if (e.stun) { e.stun = 0; updateUI(); bmsg(`${jo(e.name, '은')} 움직일 수 없다!`); await wait(650); return; }
-    if (e.boss && !e.charging) { e.tick++; if (e.tick % 3 === 0) { e.charging = true; updateUI(); AU.play('buff'); bmsg(`${jo(e.name, '이')} 큰 힘을 모으고 있다! 방패(山·門)나 止를 써 봐!`); EN.act.squash(e.obj); await wait(900); return; } }
+    if (e.boss && !e.charging && !e.weather) { e.tick++; if (e.tick % 3 === 0) { e.charging = true; updateUI(); AU.play('buff'); bmsg(`${jo(e.name, '이')} 큰 힘을 모으고 있다! 방패(山·門)나 止를 써 봐!`); EN.act.squash(e.obj); await wait(900); return; } }
     const big = e.charging; e.charging = false;
     if (B.evade !== B.turn && !B.guardTip) { B.guardTip = 1; bmsg('적이 공격해요! 동그라미가 작아져서 딱 맞을 때 화면을 눌러 막아요!'); }
     e.obj.userData.strike=-.52;
     const gd = B.evade === B.turn ? 'evade' : await guardPrompt(big);
     EN.camPush(-1.0, 0.6);
-    await BATTLE_ART.strike(e.obj,hero,big);
+    if(e.id==='sjCloud'&&!AUTO)await SEJONG.squall(e,hero,big);
+    else await BATTLE_ART.strike(e.obj,hero,big);
     if (Math.random() < 0.35 || big) { const c = pos(e.obj, 1.0); floatText(c.x, c.y - 10, pick(e.lines), 'lbl'); }
-    let dmg = Math.max(1, Math.round(e.atk * rnd(0.85, 1.15) * (DIFF[S.diff] || DIFF.easy).dmg * (big ? 2.2 : 1) * (e.weak ? 0.6 : 1)));
+    let dmg = Math.max(1, Math.round(e.atk * rnd(0.85, 1.15) * (DIFF[S.diff] || DIFF.easy).dmg * (big ? (e.weather?1.88:2.2) : 1) * (e.dispelled?.55:1) * (e.weak ? 0.6 : 1)));
     const hc = pos(hero, 0.55); let note = '';
-    if (gd === 'perfect') { dmg = 0; note = '완벽하게 막았다!'; FX.ring(hc.x, hc.y, '#ffe58a', 80); FX.sparkle(hc.x, hc.y, '#ffe58a', 20); AU.play('crit'); const c = pos(e.obj, 0.55); setTimeout(() => { if (B && e.hp > 0) hurtEnemy(e, Math.round(6 * powMul()), '되받아치기!'); }, 250); void c; }
+    if (gd === 'perfect') { dmg = 0; note = '완벽하게 막았다!'; FX.ring(hc.x, hc.y, '#ffe58a', 80); FX.sparkle(hc.x, hc.y, '#ffe58a', 20); AU.play('crit'); }
     else if (gd === 'good') { dmg = Math.max(1, Math.round(dmg * 0.5)); note = '막았다!'; FX.ring(hc.x, hc.y, '#bfe6ff', 60); AU.play('shield'); }
     if (gd === 'perfect') { }
     else if (gd === 'evade') { dmg=0; note='先! 피했다!'; EN.act.hop(hero,.45); AU.play('wind'); }
@@ -1190,11 +1204,16 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     if(!note)enemyFx(e.el,hc.x,hc.y);
     if (dmg > 0) { B.hp -= dmg; if (dmg > B.max * 0.15) EN.camShake(0.35); M.setMood(hero, 'hurt'); setTimeout(() => M.setMood(hero, null), 700); floatText(hc.x + rnd(-20, 20), hc.y, '-' + dmg, 'bad'); }
     if (note) floatText(hc.x, hc.y - 50, note, 'lbl');
-    bmsg(big ? `${e.name}의 필살 공격!` : `${e.name}의 공격!`);
+    bmsg(e.forecast ? e.forecast.name+(e.dispelled?' · 위력을 줄였어!':big?' · 강타!':'!') : big ? `${e.name}의 필살 공격!` : `${e.name}의 공격!`);
     if (big && !reduced && !note) { $('#app').classList.remove('shake'); void $('#app').offsetWidth; $('#app').classList.add('shake'); }
     updateUI();
     if (e.veilKey && e.veilOff > 0) { e.veilOff--; if (!e.veilOff) { await wait(400); bmsg(e.veilKey === '風' ? '먹구름 장막이 다시 생겼다!' : '망각의 장막이 다시 생겼다!'); updateUI(); } }
-    await wait(500);
+    // 반격이 마지막 적을 쓰러뜨리면 그 턴에서 끝낸다. 새 턴에 피해를 넘기지 않는다.
+    if (gd === 'perfect') {
+      await wait(250);
+      if (e.hp > 0 && !e.gone) hurtEnemy(e, Math.round(6 * powMul()), '되받아치기!');
+      await wait(250);
+    } else await wait(500);
   }
   // 적 공격 막기: 줄어드는 동그라미가 가운데 동그라미와 겹칠 때 누른다
   function guardPrompt(big) {
@@ -1243,7 +1262,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   }
   async function victory() {
     await wait(500); AU.play('win');
-    if (drill || B.def.id==='lanternShadow') return 'win';
+    if (drill || B.def.id==='lanternShadow' || B.def.rematch) return 'win';
     const beforeCoins = S.coins || 0;
     if (window.LIFE) window.LIFE.victory(B);
     const coins = S.coins - beforeCoins;
@@ -1572,7 +1591,7 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
       return;
     }
     if(sejongTest){
-      const final=new URLSearchParams(location.search).get('stage')==='final';
+      const stage=new URLSearchParams(location.search).get('stage'),final=stage==='final';
       const flags={p_done:1,'tr:intro':1,c1done:1,join_bulssi:1};
       if(final)Object.assign(flags,{sjStump:1,sjWell:1,sjBoat:1});
       Object.assign(S,{name:'하람',area:'sejong',lv:5,day:1,time:1030,diff:'normal',flags,
@@ -1584,7 +1603,9 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
       exit.title='체험을 끝내고 처음 화면으로';exit.setAttribute('aria-label',exit.title);
       exit.querySelector('span').textContent='체험 끝';
       $('#loading').hidden=true;checkRotate();
-      await enterArea('sejong','start',final?[0,-17.9]:null);
+      const spot=SEJONG.trial(stage);
+      await enterArea('sejong','start',spot?.at||null);
+      if(spot&&stage!=='final')interact(E.ents.find(e=>e.id===spot.id));
       if(E.exitSpot)E.exitSpot.data.label='체험 끝내기';
       return;
     }

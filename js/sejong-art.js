@@ -1,7 +1,7 @@
 // 세종 호수공원에서 떠올린 상상 속 축제. 이야기마다 주인공과 무대가 하나씩 있다.
 (() => {
   const T=THREE,M=MODELS,{put,geo,mat,BOX,CYL,SPH,batchDollParts:batch}=M;
-  const ink='#213354',gold='#ffbe45',sand='#fff1c6',teal='#138693',red='#ef6444',leaf='#75c85c',wood='#935234';
+  const ink='#213354',gold='#ffbe45',sand='#fff1c6',teal='#225e60',red='#9f3929',leaf='#75c85c',wood='#935234';
   const group=(p,x=0,y=0,z=0)=>put(p,new T.Group(),[x,y,z]);
   const box=(p,c,x,y,z,w,h,d,roll=0)=>put(p,BOX(w,h,d,c),[x,y,z],1,[0,0,roll]);
   const ball=(p,c,x,y,z,w,h=w,d=w,roll=0)=>put(p,new T.Mesh(geo('sj-sphere',()=>new T.SphereGeometry(1,16,12)),mat(c)),[x,y,z],[w,h,d],[0,0,roll]);
@@ -108,23 +108,6 @@
     const m=puppet(p,true);
     return t=>{m.position.set(0,.76+.19*(1+Math.sin(t*2.4)),.08);m.rotation.y=Math.sin(t*1.5)*.57};
   }
-  function ship(p){
-    batch(p,'sj-sail',q=>{
-      disc(q,'#6e3c32',0,.38,0,.93,.62,.56).scale.x=2.24;
-      disc(q,gold,0,.69,0,.965,.095).scale.x=2.25;
-      disc(q,'#af6041',0,.76,0,.89,.09).scale.x=2.3;
-      disc(q,wood,0,1.96,0,.061,2.64);
-      const sail=new T.Shape();
-      sail.moveTo(.07,3.14);sail.bezierCurveTo(.65,2.59,1.43,1.9,1.61,1.05);sail.lineTo(.07,1.05);
-      for(const k of [1,-1]){
-        const a=new T.Mesh(geo('sj-sailcloth',()=>new T.ExtrudeGeometry(sail,{depth:.026,bevelEnabled:false})),mat(k===1?'#fff1cc':'#fa7458'));
-        put(q,a,[0,k===1?0:.22,0],[k===1?1:.76,k===1?1:.72,1]);
-        if(k<0)a.rotation.y=Math.PI;
-        box(q,gold,0,.47,.915,.09,.49,.086,k*.79);
-      }
-      ball(q,gold,0,3.31,0,.13);
-    });
-  }
   function hall(p){
     // 여러 겹의 둥근 지붕과 금빛 늑골로 수상 무대의 조개 모양을 만든다.
     batch(p,'sj-shell',q=>{
@@ -179,10 +162,13 @@
         box(q,wood,k*1.28,1.29,-.49,.11,2.5,.1);
         ball(q,gold,k*1.27,2.28,.53,.156,.26,.156);
       }
-      for(let i=-4;i<=4;i++){
-        const c=i%2?sand:color;
-        box(q,c,.33*i,2.64,0,.33,.16,1.59).rotation.x=.16;
-        ball(q,c,.33*i,2.45,.75,.166,.16,.084);
+      for(const k of [-1,1]){
+        box(q,teal,k*1.34,.47,.645,.081,.69,.061);
+        box(q,gold,k*1.32,.432,.68,.067,.182,.061);
+      }
+      for(let i=-5;i<=5;i++){
+        box(q,color,.23*i,.469,.662,.21,.51,.064);
+        box(q,gold,.23*i,.611,.703,.129,.028,.032);
       }
       if(nuts){
         for(const k of [-1,1])ball(q,'#a75631',k*.41,1.67,0,.215);
@@ -199,52 +185,11 @@
       }
     });
   }
-  // 작은 무대의 장면을 선택 화면에서도 같은 색과 형태로 읽을 수 있게 그린다.
-  function illustrate(i){
-    const ground='<path fill="#93c983" d="M0 79Q76 40 164 78T360 65V122H0Z"/><path fill="#498c6d" d="M0 98Q97 65 191 97T360 68V122H0Z"/>';
-    const water='<path fill="#3b96ab" d="M0 79Q90 68 180 80T360 71V122H0Z"/><path stroke="#abefe3" stroke-width="3" d="M10 92h33m109-3h70m60 13h53m-91-15h39M48 106h60"/>';
-    const flag=(x,c)=>`<path stroke="#4b3b49" stroke-width="3" d="M${x} 80V29"/><path fill="${c}" d="M${x} 29l30 9-30 9Z"/>`;
-    const vignette=[
-      ground+`<g fill="#935335"><path d="M73 99l13-44h49l6 35 18 13H58Z"/><ellipse cx="110" cy="55" rx="25" ry="8" fill="#ffcb79" stroke="#ae6a46" stroke-width="4"/><path d="M98 70l-4 27m21-27 1 20" stroke="#cc8850" stroke-width="4"/></g>
-        <g class="sjBunny" fill="#fff7e4"><ellipse cx="207" cy="80" rx="26" ry="19"/><circle cx="234" cy="80" r="9"/><ellipse cx="186" cy="38" rx="8" ry="23" transform="rotate(-25 186 38)"/><ellipse cx="204" cy="40" rx="9" ry="24" transform="rotate(18 204 40)"/><circle cx="192" cy="59" r="22"/><circle cx="184" cy="57" r="3.4" fill="#302638"/><path stroke="#ff9685" stroke-width="5" d="M190 65h8"/></g>
-        <path stroke="#fada5d" stroke-width="5" d="M146 31l10 10m-14 9h12m4-30 6 16"/>`,
-      ground+`<path d="M95 74a79 25 0 0 0 158 0v35H95Z" fill="#a39282"/><ellipse cx="174" cy="78" rx="85" ry="21" fill="#e4c993"/><ellipse cx="174" cy="78" rx="70" ry="14" fill="#2d5064"/>
-        <g class="sjPeek" fill="#8bc84c"><ellipse cx="174" cy="62" rx="37" ry="24"/>${[-1,1].map(d=>`<circle cx="${174+d*19}" cy="42" r="14"/><circle cx="${174+d*19}" cy="42" r="10" fill="#fff"/><circle cx="${174+d*19}" cy="38" r="5" fill="#203045"/>`).join('')}<path d="M157 63q18 14 34 0" stroke-width="3" stroke="#203045" fill="none"/></g>`,
-      water+flag(60,'#ed4633')+flag(275,'#2759d7')+`<path d="M65 110l34-14m-29 4 5 12" stroke="#fff7d0" stroke-width="4"/>
-        <g class="sjSail"><path d="M-32 62h72l-13 17h-44Z" fill="#7c392d"/><path d="M3 62V12" stroke="#5f4534" stroke-width="3"/><path d="M6 16l27 40H6Z" fill="#fff4d6"/><path d="M0 22l-22 34H0Z" fill="#fb805a"/><path d="M-4 65l10 10m-10 0L6 65" stroke="#fff" stroke-width="3"/></g>`,
-      `<path fill="#4488a1" d="M30 99V57h16V37h16v62h10V27h29v72h157V28h21v71h7V42h27v57"/><path fill="#d0efe4" d="M79 38h16v32H79zm184 0h10v29h-10z"/>`+water+`<path d="M97 84q82-137 164 0Z" fill="#166779" stroke="#fff3c3" stroke-width="5"/><path d="M119 84q60-96 120 0Z" fill="#e69658" stroke="#ffe871" stroke-width="6"/><path d="M138 84q41-65 82 0Z" fill="#18354e"/><path d="M63 123l87-37h58l86 37" fill="#a85a45"/><path d="M123 115h113m-93-12h75m-58-9h44" stroke="#e6b072" stroke-width="5"/>`
-    ];
-    return `<svg class="sjScene" viewBox="0 0 360 120" aria-hidden="true"><rect width="360" height="120" fill="#99d6e2"/><circle cx="294" cy="29" r="20" fill="#fff1aa"/><path fill="#edf9ed" d="M18 37q8-11 18-10 12-23 27 0 17 0 21 10ZM211 18q8-13 16-7 11-14 26 7Z"/>${vignette[i]}</svg>`;
-  }
   function festival(scene){
     const g=group(scene);
-    const colors=[red,gold,'#7bd7c3','#d94878',sand];
-    for(const k of [-1,1])for(const depth of [8.5,-.45]){
-      const row=group(scene,k*8.2,0,depth);
-      row.userData.tall=3.9;row.userData.boxView=[9,.2];
-      ENGINE.E.tall.push(row);
-      batch(row,'sj-flags-'+k,p=>{
-        const z=0;
-        for(const x of [-4.5,4.5]){
-          disc(p,wood,k*x,1.91,z,.061,3.82);
-          ball(p,gold,k*x,3.86,z,.122);
-        }
-        for(let j=0;j<16;j++){
-          const a=j/16,b=(j+1)/16,arc=x=>3.78-2.84*x*(1-x);
-          const x=k*(-4.5+9*(a+b)/2),y=(arc(a)+arc(b))/2;
-          box(p,wood,x,y,z,.62,.033,.038,k*Math.atan((arc(b)-arc(a))/.5625));
-          if(j%3===0){
-            ball(p,colors[j%5],x,y-.23,z,.171,.219,.161);
-            disc(p,wood,x,y-.43,z,.089,.061);
-            box(p,red,x,y-.54,z,.049,.22,.05);
-          }else{
-            put(p,CYL(.18,0,.353,colors[j%5],{},4),[x,y-.2,z],[1,1,.18]);
-          }
-        }
-      });
-    }
+    const colors=['#ae342b','#d8973b','#e4b273','#c46a2b',sand];
     batch(g,'sj-parade',p=>{
-      // 등줄과 오색 깃발, 돌 화단. 중앙 보행로와 다리는 비운다.
+      // 호숫가 표식과 돌 화단. 중앙 보행로와 다리는 비운다.
       const rng=WORLD.rng(57);
       for(const k of [-1,1]){
         for(let j=0;j<3;j++){
@@ -383,5 +328,5 @@
     };
     return back;
   }
-  window.LAKE_ART={theater,festival,illustrate,stall,bus,text,group,grove,well,ship,hall,skyline,cloud,reduce};
+  window.LAKE_ART={theater,festival,puppet,stall,bus,text,group,grove,well,hall,skyline,cloud,reduce};
 })();

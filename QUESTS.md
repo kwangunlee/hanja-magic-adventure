@@ -6,12 +6,17 @@
 
 ## 챕터 2 · 세종시 호수공원
 
-수정판에서만 [공원 입구 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong)이나 [수상 무대 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=final)으로 바로 갈 수 있어요. 체험 기록은 저장되지 않아요. **체험 끝**을 누르면 일반 시작 화면으로 돌아가요.
+[공원 입구](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong) · [토끼밭](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=farm) · [우물 정원](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=well) · [호수 나루](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=pier) · [원숭이 간식집](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=nuts) · [한자 놀이터](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=study) · [수상 무대](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=final)
+
+위 체험 주소로 시작하면 기록을 저장하지 않아요. **체험 끝**을 누르면 일반 시작 화면으로 돌아가요. 원래 주인공으로 계속할 때는 [수정판 첫 화면](https://kwangunlee.github.io/hanja-magic-adventure-preview/)에서 하던 모험을 이어 가요.
 
 **불꽃골을 구했다면** 관평동에서 **메뉴 → 수첩 → 세종시 버스 타기**를 눌러요. 서예 학원 옆 버스로도 갈 수 있어요. 달빛배달 중이라면 배달을 먼저 마쳐요. 돌아갈 때는 **나가기**를 눌러요.
 
 먹구름 단장이 세 이야기의 결말을 지웠대요. 토끼밭, 우물 정원, 호수 나루에서 결말과 뜻을 찾아 도장 세 개를 모아요. 순서는 자유예요. 한 장을 찾을 때마다 단장의 메모도 한 줄씩 읽을 수 있어요. 다음 장소까지 걸어가려면 장소 이름이 적힌 버튼을 눌러요. 직접 움직이려면 **직접 갈게**를 눌러요. 다리를 건너 수상 무대에서 단장을 도와주세요. 전투 중 **성어 맞히기**를 누르면 방패, 먹물, 공격 강화 효과를 받을 수 있어요. 축제 뒤에는 무대에서 생활 속 이야기를 맞혀 봐요.
 
+- 수첩에서 공원 안의 여섯 장소를 골라 걸어갈 수 있어요. 이야기 장면에서 손가락을 좌우로 밀면 다른 방향에서도 볼 수 있어요. 나루에서는 배의 가위표와 호수의 깃발을 잘 봐요. 깃발을 직접 눌러도 돼요.
+- 보통과 어려움에서는 오른쪽 위에 단장의 날씨가 떠요. 물보라에는 土, 불꽃비에는 水, 돌개바람에는 木, 칼날비에는 火로 맞서 보세요. 강타를 취소하고 공격을 약하게 만들 수 있어요. 이긴 뒤 무대에서 **단장과 재대결**을 누르면 물건을 쓰거나 보상을 받지 않고 다시 겨룰 수 있어요.
+- 공원의 한자 놀이터에서 **호수 징검돌**을 골라요. 낱말의 뜻에 맞는 돌을 누르면 토끼가 뛰어가요. 헷갈리면 아래 훈음을 읽고 다시 도전해요.
 - 원숭이 간식집에서 도토리를 옮기면 네 번째 도장에 도전할 수 있어요. 수첩에서 모은 사자성어를 누르고 **어떤 상황에 쓸까?**를 골라요. 내 생활에서 이 말을 언제 쓸지 떠올려 봐요.
 - 공원이나 수첩에서 **한자 놀이터**를 열면 7급과 6급을 골라 한자와 낱말을 익혀요. 한 판을 끝내면 새로 익힌 글자마다 동전을 받아요. 글자가 낯설면 **메뉴 → 내 정보 → 쉬움**으로 바꿔요.
 - 한 판을 마치고 **생활 속 한자**를 골라요. 입구에서 배운 入을 입학식에서도 찾을 수 있을까요? 새 문장에서 혼자 처음 맞히면 글자마다 동전을 하나 더 받아요. 헷갈렸던 글자는 다음 판에서 먼저 나와요. **배운 글자**에서 다시 볼 글자와 성공한 글자를 확인해요.

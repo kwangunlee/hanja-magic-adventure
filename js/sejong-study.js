@@ -117,7 +117,7 @@
         say('위쪽 한자 등불을 고르고 아래에서 뜻과 소리를 찾아 봐.');
         for(const b of m.querySelectorAll('[data-ch]'))b.onclick=()=>{
           sel?.classList.remove('picked');sel=b;sel.classList.add('picked');
-          const [ch,read,word,desc]=cards[b.dataset.ch];
+          const [ch,read,word,desc]=cards[b.dataset.ch];SJ_SCENES.light(ch,cards.length-left);
           clue.hidden=easy;clue.textContent=ch+' 힌트 보기';
           say(easy?ch+' '+read+' · '+word+' — '+desc:word+' · '+desc);
         };
@@ -126,15 +126,16 @@
           if(sel.dataset.ch!==b.dataset.read)return say('다시 찾아봐. '+cards[sel.dataset.ch][0]+' · '+cards[sel.dataset.ch][1]+'!');
           const card=cards[b.dataset.read];say('연결! '+card[2]+' · '+card[3]);
           sel.disabled=b.disabled=true;sel=null;clue.hidden=true;GAME_API.AU.play('leaf');
-          if(!--left)finish(true);
+          if(!--left)finish(true);else SJ_SCENES.light(card[0],cards.length-left);
         };
       });
   }
-  async function route(cards){
+  async function route(cards,fromTown){
     const order=shuffled(cards);
     const easy=GAME_API.S.diff==='easy';
-    return board('호수 징검돌',`<div class="sjSteps">${order.map((c,i)=>`<button type="button" data-step="${i}"><b>${c[0]}</b><small>${easy?c[1]:'·'}</small></button>`).join('')}</div>`,
-      (m,finish,say)=>{
+    const crossing=fromTown?board.bind(null,'호수 징검돌'):SJ_SCENES.stones.bind(null,order);
+    return crossing(`<div class="sjSteps">${order.map((c,i)=>`<button type="button" data-step="${i}"><b>${c[0]}</b><small>${easy?c[1]:'·'}</small></button>`).join('')}</div>`,
+      (m,finish,say,land)=>{
         let n=0;
         const prompt=()=>say((n+1)+'번째 돌 · '+cards[n][2]+'! '+cards[n][3]+'에 어울리는 글자는?');
         prompt();
@@ -146,7 +147,7 @@
           }
           if(!easy)for(const step of m.querySelectorAll('[data-step]:enabled'))step.querySelector('small').textContent='·';
           b.disabled=true;b.querySelector('small').textContent=(n+1)+'번째';GAME_API.AU.play('water');
-          if(++n===cards.length)finish(true);else prompt();
+          land?.(+b.dataset.step);SJ_SCENES.light(row[0],n+1);if(++n===cards.length)finish(true);else prompt();
         };
       });
   }
@@ -170,7 +171,7 @@
         if(other===c){
           b.disabled=first.disabled=true;
           GAME_API.AU.play('leaf');say('맞았어! '+c[2]+' · '+c[3]);
-          if(!--left)finish(true);
+          if(!--left)finish(true);else SJ_SCENES.light(c[0],cards.length-left);
         }else{
           say(other[0]+' '+other[1]+' · '+c[0]+' '+c[1]+' — 다음 카드를 누르면 다시 가려져.');
           pending=[first,b];
@@ -200,7 +201,8 @@
       const size=s.diff==='hard'?6:s.diff==='normal'?4:3;
       const cards=shuffled(levels[n]).sort((a,b)=>Number(!!done[a[0]])-Number(!!done[b[0]])).slice(0,size);
       const games={pairs,route,memory};
-      if(!await games[action](cards))return;
+      SJ_SCENES.light('字',0);
+      if(!await games[action](cards,fromTown))return;
       const coins=earn(cards);
       GAME_API.AU.play('learn');
       const end=await panel(n+'급 · '+count(s,n)+' / '+levels[n].length+'자',`<div class="sjGlyphs">${cards.map(([ch,read])=>`<div><b>${ch}</b>${read}</div>`).join('')}</div>
@@ -209,21 +211,5 @@
       else if(end!=='again')return;
     }
   }
-  // 도토리 일곱 개를 아침과 저녁 바구니에 직접 나누어 담는다.
-  function acorns(){
-    return board('아침 셋, 저녁 넷',`<p>원숭이들이 아침에 세 개는 적대. 일곱 개를 그대로 두고 아침에 하나 더 줄 수 있을까?</p>
-      <div class="sjNuts"><button type="button" data-time="0"></button><button type="button" data-time="1"></button></div>
-      <footer><button type="button" data-confirm>원숭이에게 보여 주기</button></footer>`,(m,finish,say)=>{
-      let am=3;
-      const btns=m.querySelectorAll('[data-time]');
-      const paint=()=>{
-        btns.forEach((b,i)=>{const n=i?7-am:am;b.innerHTML=(i?'저녁':'아침')+' '+n+'개<div>'+'<i></i>'.repeat(n)+'</div>';b.disabled=!n});
-        say('도토리가 든 바구니를 누르면 반대쪽으로 하나가 옮겨져.');
-      };
-      paint();
-      btns.forEach((b,i)=>b.onclick=()=>{am+=i?1:-1;paint();GAME_API.AU.play('click')});
-      m.querySelector('[data-confirm]').onclick=()=>am===4?finish(true):say('아침이 '+am+'개야. 아침을 4개로 맞춰 봐.');
-    });
-  }
-  window.SJ_STUDY={play,acorns,count};
+  window.SJ_STUDY={play,count};
 })();

@@ -2,6 +2,22 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 세종시 전면 개편 · 호숫가의 네 이야기와 먹구름 단장
+
+소스 `85d7795`, 별도 프리뷰 `34dabfe`에서 이어 작업했다. 가족판과 main은 건드리지 않는다. 기존의 `sjStump`, `sjWell`, `sjBoat`, `sjNut`, `sjWon` 도장과 학습·복습 기록의 의미, 저장 키와 세 칸의 형식은 바꾸지 않았다.
+
+- [공원](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong)에서 시작하거나 주소 뒤에 `&stage=farm`, `well`, `pier`, `nuts`, `study`, `final` 중 하나를 지정한다. 예를 들어 [호수 나루](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=pier)는 곧장 배에서 시작한다. final은 무대 앞에서 살펴보기로 시작한다. 이 주소들은 무저장 검토용이다.
+- `js/sejong.js`, `js/sejong-art.js`, `js/sejong-scenes.js`에서 버스 초대, 호수공원의 길과 조경, 공연과 수첩 길 찾기를 수정했다. 중앙 가판대를 동쪽으로 옮기고 수첩에서 여섯 장소를 골라 걸어갈 수 있다. 도장 진행 순서는 자유다.
+- `js/sejong-pier.js`에서 원근 카메라와 실제 입체 선체, 휘어진 돛, 노, 뱃사람, 깃발, 물결과 노을을 그린다. 칼과 배의 좌표가 분리돼 있다. 장면에서 손으로 시점을 돌리고, 깃발이나 선택지로 구조 위치를 답한다. 다른 이야기에서는 농부가 기다리는 사이 자라난 풀, 우물 안에서 수면 위로 이어지는 시점, 일곱 도토리를 옮길 때 변하는 분배를 관찰한다. 기존 삽화와 배경 애니메이션은 제거했다.
+- `js/sejong-study.js`에서 한자와 훈음을 정확히 짝지으면 서재 등불이 켜진다. 공원의 징검돌은 화면 비율에 맞춰 실시간으로 배치되며 낱말에 맞는 돌을 골라 토끼를 이동시킨다. 수첩에서는 간단한 판을 쓴다. 사자성어의 뜻과 훈음, 장면과 이어지는 秋·天·旗·朝를 함께 보여 준다. 본편의 붓통과 한국식 필기 채점 범위를 늘리지 않았다.
+- `js/battle-pace.js`, `js/sejong-storm.js`에 水·火·土·金의 순환 및 날씨별 이펙트를 추가했다. 처음 도전하는 보통은 최소 4턴, 어려움은 5턴이다. 각 3턴, 2턴마다 강타가 오며 해당 턴의 약점 속성으로 공격하면 강타가 풀리고 상대 공격력이 55%로 낮아진다. 쉬움과 패배 후 재시도에는 추가 날씨 규칙이 없다. 승리 뒤 무대에서 앙코르를 할 수 있다. 소모품은 잠그고 승리 보상은 반복 지급하지 않는다.
+- `js/game.js` 변경 함수는 boot, fight, updateUI, syncPocket, pocketButton.onclick, hurtEnemy, castSpell, enemyAct, victory다. WebKit 가속 검사에서 완벽 방어 후 늦게 발동한 반격이 적을 쓰러뜨려 다음 공격의 대상이 사라졌다. 반격을 적의 행동 안에서 기다리게 고쳤다. 이 순서 수정은 모든 전투에 공통이다.
+- WebKit WebGL에서 기존판과 수정판을 896×414로 비교하고 나루·우물·밭을 회전해 확인했다. 깃발을 가리던 돛의 구도, 서재 글자 비율, 우물 시야, 징검돌 간격을 수정했다. 도토리 그릇을 실제 터치 좌표로 선택했다. 어려움의 6돌을 896×414 → 390×844 → 720×360으로 돌려 끝까지 진행했다. 화면 캡처 시 일부 장면은 프레임과 시점을 고정했다. 실물 아이패드와 가족이 사용 중인 실제 기록은 사용하지 않았다.
+- `tests/sejong.js`는 이전판으로 생성한 합성 저장에서 출발한다. Chromium(동작 켜기)·WebKit(동작 줄이기) 모두 42개 이동 경로, 자동 걷기, 오답과 다시 열기, 3종 놀이, 수첩, 학습 보상, 단장전과 재대결, 귀환과 슬롯 보존을 통과했다. 추가 재대결에서는 적 공격 직전 체력 1로 맞춘 뒤 완벽 방어로 끝나고 다음 턴이 열리지 않음을 확인했다. 이 검사는 렌더링을 생략하고 쓰기·막기를 성공 처리한다.
+- `tests/battle-pace.js`에서 레벨 3·5·10·18과 동료 1명·5명, 세 난이도, 날씨 2주기 및 재도전 규칙을 검사했다. `tests/sejong-words.js`로 세 난이도에서 급수별 12개 새 예문과 보상 중복 방지를 확인했다. 두 검사와 lint 모두 통과했다.
+- `tests/sejong-trial.js`에서 신규 주소를 각각 열고 닫고, 체험 주인공 초기화와 일반 타이틀 복귀 및 양쪽 저장 키 접근 여부를 검사했다. WebKit은 저사양 옵션의 단일 HTML로 렌더링을 켜고 검증했고 Chromium에서는 그리기를 생략한 검사를 사용했다.
+- 단일 HTML로 full-playthrough(본편 엔딩 및 59자), players(세 칸·성별 전환), side-quests도 통과했다. 이 세 자동 검사는 배경 렌더링을 생략했다. 빌드 결과 16,033,426바이트, SHA-256 `7b0212813d156d6d1eb3ed8bdadf6b6c65bda6a6823bca632b7ee934fc33726d`.
+
 ## 세종시 재검수 · 이야기 연결과 생활 속 복습
 
 소스 `bb58828` 및 프리뷰 `6876a23`과 비교했다. [호수공원](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong)과 [수상 무대](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=final)는 수정판에만 있는 일회성 검토 주소다. 보통 난이도, 5레벨 하람, 불씨 동행으로 시작한다. 무대 주소는 세 편의 도장을 미리 채운다. 새로고침하면 초기화되고 체험 끝이나 버스로 일반 타이틀에 돌아간다.

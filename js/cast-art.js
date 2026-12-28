@@ -9,17 +9,17 @@
   const accents={guard:gold,arcade:'#ffdd59',ranger:'#80deba',dad:'#aaffbd',mom:'#ffe367',smith:'#f4a041',kong:'#fe4871',kid:'#038574',coach:'#ffdd88',baker:'#ffe5b7',grandma:'#ffa6c1',scientist:'#6dbddd',elder:'#b24238',sib:'#ffd962',baby:cream};
   function person(u,id){
     const o=u.human,c=accents[id]||cream,hair=o.hairCol||'#302331';
-    batch(u.body,'garment-'+id,p=>{
+    batch(u.trim,'garment-'+id,p=>{
       if(o.apron){
         for(const s of [-1,1]){
-          seam(p,c,.16*s,.792,.285,.035,.24,.026,s*.11);
+          seam(p,c,.16*s,.792,.275,.035,.24,.026,s*.11);
           bead(p,gold,s*.14,.766,.33,.024,.024,.012);
         }
-        seam(p,c,0,.495,.323,.246,.12,.018);
-        seam(p,'#926548',0,.55,.341,.25,.014,.018);
+        seam(p,c,0,.495,.354,.246,.12,.023);
+        seam(p,'#926548',0,.55,.372,.25,.014,.018);
         if(id==='baker'){
-          bead(p,'#b76530',0,.666,.325,.09,.05,.035,-.17);
-          for(let i=-1;i<=1;i++)bead(p,cream,i*.04,.678,.359,.008,.025,.005,.45);
+          bead(p,'#b76530',0,.666,.364,.09,.05,.035,-.17);
+          for(let i=-1;i<=1;i++)bead(p,cream,i*.04,.678,.4,.008,.025,.005,.45);
         }
       }else if(o.hat==='cap'||id==='scientist'||id==='coach'){
         for(const s of [-1,1]){
@@ -37,7 +37,7 @@
       }else{
         for(const s of [-1,1])seam(p,c,s*.118,.791,.245,.035,.212,.029,s*.82);
         if(!o.bow){
-          const r=o.coat?.377:o.skirt?.37:.329;
+          const r=o.coat?.351:o.skirt?.37:.302;
           for(let i=0;i<32;i++){
             const a=i*Math.PI/16;
             bead(p,c,r*Math.cos(a),o.coat?.307:o.skirt?.29:.47,r*Math.sin(a),.042,.016,.042);

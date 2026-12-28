@@ -216,16 +216,23 @@
   function paving(col){
     if(materials.has(col))return materials.get(col);
     const mat=new T.MeshStandardMaterial({color:col,roughness:.96,envMapIntensity:.4});
+    const tile=LANDSCAPE.grainMap();
     mat.onBeforeCompile=shader=>{
+      shader.uniforms.tileGrain={value:tile};
       shader.vertexShader='varying vec2 pathCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npathCoord=position.xz;');
-      shader.fragmentShader='varying vec2 pathCoord;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      shader.fragmentShader='uniform sampler2D tileGrain; varying vec2 pathCoord;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         vec2 uv=pathCoord*vec2(1.16,2.24);
         uv.x+=mod(floor(uv.y),2.)*.5;
-        vec2 edge=abs(fract(uv)-.5);
+        float n=texture2D(tileGrain,pathCoord*.21).r-.686;
+        float g=texture2D(tileGrain,pathCoord*.97).g-.686;
+        vec2 tileEdge=fract(uv+.091*g)-.5;
+        vec2 edge=abs(tileEdge);
         float mortar=smoothstep(.445,.504,max(edge.x,edge.y));
         float tint=fract(sin(dot(floor(uv),vec2(42.19,17.74)))*795.2);
-        diffuseColor.rgb*=.79+.2*tint-.24*mortar+.085*smoothstep(.35,.48,edge.y);
+        float bevel=smoothstep(.39,.46,max(-tileEdge.y,-tileEdge.x))*(1.-mortar);
+        vec3 stain=mix(vec3(.69,.78,.92),vec3(1.12,.92,.71),tint);
+        diffuseColor.rgb*=stain*max(.22,.69+.202*tint-.46*mortar+.28*bevel+n*1.41+g*.81);
       `);
     };
     materials.set(col,mat);return mat;

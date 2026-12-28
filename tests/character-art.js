@@ -90,7 +90,30 @@ for(const fps of [20,60,120]){
     cycle(false,{pose:'sit'});
     assert.ok(Math.abs(e.position.x-neutral)<1e-6,id);
     if(u.animateArt)assert.ok(u.trailTurn<.002,id);
-    if(u.child)assert.ok(u.legs.every(l=>l.visible&&l.position.y===.42)&&!feet[0].parent.visible);
+    if(u.child)assert.ok(u.legs.every(l=>l.visible&&l.position.y===u.hip&&u.hip>.6)&&!feet[0].parent.visible);
   }
   console.log('시선과 걸음 복귀',fps,'fps OK');
 }
+// 키와 골반이 달라져도 발바닥은 지면에, 손은 회전한 핸들 위에 남아야 한다.
+for(const id of ['heroBoy','heroGirl','elder','smith','baker','dad','mom','kid']){
+  const m=B[id](),u=m.userData;
+  for(const leg of u.legs){
+    const bounds=new THREE.Box3().setFromObject(leg);
+    assert.ok(Math.abs(bounds.min.y)<.018,id+' 발 높이 '+bounds.min.y);
+  }
+  assert.ok(u.arms.every(a=>a.position.y>u.hip+.37),id+' 어깨 높이');
+  if(!u.child)continue;
+  for(const ride of ['bike','kick'])for(const turn of [-2.4,0,2.4]){
+    tick(m,2,true,{ride,turn,distance:.052,dt:1/30,speed:1});
+    m.updateMatrixWorld(true);
+    for(const [i,elbow] of u.elbows.entries()){
+      const hand=elbow.localToWorld(new THREE.Vector3(0,-.189,0));
+      const target=new THREE.Vector3(i ? .307 : -.307,ride==='bike' ? .914 : .926,ride==='bike' ? .25 : .389);
+      target.applyAxisAngle(new THREE.Vector3(0,0,1),-turn*.038);
+      assert.ok(hand.distanceTo(target)<.002,id+' '+ride+' 손잡이');
+    }
+  }
+  tick(m,3,false,{dt:1/30,still:true});
+  assert.ok(u.arms.every(arm=>arm.scale.y===1.356&&Math.abs(arm.rotation.y)<1e-7));
+}
+console.log('인물 8명 접지와 어깨, 두 주인공의 자전거·킥보드 손잡이와 하차 OK');

@@ -12,29 +12,22 @@
   });
   // 두 가지 실루엣을 돌려 배치한다. 그늘 쪽 잎, 끝순과 틈새의 가지가 다른 색이다.
   function canopy(g,c,pine){
-    const tint=v=>'#'+new T.Color(c).offsetHSL(v*.22,.013,v).getHexString();
-    const top=new T.Group();top.position.y=pine?2.42:2.3;g.add(top);
-    const crown=batch(top,(pine?'pine-':'oak-')+c,p=>{
-      const rng=WORLD.rng(182);
-      for(let i=0;i<(pine?3:2);i++){
-        const r=pine?1.15-i*.24:.85-i*.26, n=8-i*2;
-        const y=i*(pine?.73:.61)-.22;
-        for(let j=0;j<n;j++){
-          const a=6.283*j/n+i*.67,x=Math.cos(a)*r,z=Math.sin(a)*r;
-          const s=.85+.3*rng(),b=y+.22*rng();
-          if(pine){
+    if(pine){
+      const tint=v=>'#'+new T.Color(c).offsetHSL(v*.22,.013,v).getHexString();
+      const crown=batch(g,'pine-'+c,p=>{
+        const rng=WORLD.rng(182);
+        for(let i=0;i<3;i++){
+          const r=1.15-i*.24,n=8-i*2,y=i*.73-.22;
+          for(let j=0;j<n;j++){
+            const a=6.283*j/n+i*.67,x=Math.cos(a)*r,z=Math.sin(a)*r,b=y+.22*rng();
             piece(p,rock,tint(-.085+i*.035+rng()*.08),x*.42,b-.5,z*.42,.45*r,.7,.49*r,.55,a*-1);
             piece(p,shard,tint(i*.046+rng()*.055),x*.47,b-.33,z*.47,.5*r,.55,.45*r,.46,-a);
-          }else{
-            piece(p,rock,tint(-.135+i*.08+rng()*.1),x*.81,b-.25,z*.81,.72*s,.65*s,.69*s,.25,a);
-            piece(p,rock,tint(.012+i*.07+rng()*.075),x*.86,b+.12,z*.86,.62*s,.46*s,.62*s,.45,a);
-            piece(p,shard,tint(.115),x*1.38,b+.21,z*1.38,.29,.13,.19,.3,-a);
           }
         }
-      }
-      piece(p,rock,tint(.125),0,pine?1.05:.88,0,pine?.37:.72,pine?.69:.58,pine?.38:.7);
-    });
-    crown.position.y=top.position.y;g.add(crown);g.remove(top);
+        piece(p,rock,tint(.125),0,1.05,0,.37,.69,.38);
+      });
+      crown.position.y=2.42;
+    }else LANDSCAPE.crown(g,c,0);
     batch(g,'wood-trunk',p=>{
       piece(p,shaft,'#77513c',0,.99,0,.239,2,.23,-.048);
       for(let j=0;j<5;j++){

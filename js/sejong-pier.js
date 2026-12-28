@@ -20,7 +20,7 @@
     return put(p,new T.Mesh(mesh,mat(c)));
   }
   function hull(p){
-    batch(p,'lake-barge',q=>{
+    const boat=batch(p,'lake-barge',q=>{
       const profile=(t,h,k)=>[(t-.5)*(4.07+.57*h),-.2+h+.3*Math.pow(2*t-1,4),k*(.57+.33*h)*(.045+.955*Math.pow(Math.sin(Math.PI*t),.64))];
       const ts=Array.from({length:29},(_,i)=>i/28);
       for(const k of [-1,1]){
@@ -63,6 +63,7 @@
         line(q,'#dbb572',.035,...loop);
       }
     });
+    LANDSCAPE.surface(boat,'wood');
     put(p,SPH(.1,'#ffcb63',M.GLOW('#ff9332',1.2)),[1.96,1.25,.111],[1.16,1.46,.69]);
     const s=M.person({top:'#1e616d',bottom:'#202f4c',coat:'#245e62',mustache:'#42302a',hair:'short',hairCol:'#271a17',collar:1});
     put(p,s,[.32,.775,.077],1.06);s.scale.y=1.21;
@@ -74,8 +75,6 @@
       }
       put(q,CYL(.118,.15,.063,ink),[0,1.91,0]);
     });
-    put(s.userData.body,CYL(.352,.363,.091,'#6d2c24'),[0,.54,0]);
-    put(s.userData.body,BOX(.118,.085,.047,gold),[0,.54,.345]);
     const cross=group(p,.34,.436,.792);
     for(const k of [-1,1])slab(cross,'#fff1be',0,0,0,.071,.415,.031,.8*k);
     const oar=group(p,-.91,1.05,.64);
@@ -85,17 +84,21 @@
     return {s,cross,oar};
   }
   function lake(scene){
-    scene.background=new T.Color('#f6bd89');scene.fog=new T.FogExp2('#f1b494',.026);
-    scene.add(new T.HemisphereLight('#ffecd7','#8caad1',1.04));
-    put(scene,new T.DirectionalLight('#ffdfad',1.43),[-7,6,4]);
-    put(scene,new T.DirectionalLight('#ffad67',1.89),[4,5,-6]);
+    scene.background=new T.Color('#f6bd89');scene.fog=new T.FogExp2('#fbc1a1',.026);
+    scene.add(new T.HemisphereLight('#c1daff','#84667c',.86));
+    put(scene,new T.DirectionalLight('#ffe2b8',1.29),[-7,6,4]);
+    put(scene,new T.DirectionalLight('#ffa755',2.41),[4,5,-6]);
     const sky=new T.Mesh(new T.SphereGeometry(105,48,24),new T.ShaderMaterial({
       side:T.BackSide,depthWrite:false,
       vertexShader:'varying vec3 v; void main(){v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:`varying vec3 v;
         void main(){
           vec3 d=normalize(v-cameraPosition);
-          vec3 col=mix(vec3(1.,.744,.49),vec3(.23,.4,.66),smoothstep(.022,.42,d.y));
+          vec3 col=mix(vec3(1.,.735,.48),vec3(.39,.408,.656),smoothstep(.047,.314,d.y));
+          col=mix(col,vec3(.125,.342,.603),smoothstep(.28,.74,d.y));
+          vec2 uv=d.xz/max(.034,d.y);
+          float band=sin(uv.y*2.+uv.x*.4)+sin(uv.y*5.43+sin(uv.x*2.))*.53+cos(uv.x*8.+uv.y*14.)*.2;
+          col=mix(col,vec3(1.,.817,.679),.39*smoothstep(.64,1.74,band)*smoothstep(.05,.14,d.y));
           float r=distance(d,normalize(vec3(-.205,.124,-1.)));
           col+=vec3(.37,.28,.15)*exp(-r*10.);
           col=mix(vec3(1.,.986,.794),col,smoothstep(.048,.05,r));
@@ -118,16 +121,22 @@
           vec2 p=v.xz; float a=noise(p*vec2(1.52,8.)+vec2(u*.49,u*.71));
           float b=noise(p*vec2(3.,20.)-vec2(u*.73,u*.31));
           float n=.65*a+.35*b;
-          vec3 c=mix(vec3(.035,.285,.34),vec3(.32,.68,.69),smoothstep(-5.,12.,-p.y)+n*.28);
-          c+=vec3(.22,.22,.16)*(n-.49);
-          float dx=abs(p.x+.205*(cameraPosition.z-p.y)-cameraPosition.x+(n-.47)*4.);
-          float shine=exp(-dx*.8)*smoothstep(.3,.62,n);
-          c=mix(c,vec3(1.,.76,.49),shine);
-          c+=vec3(1.,.92,.6)*smoothstep(.75,.88,n)*(.37+.7*shine);
+          // 낮은 각도의 따뜻한 하늘과 양안의 서늘한 나무색. 반사 방향은 카메라를 따른다.
+          vec3 ray=normalize(v-cameraPosition);
+          float grazing=pow(max(.0,1.+ray.y),3.);
+          vec3 lake=mix(vec3(.028,.173,.216),vec3(.19,.458,.48),n);
+          vec3 sky=mix(vec3(.61,.44,.514),vec3(1.,.684,.416),smoothstep(.34,.83,grazing));
+          float woods=smoothstep(2.6,5.6,abs(p.x)+(n-.52)*3.)*smoothstep(-1.5,3.8,-p.y);
+          vec3 c=mix(lake,sky,grazing*(.4+n)*(1.-woods));
+          c=mix(c,vec3(.135,.235,.241),woods*(1.-n*.65));
+          float dx=abs(ray.x+.205+(n-.51)*.38);
+          float shine=exp(-dx*12.)*smoothstep(.23,.68,n);
+          c=mix(c,vec3(1.,.60,.255),shine*.93);
+          c+=vec3(1.,.92,.6)*(smoothstep(.73,.855,n)*.32+shine*smoothstep(.51,.74,n)*.83);
           vec2 f=p-vec2(ship,0);
           c*=1.-.59*(1.-smoothstep(.69,1.35,length(f*vec2(.44,1.))));
           float shade=(1.-smoothstep(.51,1.,abs(f.x+.84+(n-.55)*2.)))*smoothstep(.5,1.,f.y)*(1.-smoothstep(1.,4.2,f.y));
-          c=mix(c,vec3(.99,.57,.33),shade*.29);
+          c=mix(c,vec3(.99,.57,.33),shade*.52);
           float w=length(f*vec2(.41,.89))+.17*(n-.5);
           c+=vec3(.64,.75,.62)*(1.-smoothstep(.01,.04,abs(w-.86)))*smoothstep(.2,.75,n);
           c=mix(c,vec3(.91,.74,.66),smoothstep(14.,43.,-p.y));
@@ -139,24 +148,36 @@
   }
 
   function banks(scene){
+    // 먼 둑은 숲을 세 색으로 나눠 같은 메시를 인스턴스로 그린다.
+    // 재입장 시에도 기하 캐시 콜백과 별개로 잎의 행렬을 채운다.
+    const randTree=rng(152),trees=[];
+    for(const k of [-1,1])for(let j=0;j<30;j++)trees.push({
+      x:k*(5.3+randTree()*10.7),z:-7.12+(randTree()-.5)*5,
+      h:1.36+randTree()*2.74,type:j%5<3?0:j%5-2
+    });
+    const dummy=new T.Object3D();
+    for(let i=0;i<3;i++){
+      const row=trees.filter(t=>t.type===i);
+      const m=new T.InstancedMesh(LANDSCAPE.leaves(i,0),LANDSCAPE.foliage(),row.length);
+      row.forEach(({x,z,h},idx)=>{
+        dummy.position.set(x,h-.06,z);dummy.rotation.y=randTree()*tau;
+        dummy.scale.set(.87,.83+.58*randTree(),.93);dummy.updateMatrix();
+        m.setMatrixAt(idx,dummy.matrix);
+      });
+      scene.add(m);
+    }
     batch(scene,'sj-riverside',p=>{
       const rand=rng(957);
       for(let i=0;i<38;i++){
         const x=(rand()-.5)*100,y=3+rand()*6;
-        ball(p,i%2?'#465574':'#405a66',x,-2,-27-rand()*14,7+8*rand(),y,7);
+        ball(p,i%2?'#293951':'#405a66',x,-2,-27-rand()*14,7+8*rand(),y,7);
+      }
+      for(const {x,z,h} of trees){
+        put(p,CYL(.045,.135,h,cedar),[x,h*.5,z]);
+        ball(p,'#294440',x,.29,z,.82,.31,.67);
       }
       for(const k of [-1,1]){
-        const bank=group(p,11*k,0,-7);
-        ball(bank,'#595e51',0,-.53,0,6.8,1.04,4.38);
-        for(let j=0;j<45;j++){
-          const x=(rand()-.5)*11,z=(rand()-.5)*5;
-          const h=1+rand()*3.5;
-          put(bank,CYL(.045,.15,h,cedar),[x,h*.5,z]);
-          for(let n=0;n<3;n++){
-            const a=rand()*tau;
-            ball(bank,['#1c4444','#275855','#406656','#a3663d','#768142'][j%5],x+.55*Math.sin(a),h+n*.35,z+.45*Math.cos(a),.94,.89,.85);
-          }
-        }
+        ball(p,'#48483d',11*k,-.53,-7,6.8,1.04,4.38);
         for(let i=0;i<17;i++){
           const x=7+i*.92,h=2.3+rand()*7;
           slab(p,i%3?'#334565':'#55768b',k*x,h/2,-19-h*.44,.88,h,.91);
@@ -260,6 +281,7 @@
       if(little)text.textContent=['빨간 깃발 앞에서 칼이 풍덩! 배가 떠나네.','칼이 빠진 곳은 어디였지?','배만 움직였어. 칼은 빨간 깃발 앞에 있어!'][phase];
     }
     begin(0);
+    const grip=new T.Vector3();
     const aim={scene,from:[-1,2.3,6.8],at:[-2.73,1.1,0],fov:40,follow(dt){
       const age=now()-epoch+skip,t=calm?1:now()*.9;
       const drop=phase===0?clamp((age-.35)/1.12):1;
@@ -274,12 +296,17 @@
       const {s,oar}=actor;
       M.tick(s,t,false,{dt,still:true});
       s.rotation.y=.06-.92*rise+.29*Math.sin(sail*3.1);
-      s.userData.head.rotation.x=.09+.18*Math.sin(drop*Math.PI);
-      s.userData.arms[1].rotation.x=-.42-.86*Math.sin(Math.PI*drop)-.33*rise;
+      s.userData.neck.rotation.x=.09+.18*Math.sin(drop*Math.PI);
+      s.userData.arms[1].rotation.x=-1.06-.63*Math.sin(Math.PI*drop)-.33*rise;
       oar.rotation.y=.75+.3*Math.sin(6*Math.PI*sail);oar.rotation.z=.49+.16*Math.cos(sail*Math.PI*6);
       for(const f of flags)f.tick(t);
       sword.position.set(-2.23-.32*drop,2.13+.62*Math.sin(Math.PI*drop)-2.97*drop*drop+rise*2.12,.47+.66*drop);
       sword.rotation.set(0,0,.45+drop*4.67+rise*2.88);
+      if(phase===0&&drop<.36){
+        const hand=s.userData.arms[1].localToWorld(grip.set(0,-.48,.055));
+        hand.x+=.36*Math.sin(sword.rotation.z);hand.y-=.36*Math.cos(sword.rotation.z);
+        sword.position.lerp(hand,1-ease(drop/.36));
+      }
       if(phase===0&&drop>.87&&!rang){rang=true;g.AU.play('water')}
       const pulse=phase===0?age-1.285:phase===2?age-.17:10;
       for(const [i,o] of circles.entries()){

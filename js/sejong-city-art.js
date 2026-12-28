@@ -120,8 +120,8 @@
   }
   function actor(i){
     const f=crew[i];
-    const kid=M.person({top:f.col,coat:i===2||i===7?f.col:null,bottom:'#23304a',hair:['short','bun','spiky','long','bun','short','spiky','long'][i],hairCol:['#402523','#24181c','#714326','#181826'][i%4],skirt:i===4?'#4c337c':null,collar:1,apron:i===6?'#f6e1a3':null});
-    const head=kid.userData.head,body=kid.userData.body;
+    const kid=M.person({young:true,top:f.col,coat:i===2||i===7?f.col:null,bottom:'#23304a',hair:['short','bun','spiky','long','bun','short','spiky','long'][i],hairCol:['#402523','#24181c','#714326','#181826'][i%4],skirt:i===4?'#4c337c':null,collar:1,apron:i===6?'#f6e1a3':null});
+    const head=kid.userData.head,body=kid.userData.trim;
     batch(head,'sj-kid-'+i,q=>{
       if(i===0||i===7){
         for(const k of [-1,1])put(q,new T.Mesh(M.geo('sj-frame',()=>new T.TorusGeometry(.112,.016,6,22)),M.mat(ink)),[k*.138,1.207,.43]);
@@ -354,7 +354,7 @@
         const a=A.reduce?1:t+j.i;
         M.tick(kid,a,false,{dt,still:true});
         kid.rotation.y=E.camLook?.from&&r<5?.22:r<5?Math.atan2(h.x-x,h.z-z+.78):Math.cos(a*.64)*.26;
-        kid.userData.head.rotation.z=.053*Math.sin(a);
+        kid.userData.neck.rotation.z=.053*Math.sin(a);
         if(!s.flags[j.id]&&r<10)kid.userData.arms[1].rotation.z=-1.44+.32*Math.sin(a*4);
       }
       jets.forEach((jet,i)=>{

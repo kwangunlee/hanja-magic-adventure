@@ -70,20 +70,59 @@
     });
     return model;
   }
-  function grove(p){
-    batch(p,'sj-stump',q=>{
-      disc(q,wood,0,.5,0,.83,1,1);
-      for(let i=0;i<8;i++){
-        const a=i*Math.PI/4;
-        ball(q,'#b67344',Math.cos(a)*.81,.39,Math.sin(a)*.81,.19,.55,.2);
+  // 같은 그루터기를 광장과 이야기 양쪽에서 볼 수 있다. 나이테와 갈라진 수피를 각각 만든다.
+  let rings;
+  function endgrain(){
+    if(rings)return rings;
+    const cv=document.createElement('canvas');cv.width=cv.height=384;
+    const c=cv.getContext('2d'),rand=WORLD.rng(186);
+    c.fillStyle='#d89a57';c.fillRect(0,0,384,384);c.translate(177,202);
+    for(let i=26;i>0;i--){
+      const r=i*8;
+      c.beginPath();
+      for(let j=0;j<200;j++){
+        const a=j*Math.PI/100,d=r+Math.sin(a*3+i*.091)*r*.045+Math.sin(a*9)*2+rand();
+        c.lineTo(Math.cos(a)*d,Math.sin(a)*d*.968);
       }
-      for(let i=0;i<6;i++)disc(q,i%2?'#d79350':'#ffcf83',0,1.023+i*.009,0,.79-i*.128,.018);
+      c.closePath();c.fillStyle=i%3?'#deb06f':'#e8ba7b';c.fill();
+      c.strokeStyle=i%2?'#a46539':'#c68850';c.lineWidth=i%3?1.7:4;c.stroke();
+    }
+    c.fillStyle='#743d28';
+    for(let i=0;i<10;i++){
+      c.rotate(1.71);c.beginPath();c.moveTo(218,4);c.lineTo(111+rand()*71,rand()*14);
+      c.lineTo(213,11);c.fill();
+    }
+    const map=new T.CanvasTexture(cv);map.encoding=T.sRGBEncoding;map.anisotropy=4;
+    rings=new T.MeshStandardMaterial({map,roughness:.91});return rings;
+  }
+  function grove(p){
+    const bark=batch(p,'sj-stump',q=>{
+      const rand=WORLD.rng(386);
+      disc(q,'#4b281f',0,.49,0,.737,.995,.886);
+      for(let i=0;i<41;i++){
+        const a=i*Math.PI*2/41,s=group(q);
+        s.rotation.y=a;
+        const width=.063+rand()*.022,c=['#6f3824','#583026','#884426','#653320','#814631'][i%5];
+        const flare=.865+(i%5===0?.326:.041)*rand(),end=.721+rand()*.042;
+        const seg=M.cut('stump-'+i,[[0,width*1.42,.117,flare],[.23,width*1.13,.097,.837+rand()*.056],[.47,width,.078,.779],[.84,width,.052,.75],[1.008+rand()*.04,width,.051,end],[1.015,0,0,end]]);
+        put(s,new T.Mesh(seg,mat(c)));
+      }
+      disc(q,'#ab652f',0,.997,0,.747,.059,.757);
       for(let i=0;i<5;i++){
-        const x=-2.6+i*.52;
-        disc(q,'#e5722c',x,.2,.71,.115,.29,.04);
-        for(const k of [-1,1])ball(q,leaf,x+k*.067,.404,.71,.06,.146,.06,-k*.6);
+        const x=-2.884+(i%3)*.96,z=.257+.84*Math.floor(i/3);
+        disc(q,'#db5719',x,.136,z,.108,.238,.046);
+        ball(q,'#f68426',x,.247,z,.111,.051,.109);
+        for(let k=-1;k<=1;k++)LANDSCAPE.sprig(q,x,.271,z,k*.63,1.27*i+k,1.12);
+      }
+      for(let j=0;j<3;j++){
+        const x=-.65-j*.123,z=.65-.083*j,h=.171+.127*(j%2);
+        disc(q,'#f8dfaf',x,h*.46,z,.039,h,.061);
+        ball(q,j%2?'#ad3216':'#dc6426',x,h,z,.136,.092,.131);
+        for(let k=0;k<4;k++)ball(q,sand,x+.079*Math.sin(k*1.57),h+.072,z+.08*Math.cos(k*1.57),.017);
       }
     });
+    LANDSCAPE.surface(bark,'bark');
+    put(p,new T.Mesh(geo('sj-rings',()=>new T.CircleGeometry(.733,64)),endgrain()),[0,1.028,0],1,[-Math.PI/2,0,0]);
     const m=puppet(p,false);m.rotation.y=-.28;
     return t=>{
       const a=(t*.55)%1;
@@ -291,7 +330,7 @@
   }
   function festival(scene){
     const g=group(scene);
-    const colors=['#ae342b','#d8973b','#e4b273','#c46a2b',sand];
+    const colors=['#bc2651','#eb8126','#e87d88','#c53215',sand];
     batch(g,'sj-parade',p=>{
       // 호숫가 표식과 돌 화단. 중앙 보행로와 다리는 비운다.
       const rng=WORLD.rng(57);
@@ -300,10 +339,13 @@
           const x=k*[5.6,7.4,12.8][j],z=10.8+Math.sin(j)*.36;
           disc(p,'#9f613a',x,.207,z,.79,.384,.65);
           disc(p,'#f5c884',x,.394,z,.84,.105);
-          ball(p,'#579857',x,.46,z,.81,.37,.82);
-          for(let i=0;i<14;i++){
-            const a=i*2.4,r=Math.sqrt(rng())*.75;
-            ball(p,colors[(j+i)%5],x+r*Math.sin(a),.84-r*.26,z+r*Math.cos(a),.086,.094,.081);
+          disc(p,'#5c4537',x,.455,z,.762,.034);
+          disc(p,teal,x,.273,z,.782,.112,.747);
+          for(let i=0;i<29;i++){
+            const a=i*2.4,r=Math.sqrt(i/29)*.707,px=x+r*Math.sin(a),pz=z+r*Math.cos(a);
+            const size=1.16+.67*rng()-.6*r;
+            for(let k=-1;k<=1;k++)LANDSCAPE.sprig(p,px,.465,pz,k*.79,a+k,size);
+            if(i%4!==1)LANDSCAPE.bloom(p,px,.451+.248*size,pz,.746+.294*rng(),colors[(i+j*2)%5],a);
           }
         }
         // 나루에서 본 빨강과 파랑 두 깃발

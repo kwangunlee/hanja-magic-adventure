@@ -2,8 +2,8 @@
 (() => {
   const T = THREE, M = MODELS, { B, put, geo, mat } = M;
   const original = {heroBoy:B.heroBoy, heroGirl:B.heroGirl, butdol:B.butdol};
-  const pink = '#fa789c', red = '#ce1642', gold = '#ffbd41', ink = '#251c30',
-    hair = '#191526', blue = '#2984de', navy = '#173c85', ivory = '#fff6dc', skin = '#ffcea5';
+  const pink = '#b75765', red = '#ce1642', gold = '#ffbd41', ink = '#251c30',
+    hair = '#191526', blue = '#237299', navy = '#173552', ivory = '#fff6dc', skin = '#ffcea5';
   const group = (p,x=0,y=0,z=0) => put(p,new T.Group(),[x,y,z]);
   function bead(p,c,x,y,z,w,h=w,d=w,angle=0,n=12) {
     const g = geo('doll'+n,()=>new T.SphereGeometry(1,n,n*2/3));
@@ -93,8 +93,8 @@
     flower.scale.setScalar(size);
   }
   function shoe(p,trim) {
-    bead(p,ink,0,-.343,.043,.121,.075,.177);
-    bead(p,trim,0,-.32,.11,.109,.056,.114);
+    bead(p,ink,0,-.343,.043,.093,.075,.144);
+    bead(p,trim,0,-.32,.11,.083,.056,.087);
     bead(p,ivory,0,-.324,.191,.046,.027,.037);
   }
   // 발 디딜 곳을 먼저 정하고 허벅지와 종아리가 그 사이에서 접히도록 한다.
@@ -104,7 +104,10 @@
     const limbs=[-1,1].map(side=>{
       const thigh=group(base), shin=group(base), foot=group(base);
       foot.name='ankle'+side;
-      for(const part of [thigh,shin]) bead(part,ivory,0,-.108,0,.119,.192,.122);
+      for(const part of [thigh,shin]){
+        bead(part,ivory,0,-.108,0,.092,.154,.091);
+      }
+      put(shin,M.CYL(.077,.068,.05,trim),[0,-.185,0]);
       const sock=group(foot,0,.343,-.043);
       batch(sock,tag+'-shoe',p=>shoe(p,trim));
       return {side,thigh,shin,foot};
@@ -124,14 +127,14 @@
       for(const {side:s,thigh,shin,foot} of limbs){
         const rear=s>0;
         foot.rotation.set(0,0,0);
-        thigh.position.set(.134*s+u.body.position.x,u.body.position.y+.411,u.body.position.z+.42*Math.sin(u.body.rotation.x));
+        thigh.position.set(.102*s+u.body.position.x,u.body.position.y+u.hip,u.body.position.z+u.hip*Math.sin(u.body.rotation.x));
         if(bike){
           foot.position.set(.147*s,.278-s*.09*Math.cos(g)+.091,.05-s*.09*Math.sin(g));
         }else if(board){
           // 출발할 때 뒷발로 한 번 밀고, 다시 판 위에 올려 옆으로 선다.
           const t=u.launch, out=rear?Math.sin(t*Math.PI):0;
           const push=out*out;
-          thigh.position.set(.031*s,u.body.position.y+.401,-.135*s);
+          thigh.position.set(.031*s,u.body.position.y+u.hip-.01,-.135*s);
           foot.position.set(.026*s+.342*out,.281-.203*push,-.212*s-.259*out*Math.tanh(3.55*(t-.5)*Math.PI));
           foot.rotation.y=(rear?1.34:.94)*(1-out);
         }else if(ride==='kick'){
@@ -151,7 +154,7 @@
           const lift=Math.sin(Math.PI*.5*swing);
           const z=Math.min(contact,Math.abs(a))*u.stepLength/Math.PI;
           const follow=(.065+.093*run)*Math.sin(Math.PI*swing);
-          foot.position.set(s*.134,.077+lift*lift*(.124+.095*run)*stride,
+          foot.position.set(s*.102,.077+lift*lift*(.124+.095*run)*stride,
             .043-Math.sign(a)*(z*(1-lift*lift)+follow)*stride);
           foot.rotation.x=lift*lift*(.15+.32*run)*stride;
         }
@@ -162,15 +165,17 @@
         bend.set(Math.sin(foot.rotation.y),0,Math.cos(foot.rotation.y));
         bend.addScaledVector(delta,-bend.dot(delta)).normalize();
         shin.position.lerpVectors(thigh.position,foot.position,.5)
-          .addScaledVector(bend,Math.sqrt(Math.max(0,.206*.206-half*half)));
+          .addScaledVector(bend,Math.sqrt(Math.max(0,.311*.311-half*half)));
         segment(thigh,shin.position);
         segment(shin,foot.position);
       }
     };
   }
   function child(girl) {
-    const root=M.rig({h:1.78}),u=root.userData,b=u.body,head=u.head=group(b,0,1.23);
-    const top=girl?pink:blue, trim=girl?'#cb3367':navy, tag=girl?'girl':'boy';
+    const root=M.rig({h:1.78}),u=root.userData,b=u.body,head=u.head=group(b,0,1.448);
+    u.hip=.662;
+    head.scale.set(.553,.587,.574);
+    const top=girl?pink:blue, trim=girl?'#742648':navy, tag=girl?'girl':'boy';
     batch(head,tag+'-head',p=>{
       bead(p,skin,0,0,0,.46,.444,.46,0,30);
       bead(p,hair,0,.075,-.074,.497,.475,.46,0,27);
@@ -181,6 +186,10 @@
         bead(p,ink,s*.397,.089,.14,.096,.205,.137,-s*.2);
         bead(p,hair,s*.312,.27,.284,.108,.221,.104,s*.64);
         bead(p,ink,s*.185,.351,.31,.138,.197,.105,s*.88);
+      }
+      for(let i=-3;i<=3;i++){
+        const a=i*.285;
+        bead(p,i%2?hair:ink,.427*Math.sin(a),.034+.046*Math.cos(i*2),-.076-.407*Math.cos(a),.113,.328,.109,-a*.34);
       }
       bead(p,ink,-.054,.312,.373,.115,.222,.092,-.87);
       bead(p,'#413142',-.07,.392,.447,.064,.014,.009,.67);
@@ -201,6 +210,18 @@
     u.child=true;
     u.elbows=[];
     u.stepLegs=stepLegs(root,tag,trim);
+    // 손잡이를 몸 좌표로 되돌려 기울어진 상태에서도 양손을 손잡이 중심에 둔다.
+    const down=new T.Vector3(0,-1,0),axis=new T.Vector3(0,0,1),grip=new T.Vector3(),inverse=new T.Matrix4();
+    u.grasp=(ride,turn)=>{
+      const bike=ride==='bike';
+      b.updateMatrix();inverse.copy(b.matrix).invert();
+      for(const [i,arm] of u.arms.entries()){
+        grip.set(i ? .307 : -.307,bike ? .914 : .926,bike ? .25 : .389);
+        grip.applyAxisAngle(axis,-turn*.038).applyMatrix4(inverse).sub(arm.position);
+        arm.scale.y=grip.length()/.335;
+        arm.quaternion.setFromUnitVectors(down,grip.normalize());
+      }
+    };
     if(girl){
       u.braid=group(head,0,.083,-.43);
       batch(u.braid,'braid',p=>{
@@ -208,7 +229,7 @@
         bow(p,0,-.43,-.09,1.23);
         bead(p,hair,0,-.541,0,.076,.111,.073);
       });
-      u.skirt=group(b,0,.592);
+      u.skirt=group(b,0,.824);u.skirt.scale.set(.78,1.43,.754);
       batch(u.skirt,'skirt-flowers',p=>{
         for(let i=0;i<11;i++){
           const a=i*2*Math.PI/11, g=group(p);
@@ -217,23 +238,27 @@
           blossom(g,.058,-.204,.398,.021);
         }
       });
-      lathe(u.skirt,'skirt',[[0,-.392,navy],[.4,-.392,navy],[.419,-.37,gold],[.422,-.355,ivory],[.424,-.34,blue],[.378,-.154,blue],[.321,-.111,blue],[.239,-.05,navy],[.214,0,navy],[0,0,blue]],16,.031);
+      lathe(u.skirt,'skirt',[[0,-.392,navy],[.4,-.392,navy],[.419,-.37,gold],[.422,-.355,ivory],[.424,-.34,blue],[.378,-.154,blue],[.304,-.126,blue],[.232,-.074,navy],[.184,0,navy],[0,0,blue]],16,.031);
     }
     batch(b,tag+'-jacket',p=>{
-      put(p,M.CYL(.234,.302,.39,top),[0,.683,0]);
-      // 저고리 아래로 치마 주름이 삐져나오지 않게 허리 안쪽에서 주름을 모은다.
-      if(girl){
-        put(p,M.CYL(.302,.345,.062,trim,null,40),[0,.516,0]);
-        put(p,M.CYL(.342,.348,.009,gold,null,40),[0,.486,0]);
-      }else put(p,M.CYL(.294,.306,.065,trim),[0,.516,0]);
-      for(const s of [-1,1]){
-        bead(p,ivory,s*.084,.759,.247,.045,.174,.026,-s*.69);
-        bead(p,trim,s*.121,.746,.24,.026,.17,.022,-s*.69);
+      put(p,new T.Mesh(M.jacket(),mat(top)),[0,-.04,0],[.97,.968,.974]);
+      put(p,M.CYL(.079,.096,.18,skin),[0,1.173,0]);
+      put(p,M.CYL(.197,.228,.077,trim),[0,.778,0],[1,1,.821]);
+      put(p,M.CYL(.226,.229,.012,gold),[0,.745,0],[1,1,.831]);
+      // 사선으로 어깨를 지나는 등짐 끈과 뒤쪽의 매듭
+      if(!girl)for(const s of [-1,1]){
+        bead(p,trim,.126*s,1.01,-.114,.032,.176,.034,s*.352);
+        bead(p,gold,.143*s,1.061,-.133,.034,.023,.021);
       }
-      bow(p,.081,.649,.299,.91);
+      const details=group(p,0,.309,0);details.scale.set(.694,1,.623);
+      for(const s of [-1,1]){
+        bead(details,ivory,s*.084,.759,.247,.045,.174,.026,-s*.69);
+        bead(details,trim,s*.121,.746,.24,.026,.17,.022,-s*.69);
+      }
+      bow(details,.081,.649,.299,.91);
       if(!girl){
-        const scroll=group(p,0,.655,-.31);
-        scroll.rotation.z=1.19;
+        const scroll=group(details,0,.598,-.313);
+        scroll.rotation.z=.97;scroll.scale.set(1,1.15,1);
         put(scroll,M.CYL(.082,.082,.55,ivory),[0,0,0]);
         for(const s of [-1,1]){
           put(scroll,M.CYL(.091,.091,.048,gold),[0,s*.27,0]);
@@ -242,12 +267,14 @@
       }
     });
     for(const s of [-1,1]){
-      const leg=group(b,s*.134,.42),arm=group(b,s*.287,.831);
-      arm.rotation.z=s*.29;
+      const leg=group(b,s*.102,u.hip),arm=group(b,s*.203,1.072);
+      arm.scale.set(.719,1.356,.71);
+      arm.rotation.z=s*.168;
       u.legs.push(leg); u.arms.push(arm);
       batch(leg,tag+'-leg',p=>{
-        bead(p,ivory,0,-.135,0,.135,.196,.136);
-        shoe(p,trim);
+        put(p,new T.Mesh(M.cut('hero-pants',[[-.533,.051,.05],[-.49,.074,.073],[-.402,.091,.093],[-.304,.08,.086,.01],[-.191,.103,.103],[.034,.103,.111],[.073,0,0]]),mat(ivory)));
+        put(p,M.CYL(.08,.069,.061,trim),[0,-.492,0]);
+        shoe(group(p,0,.42-u.hip),trim);
       });
       bead(arm,top,0,-.094,0,.116,.168,.12);
       const elbow=group(arm,0,-.146);
@@ -343,6 +370,7 @@
       if(u.child){
         const run=Math.max(0,Math.min(1,(u.sp-1)/.6));
         u.body.position.z=o.ride==='bike'?-.158:0;
+        if(o.ride==='bike')u.body.position.y-=u.hip-.42;
         u.body.position.x=.034*Math.cos(u.gait)*stride;
         if(stride>0){
           u.head.rotation.z-=u.body.rotation.z*.53;
@@ -354,9 +382,12 @@
         }
         for(let i=0;i<2;i++){
           const flex=o.distance!=null ? stride*(.17+.88*run) : 0;
+          u.arms[i].rotation.y=0;
+          u.arms[i].scale.y=1.356;
           u.arms[i].rotation.x+=flex*.38;
-          u.elbows[i].rotation.x=-flex;
+          u.elbows[i].rotation.x=-flex-(free?.173:0);
         }
+        if(o.ride==='bike'||o.ride==='kick')u.grasp(o.ride,turn);
         u.stepLegs(o,turn,stride,run);
       }
       if(u.braid) {
@@ -365,7 +396,7 @@
       }
       if(u.skirt) {
         u.skirt.rotation.y=.1*swing-.058*u.trailTurn;
-        u.skirt.rotation.x=o.ride==='bike'||o.pose==='sit'||o.pose==='eat'?-.72:.055*swing;
+        u.skirt.rotation.x=o.ride==='bike'||o.pose==='sit'||o.pose==='eat'||o.pose==='read'?-.72:.055*swing;
       }
       if(u.tip){
         if(free&&!move){

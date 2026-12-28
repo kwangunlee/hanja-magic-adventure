@@ -33,7 +33,7 @@
   const open=s=>!!s.flags.c1done&&!s.night;
   const known=s=>tales.filter(t=>s.flags[t.id]);
   const complete=s=>known(s).length===tales.length;
-  const theme=()=>({tufts:false,sky:'#889dba',fog:'#e3bca1',fogNear:22,fogFar:65,ground:'#7f914e',sunCol:'#ffd199',sun:1.32,arena:'#9bd4ca',deco:['reeds','blossom','lamp']});
+  const theme=()=>({tufts:false,sky:'#889dba',fog:'#e3bca1',fogNear:22,fogFar:65,ground:'#7f914e',skyLight:'#bfdcff',groundLight:'#966f76',hemi:.69,sunCol:'#ffd9a5',sun:1.18,arena:'#9bd4ca',deco:['reeds','blossom','lamp']});
   const point=(id,x,z,label,type='sjTale')=>({type,id,x,z,label,r:2.65,free:false});
   const park=[
     ['bench',-5,9],['bench',5,9],

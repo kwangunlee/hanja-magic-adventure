@@ -141,7 +141,11 @@
     geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
     sc.add(new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
     const sun = new T.Mesh(new T.SphereGeometry(7, 16, 8), new T.MeshBasicMaterial({ color: new T.Color(th.sunCol || '#fff2da').multiplyScalar(3) })); sun.position.set(22, 30, 25); sc.add(sun);
-    const tex = pm.fromScene(sc, 0.05).texture; pm.dispose(); envCache.set(key, tex); return tex;
+    // 현재 Three.js의 반사광 필터 상한은 20개다. 0.05 라디안은 25개를 요청해 양끝이 잘린다.
+    const tex = pm.fromScene(sc, .038).texture;
+    pm.dispose();
+    for(const part of sc.children){part.geometry.dispose();part.material.dispose()}
+    envCache.set(key, tex); return tex;
   }
   // 바닥 무늬 (풀밭·흙의 부드러운 얼룩)
   const groundCache = new Map();
@@ -326,7 +330,7 @@
   function buildGround(scene, list, ponds) {
     list.forEach((gd,i)=>{
       const y=.004+gd.layer*.0005;
-      const m=new T.Mesh(polyGeo(gd.polys,y),M.mat(gd.col,{roughness:1}));
+      const m=new T.Mesh(polyGeo(gd.polys,y),LANDSCAPE.field(gd.col));
       m.receiveShadow=true;surface(scene,m,y,i);
     });
     if (ponds && ponds.length) {

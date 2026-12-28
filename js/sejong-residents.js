@@ -9,7 +9,7 @@
   const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   const delta=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
-  // 머리, 팔다리와 소품의 위치만 갱신한다. 화면에 보이는 모든 주민이 다섯 번의 그리기를 공유한다.
+  // 머리, 팔다리와 소품의 위치만 갱신한다. 화면에 보이는 모든 주민이 여섯 번의 그리기를 공유한다.
   function painter(root,limit){
     const shadow=M.blobShadow(1),mat=M.mat('#ffffff',{roughness:.78});
     function pool(shape,max,material=mat){
@@ -23,6 +23,7 @@
     const globe=pool(M.geo('sj-people-head',()=>new T.SphereGeometry(1,16,11)),5);
     const box=pool(M.geo('sj-cube',()=>new T.BoxGeometry()),19);
     const tube=pool(M.geo('sj-people-coat',()=>new T.CylinderGeometry(.74,1,1,12)),5);
+    const jacket=pool(M.jacket(),1);
     const spot=pool(shadow.geometry,2,shadow.material);
     const local=new T.Object3D(),world=new T.Matrix4(),ballShadow=new T.Vector3();
     function make(n){
@@ -35,11 +36,15 @@
         parts.push({mesh,parent,color:new T.Color(c),matrix:local.matrix.clone()});
       }
       part(spot,rig,paper,0,.021,0,1.49,1.14,1,-pi/2);
-      part(tube,b,coat,0,.664,0,.319,.466,.284);
-      part(tube,b,k%3===1?ink:coat,0,.435,0,.324,.161,.283);
-      part(round,b,trim,0,.868,.065,.254,.072,.223);
-      part(box,b,trim,.095,.713,.24,.1,.082,.027);
-      const head=u.head=joint(b,0,1.233,0),eyes=joint(head,0,-.018,.391);
+      const young=n.size<.89||n.job==='balloon'||!!n.game;
+      u.hip=.714;
+      part(jacket,b,coat,0,0,0,1);
+      part(tube,b,k%3===1?ink:coat,0,.718,0,.23,.117,.169);
+      part(tube,b,skin,0,1.249,0,.085,.175,.086);
+      part(round,b,trim,0,1.208,.017,.134,.054,.102);
+      part(box,b,trim,.093,1.051,.152,.077,.055,.018);
+      const head=u.head=joint(b,0,1.481,0),eyes=joint(head,0,-.018,.391);
+      head.scale.set(young?.608:.472,young?.632:.527,young?.627:.529);
       part(globe,head,skin,0,0,0,.421,.426,.428);
       part(globe,head,h,0,.114,-.083,.457,.402,.437);
       for(let i=-1;i<=1;i++)part(round,head,h,i*.191,.227,.276,.159,.104,.103,0,-.25+i*.31);
@@ -47,16 +52,21 @@
         part(round,head,skin,d*.409,-.025,.005,.084,.099,.068);
         part(round,eyes,ink,d*.141,0,.012,.047,.071,.032);
         part(round,eyes,paper,d*.141-.01,.028,.041,.015);
-        part(round,head,'#f78c78',d*.226,-.098,.341,.061,.029,.013);
+        part(round,head,h,d*.148,.095,.388,.082,.017,.021,0,-.126*d);
         part(round,head,'#8e392c',d*.032,-.119,.411,.039,.013,.012,0,d*.32);
-        const arm=joint(b,d*.288,.842,0),leg=joint(b,d*.134,.423,0);
-        arm.rotation.z=d*.193;u.arms.push(arm);u.legs.push(leg);
-        part(round,arm,coat,0,-.118,0,.11,.208,.116);
-        part(round,arm,skin,0,-.312,0,.084,.094,.094);
-        part(tube,leg,ink,0,-.124,0,.112,.314,.117);
-        part(round,leg,k%2?paper:'#633b39',0,-.329,.056,.12,.093,.168);
+        const arm=joint(b,d*.21,1.14,0),leg=joint(b,d*.105,u.hip,0);
+        arm.rotation.z=d*.157;u.arms.push(arm);u.legs.push(leg);
+        part(round,arm,coat,0,-.086,0,.089,.161,.095);
+        part(round,arm,coat,0,-.301,.014,.073,.149,.079,-.2);
+        part(round,arm,trim,0,-.409,.037,.072,.035,.075);
+        part(round,arm,skin,0,-.472,.048,.054,.079,.066);
+        part(tube,leg,ink,0,-.282,0,.093,.618,.105);
+        part(round,leg,k%2?paper:'#512e30',0,-.644,.049,.092,.072,.141);
       }
       const job=n.job;
+      const bagRoot=joint(b,0,.276,0);
+      bagRoot.scale.set(.791,1.056,.61);
+      const held=joint(b,0,.264,.106);held.scale.set(.768,.934,.905);
       if(job==='run'||job==='post'||job==='garden'){
         const cap=job==='garden'?gold:coat;
         part(globe,head,cap,0,.275,-.018,.478,.277,.469);
@@ -74,35 +84,35 @@
       }
       if(job==='read'||job==='map'){
         for(const d of [-1,1]){
-          part(box,b,job==='read'?brick:aqua,.152*d,.716,.411,.31,.026,.32,.69,.22*d);
-          part(box,b,paper,.152*d,.74,.394,.285,.034,.294,.69,.22*d);
-          for(let j=-1;j<=1;j++)part(box,b,'#ac8653',d*.146,.76+j*.049,.38+j*.06,.154,.012,.013,.69,.22*d);
+          part(box,held,job==='read'?brick:aqua,.152*d,.716,.411,.31,.026,.32,.69,.22*d);
+          part(box,held,paper,.152*d,.74,.394,.285,.034,.294,.69,.22*d);
+          for(let j=-1;j<=1;j++)part(box,held,'#ac8653',d*.146,.76+j*.049,.38+j*.06,.154,.012,.013,.69,.22*d);
         }
       }else if(job==='photo'){
-        part(box,b,ink,0,.806,.444,.461,.247,.162);
-        part(box,b,paper,-.116,.927,.451,.11,.053,.117);
-        part(round,b,'#9ccbcf',0,.80,.528,.117,.117,.067);
-        part(round,b,ink,0,.8,.57,.082,.082,.052);
+        part(box,held,ink,0,.806,.444,.461,.247,.162);
+        part(box,held,paper,-.116,.927,.451,.11,.053,.117);
+        part(round,held,'#9ccbcf',0,.80,.528,.117,.117,.067);
+        part(round,held,ink,0,.8,.57,.082,.082,.052);
       }else if(job==='balloon'){
-        const hand=u.arms[0];u.string=joint(hand,0,-.309,0);
+        const hand=u.arms[0];u.string=joint(hand,0,-.471,.045);
         part(box,u.string,paper,0,.64,0,.014,1.28,.014);
         part(globe,u.string,k%2?brick:aqua,0,1.53,0,.276,.353,.276);
         part(round,u.string,paper,-.12,1.675,.198,.042,.076,.034);
         part(tube,u.string,gold,0,1.18,0,.047,.087,.047);
       }else if(job==='garden'||job==='flowers'){
         const hand=u.arms[0];
-        part(tube,hand,'#b87936',0,-.325,0,.169,.248,.165);
-        for(let j=0;j<4;j++)part(round,hand,[brick,gold,paper,'#56b262'][j],Math.sin(j*2)*.118,-.171,Math.cos(j*2)*.12,.098);
+        part(tube,hand,'#b87936',0,-.488,.067,.169,.248,.165);
+        for(let j=0;j<4;j++)part(round,hand,[brick,gold,paper,'#56b262'][j],Math.sin(j*2)*.118,-.334,Math.cos(j*2)*.12,.098);
       }else if(job==='run'){
         part(round,head,trim,-.428,.008,.025,.094,.149,.139);
         part(round,head,trim,.428,.008,.025,.094,.149,.139);
-        part(box,b,paper,0,.674,.262,.281,.166,.038);
-        part(box,b,coat,0,.68,.287,.121,.068,.016);
+        part(box,bagRoot,paper,0,.674,.262,.281,.166,.038);
+        part(box,bagRoot,coat,0,.68,.287,.121,.068,.016);
       }else{
         const bag=job==='post'?gold:k%2?aqua:brick;
-        part(box,b,bag,0,.677,-.298,.465,.468,.20);
-        part(box,b,trim,0,.663,-.401,.34,.088,.027);
-        for(const d of [-1,1])part(box,b,bag,d*.174,.713,.197,.059,.301,.053,0,-d*.197);
+        part(box,bagRoot,bag,0,.677,-.298,.465,.468,.20);
+        part(box,bagRoot,trim,0,.663,-.401,.34,.088,.027);
+        for(const d of [-1,1])part(box,bagRoot,bag,d*.174,.713,.197,.059,.301,.053,0,-d*.197);
       }
       return {rig,parts,eyes};
     }
@@ -118,7 +128,7 @@
       if(n!==n.game.first)return;
       const a=n.game.first,b=n.game.other,d=.43/gap(a,b);
       const f=d+(from?flight:1-flight)*(1-2*d),x=a.x+f*(b.x-a.x),z=a.z+f*(b.z-a.z);
-      world.makeScale(.181,.181,.181).setPosition(x,.817+1.37*y,z);
+      world.makeScale(.181,.181,.181).setPosition(x,1.078+1.37*y,z);
       round.setMatrixAt(round.count,world);round.setColorAt(round.count++,orange);
       world.makeRotationX(-pi/2);world.scale(ballShadow.setScalar(.65-.26*y));world.setPosition(x,.073,z);
       spot.setMatrixAt(spot.count++,world);

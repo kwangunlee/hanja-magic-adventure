@@ -39,7 +39,7 @@
   // 발밑의 부드러운 그림자 (그림자를 끈 낮은 그래픽에서도 땅에 붙어 보이게)
   let blobTex = null;
   function blobShadow(r) {
-    if (!blobTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); const gr = c.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(20,16,30,.55)'); gr.addColorStop(0.55, 'rgba(20,16,30,.25)'); gr.addColorStop(1, 'rgba(20,16,30,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); blobTex = new T.CanvasTexture(cv); }
+    if (!blobTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); const gr = c.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(23,16,30,.73)'); gr.addColorStop(.28, 'rgba(29,21,43,.51)'); gr.addColorStop(.67, 'rgba(34,30,54,.21)'); gr.addColorStop(1, 'rgba(20,16,30,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); blobTex = new T.CanvasTexture(cv); }
     const m = new T.Mesh(geo('blobp', () => new T.PlaneGeometry(1, 1)), new T.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.scale.set(r * 2, r * 2, 1); m.renderOrder = 1; m.userData.blob = 1; return m;
   }
@@ -142,27 +142,98 @@
   const SKIN = '#ffd9bd', HAIR = '#2a2230';
   const B = {};
 
+  // 단면마다 너비와 깊이가 다른 옷본. 어깨, 허리, 골반을 분리하고 옷자락에만 주름을 준다.
+  function cut(key,rows,folds=0,depth=0){
+    return geo('cut-'+key,()=>{
+      const n=folds?32:16,position=[],index=[];
+      rows.forEach(([y,w,d,z=0],j)=>{
+        for(let i=0;i<n;i++){
+          const a=i*Math.PI*2/n,v=1+Math.cos(folds*a)*depth*(1-j/rows.length);
+          position.push(w*Math.sin(a)*v,y,d*Math.cos(a)*v+z);
+          if(!j)continue;
+          const l=(j-1)*n+i,r=(j-1)*n+(i+1)%n;
+          index.push(l,r,l+n,r,r+n,l+n);
+        }
+      });
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(position,3));
+      g.setIndex(index);g.computeVertexNormals();return g;
+    });
+  }
+  const jacket=()=>cut('jacket',[[.687,0,0],[.688,.227,.166],[.735,.221,.159],[.881,.179,.141],[.96,.186,.151],[1.084,.211,.163],[1.179,.216,.134],[1.232,.12,.097],[1.234,0,0]],8,.033);
+  function outfit(R,o,skin,top,bot){
+    const u=R.userData,b=u.body,coat=o.coat||top,trim=o.beard?'#374e7e':o.mustache?'#5a3027':'#27354b';
+    u.hip=.714;
+    const acc=u.trim=put(b,new T.Group(),[0,.306,0],[.69,1,.535]);
+    const panel=(p,g,c)=>put(p,new T.Mesh(g,mat(c,{roughness:.87})));
+    const clothes=p=>{
+      panel(p,jacket(),coat);
+      put(p,CYL(.076,.092,.198,skin),[0,1.257,0]);
+      if(o.coat||o.skirt)panel(p,o.skirt?
+        cut('skirt',[[.271,0,0],[.272,.322,.237],[.326,.319,.232],[.635,.253,.186],[.839,.199,.15]],12,.056):
+        cut('coat',[[.463,0,0],[.464,.273,.184],[.549,.26,.182],[.77,.218,.161],[.861,.197,.15]],10,.041),o.skirt||coat);
+      panel(p,cut('sash',[[.821,.204,.156],[.831,.21,.161],[.907,.193,.153],[.915,.184,.144]]),trim);
+      if(!o.apron)put(p,BOX(.065,.052,.027,'#dba25a'),[.046,.865,.159]);
+      if(o.collar||o.coat){
+        for(const s of [-1,1]){
+          put(p,BOX(.047,.271,.021,'#f0ddbb'),[s*.068,1.096,.15],1,[.15,0,-s*.62]);
+          put(p,BOX(.021,.27,.022,trim),[s*.099,1.103,.144],1,[.15,0,-s*.62]);
+        }
+        put(p,BOX(.026,.126,.024,trim),[-.047,.949,.156],1,[0,0,-.59]);
+        put(p,BOX(.022,.12,.026,trim),[-.11,.783,.152],1,[0,0,-.15]);
+      }
+      if(o.apron){
+        // 앞치마가 옆에서 널빤지로 보이지 않도록 허리선을 따라 감싼다.
+        const cloth=geo('tailored-apron',()=>{
+          const g=new T.PlaneGeometry(1,1,12,6),a=g.attributes.position;
+          for(let i=0;i<a.count;i++){
+            const h=a.getY(i)+.5,w=a.getX(i)*(.379-.141*h),z=.194-w*w*1.42;
+            a.setXYZ(i,w,.6+h*.552,z+.007*Math.sin(h*10));
+          }
+          g.computeVertexNormals();return g;
+        });
+        panel(p,cloth,o.apron);
+        for(const k of [-1,1])put(p,BOX(.019,.113,.033,o.apron),[k*.084,1.179,.13],1,[-.55,0,0]);
+      }
+    };
+    const batch=window.MODELS.batchDollParts;
+    if(batch)batch(b,'coat-'+[coat,trim,o.skirt,o.apron,o.collar,o.coat,skin].join('/'),clothes);
+    else clothes(b);
+    for(const s of [-1,1]){
+      const thigh=put(b,new T.Group(),[s*.108,u.hip,0]);
+      u.legs.push(thigh);
+      panel(thigh,cut('trousers',[[-.637,.052,.053],[-.596,.062,.063],[-.486,.083,.084,-.013],[-.346,.081,.093,.011],[-.304,.089,.091,.02],[-.136,.108,.117],[.009,.106,.106],[.091,0,0]]),bot);
+      put(thigh,CYL(.064,.072,.068,trim),[0,-.581,0]);
+      put(thigh,SPH(.087,o.shoe||'#432827'),[0,-.644,.043],[.95,.81,1.69]);
+      const upper=put(b,new T.Group(),[s*.21,1.138,0]);
+      u.arms.push(upper);upper.rotation.z=s*.157;
+      const sleeve=o.sleeve||coat;
+      panel(upper,cut('sleeve',[[-.412,.081,.085,.045],[-.389,.087,.089,.039],[-.268,.08,.089,.004],[-.21,.073,.083,-.014],[-.062,.087,.094],[.021,.079,.085],[.063,.05,.056],[.071,0,0]]),sleeve);
+      put(upper,CYL(.088,.085,.04,trim),[0,-.397,.044]);
+      put(upper,CYL(.083,.069,.027,'#dfc499'),[0,-.43,.046]);
+      put(upper,SPH(.059,skin),[0,-.479,.055],[.89,1.34,1.06]);
+    }
+    return acc;
+  }
   // 사람형 공용 (주인공, 마을 사람)
   function person(o) {
     const R = rig({ h: 1.75 * (o.scale || 1) }), b = R.userData.body;
     const skin = o.skin || SKIN, top = o.top || '#5aa9ec', bot = o.bottom || '#f2efe8';
-    leg(R, -0.13, 0.42, 0.254, 0.1, bot, o.shoe || '#5a3a26'); leg(R, 0.13, 0.42, 0.254, 0.1, bot, o.shoe || '#5a3a26');
-    if (o.skirt) put(b, CYL(0.22, 0.4, 0.38, o.skirt), [0, 0.42, 0]);
-    put(b, CYL(0.25, 0.33, 0.46, top), [0, 0.66, 0]);
-    if (o.coat) put(b, CYL(0.27, 0.38, 0.62, o.coat), [0, 0.6, -0.01]);
-    if (o.apron) put(b, BOX(0.38, 0.5, 0.04, o.apron), [0, 0.6, 0.29]);
-    if (o.collar) { put(b, BOX(0.05, 0.3, 0.03, '#ffffff'), [-0.06, 0.78, 0.25], 1, [0, 0, 0.6]); put(b, BOX(0.05, 0.3, 0.03, '#ffffff'), [0.06, 0.78, 0.25], 1, [0, 0, -0.6]); }
-    if (o.bow) { put(b, SPH(0.05, o.bow), [0.08, 0.68, 0.28]); put(b, CAP(0.022, 0.18, o.bow), [0.05, 0.56, 0.29], 1, [0, 0, 0.3]); put(b, CAP(0.022, 0.16, o.bow), [0.12, 0.57, 0.28], 1, [0, 0, -0.2]); }
-    const sleeve = o.sleeve || top;
-    const aL = arm(R, -0.3, 0.84, 0.26, 0.085, sleeve, skin, -1), aR = arm(R, 0.3, 0.84, 0.26, 0.085, sleeve, skin, 1);
+    const trim=outfit(R,o,skin,top,bot);
+    const young=o.young||o.bow||o.scale<1;
+    if (o.bow) { put(trim, SPH(0.05, o.bow), [0.08, 0.68, 0.28]); put(trim, CAP(0.022, 0.18, o.bow), [0.05, 0.56, 0.29], 1, [0, 0, 0.3]); put(trim, CAP(0.022, 0.16, o.bow), [0.12, 0.57, 0.28], 1, [0, 0, -0.2]); }
+    const [aL,aR]=R.userData.arms;
     if (o.saek) [aL, aR].forEach(a => ['#ff5a5a', '#ffd23f', '#4cc26a', '#3f8cff', '#ff7ab8'].forEach((c, i) => put(a, CYL(0.092, 0.092, 0.05, c), [0, -0.04 - i * 0.055, 0])));
-    if (o.hammer) { put(aR, CYL(0.03, 0.03, 0.55, '#a86f35'), [0, -0.4, 0.12], 1, [1.2, 0, 0]); put(aR, BOX(0.2, 0.12, 0.12, '#9aa4ae', { metalness: 0.5, roughness: 0.35 }), [0, -0.5, 0.36], 1, [1.2, 0, 0]); }
+    if (o.hammer) { put(aR, CYL(0.03, 0.03, 0.55, '#a86f35'), [0, -.489, .116], 1, [1.2, 0, 0]); put(aR, BOX(0.2, 0.12, 0.12, '#9aa4ae', { metalness: 0.5, roughness: 0.35 }), [0, -.398, .35], 1, [1.2, 0, 0]); }
     const hd = { x: 0, y: 1.22, z: 0, r: 0.42 };
     const head = new T.Group(); b.add(head); R.userData.head = head;
     put(head, SPH(0.42, skin), [0, 1.22, 0]);
     put(head, SPH(0.09, skin), [-0.41, 1.2, 0]); put(head, SPH(0.09, skin), [0.41, 1.2, 0]);
     const hs = o.hair || 'short', hc = o.hairCol || HAIR;
     if (hs !== 'bald') { const cap = put(head, CAPSPH(0.45, 0.42, hc, { roughness: 0.45 }), [0, 1.22, -0.03], 1, [-0.35, 0, 0]); cap.scale.set(1, 1, 1); }
+    if(hs!=='bald'&&hs!=='long'){
+      put(head,SPH(.445,hc),[0,1.247,-.11],[.997,.936,.854]);
+    }
     if (hs === 'short' || hs === 'spiky') for (let i = 0; i < 5; i++) put(head, CONE(0.07, 0.2, hc, { roughness: 0.45 }), [-0.24 + i * 0.12, 1.42 - Math.abs(i - 2) * 0.03, 0.27], 1, [2.3, 0, (i - 2) * 0.25]);
     if (hs === 'bun') { put(head, SPH(0.15, hc), [-0.33, 1.56, -0.05]); put(head, SPH(0.15, hc), [0.33, 1.56, -0.05]); }
     if (hs === 'long') { put(head, SPH(0.46, hc, { roughness: 0.45 }), [0, 1.18, -0.12], [1.02, 1.05, 0.9]); put(head, CAP(0.3, 0.55, hc, { roughness: 0.45 }), [0, 0.82, -0.25], [1, 1, 0.6]); }
@@ -192,10 +263,14 @@
       if(window.MODELS.batchDollParts)window.MODELS.batchDollParts(head,'elder-beard',beard);
       else beard(head);
     }
-    if (o.mustache) { put(head, CAP(0.055, 0.14, o.mustache), [-0.09, 1.07, 0.39], 1, [0, 0, 1.3]); put(head, CAP(0.055, 0.14, o.mustache), [0.09, 1.07, 0.39], 1, [0, 0, -1.3]); }
-    R.userData.face = face(head, hd, { brow: o.browCol, blush: o.blush, mood: o.mood });
+    if(o.mustache)for(const s of [-1,1]){
+      put(head,SPH(.096,o.mustache),[s*.083,1.074,.397],[1,.437,.452],[0,s*.14,-s*.352]);
+    }
+    put(head,SPH(.049,skin),[0,1.134,.412],[.74,.95,1.06]);
+    R.userData.face = face(head, hd, { brow: o.browCol, blush: o.blush??!!young, mood: o.mood, er:young ? .059 : .051 });
+    R.userData.face.keepBrows=1;
     if (o.glasses) { [-1, 1].forEach(s => { const gl = new T.Group(); onHead(gl, hd, s * 0.15, -0.02, 0.03); head.add(gl); put(gl, TOR(0.085, 0.014, o.glasses, Math.PI * 2, { metalness: 0.4 }), [0, 0, 0]); }); }
-    if (o.whistle) put(b, SPH(0.05, '#c9c9c9', { metalness: 0.7, roughness: 0.3 }), [0.08, 0.74, 0.3]);
+    if (o.whistle) put(trim, SPH(0.05, '#c9c9c9', { metalness: 0.7, roughness: 0.3 }), [0.08, 0.74, 0.3]);
     if (o.whiteBrows) { R.userData.face.keepBrows = 1; R.userData.face.brows.forEach(x => { x.visible = true; x.children[0].material = mat('#ffffff'); x.children[0].geometry=geo('softBrow',()=>new T.SphereGeometry(.063,14,8)); x.children[0].scale.set(1.28,.46,.45); }); }
     // 목을 중심으로 시선을 바꾼다. 옷과 몸통은 제자리에 둔다.
     R.userData.human=o;
@@ -204,8 +279,12 @@
       // 반사광의 중심도 눈꺼풀과 함께 내려오게 한다.
       ball.add(hl); hl.position.set(-.019,.021,.055); hl.scale.set(1.08,.86,.69);
     }
-    const neck=new T.Group();neck.position.y=1;
-    b.add(neck);neck.add(head);head.position.y=-1;R.userData.neck=neck;
+    const neck=put(b,new T.Group(),[0,1.26,0]);
+    neck.add(head);R.userData.neck=neck;
+    // 머리 장식과 표정의 원래 국소 좌표를 유지하고 목 위에서만 비율을 바꾼다.
+    const height=young ? .634 : .536;
+    head.scale.set(young ? .583 : .458,height,young ? .609 : .514);
+    head.position.y=.236-1.22*height;
     R.scale.setScalar(o.scale || 1);
     setMood(R, o.mood || 'normal');
     return R;
@@ -217,7 +296,7 @@
   B.heroGirl = () => person({ top: '#ff8fb8', skirt: '#5ab0f0', bottom: '#5ab0f0', collar: 1, bow: '#d63a3a', band: '#d63a3a', hair: 'long', hairCol: '#2a1d16' });
   B.hero = () => (HERO_G === 'girl' ? B.heroGirl : B.heroBoy)();
   B.kong = () => person({ top: '#ffd54a', skirt: '#f0566a', bottom: '#f0566a', saek: 1, collar: 1, bow: '#d63a3a', hair: 'bun', hairCol: '#3a2a22' });
-  B.elder = () => { const m = person({ top: '#f7f5ef', coat: '#f7f5ef', bottom: '#f7f5ef', hair: 'grey', hairCol:'#d9d0c8', gat: 1, beard: 1, mood: 'normal', whiteBrows: 1 }); put(m.userData.body, TOR(0.36, 0.04, '#3d62b8'), [0, 0.6, 0], [1, 1, 1], [Math.PI / 2, 0, 0]); return m; };
+  B.elder = () => { const m = person({ top: '#f7f5ef', coat: '#f7f5ef', bottom: '#f7f5ef', hair: 'grey', hairCol:'#d9d0c8', gat: 1, beard: 1, mood: 'normal', whiteBrows: 1 }); return m; };
   B.baker = () => person({ top: '#ffffff', apron: '#e8a24a', bottom: '#5a4a40', hat: 'chef', mustache: '#3a2a22', hair: 'short', hairCol: '#5a3a26' });
   B.grandma = () => person({ top: '#9a6ad0', bottom: '#5a4a6a', skirt: '#5a4a6a', hair: 'bun', hairCol: '#d8d4cc', glasses: '#b8862a', mood: 'normal' });
   B.guard = () => person({ top: '#3a5a8a', bottom: '#2a3a5a', hat: 'cap', capCol: '#2a3a5a', mustache: '#2b1d16' });
@@ -286,7 +365,7 @@
   B.iseul = () => {
     const m = person({ top: '#ffffff', skirt: '#5cc8f2', bottom: '#5cc8f2', collar: 1, bow: '#3aa8e0', hair: 'long', hairCol: '#59c9ee', sleeve: '#ffffff' });
     const b = m.userData.body;
-    put(b, TOR(0.4, 0.03, '#ffffff'), [0, 0.26, 0], 1, [Math.PI / 2, 0, 0]);
+    put(b, TOR(.326, .019, '#ffffff'), [0, .306, 0], [1,.735,1], [Math.PI / 2, 0, 0]);
     put(m.userData.head, SPH(0.09, '#7fd8ff', { roughness: 0.15, transparent: true, opacity: 0.9 }), [0.3, 1.58, 0.1]);
     put(m.userData.head, CONE(0.09, 0.14, '#7fd8ff', { roughness: 0.15, transparent: true, opacity: 0.9 }), [0.3, 1.69, 0.1]);
     for (let i = 0; i < 3; i++) put(b, SPH(0.05, '#a8ecff', { transparent: true, opacity: 0.85, roughness: 0.1, emissive: '#5fd0ff', emissiveIntensity: 0.4 }), [(-0.5 + i * 0.5), 1.0 + i * 0.25, -0.2]);
@@ -628,7 +707,7 @@
       });
       if (t > u.blinkAt + 0.13) u.blinkAt = t + 2 + Math.random() * 3.5;
     }
-    if (u.blob) { const sy = m.scale.y || 1, hgt = Math.max(0, m.position.y); u.blob.position.y = 0.04 - hgt / sy; u.blob.material.opacity = Math.max(0.4, 1 - hgt * 0.35); }
+    if (u.blob) { const sy = m.scale.y || 1, hgt = Math.max(0, m.position.y); u.blob.position.y = (.052 - hgt) / sy; u.blob.material.opacity = Math.max(0.4, 1 - hgt * 0.35); }
     // 움직임 정도와 빠르기를 부드럽게 바꾼다 (갑자기 출발하거나 멈추지 않게)
     const tgt = moving ? 1 : 0; u.mv = u.mv === undefined ? tgt : u.mv + (tgt - u.mv) * Math.min(1, dt * 9);
     const sp0 = moving ? (o.speed === undefined ? 1 : o.speed) : 0; u.sp = u.sp === undefined ? sp0 : u.sp + (sp0 - u.sp) * Math.min(1, dt * 6);
@@ -731,6 +810,7 @@
         }
       }
     } else if (k > 0.3) u.act = null;
+    if(u.hip && (pose==='sit'||pose==='eat'||pose==='read'))bodyY-=u.hip-.42;
     b.position.y = bodyY; b.rotation.set(lean, yaw, roll, ride ? 'ZXY' : 'XYZ');
     b.scale.y = sy; b.scale.x = b.scale.z = 1 - (sy - 1) * 0.6;
     u.legs.forEach((l, i) => { l.rotation.x = legX[i % 2]; l.rotation.z = (u.base.legs[i] || 0) + legZ[i % 2]; });
@@ -1005,5 +1085,5 @@ uniform float uRimS, uLantern;
       o.castShadow=true;
     });
   }
-  window.MODELS = { lantern, lightAnimal, rig, face,  setHeroGender: g => { HERO_G = g === 'girl' ? 'girl' : 'boy'; }, build, buildRide, setMood, tick, mat, textTex, geo, person, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
+  window.MODELS = { cut, jacket, lantern, lightAnimal, rig, face,  setHeroGender: g => { HERO_G = g === 'girl' ? 'girl' : 'boy'; }, build, buildRide, setMood, tick, mat, textTex, geo, person, SPH, CYL, CONE, BOX, SBOX, blobShadow, ROCK, TOR, CAP, CAPSPH, LATHE, TUBE, put, GLOW, B };
 })();

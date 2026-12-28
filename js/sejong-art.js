@@ -119,6 +119,15 @@
         ball(q,gold,x*4.98,1+y*4.79,-.93,.13);
         box(q,gold,x*2.42,1+y*2.3,-.65,.065,4.8,.066,-a);
       }
+      // 무대 마루에 별무늬 상감과 띠를 두른다.
+      for(const [r,y,c] of [[4.455,.582,wood],[4.39,.594,gold],[4.31,.606,'#183e56'],[4.06,.618,gold],[4,.63,'#25546a']]){
+        disc(q,c,0,y,0,r,.018).scale.z=.69;
+      }
+      for(let j=0;j<24;j++){
+        const a=j*Math.PI/12,leaf=group(q,3.21*Math.sin(a),.65,2.154*Math.cos(a));
+        leaf.rotation.y=a;
+        box(leaf,j%2?sand:gold,0,0,0,.118,.019,.118).rotation.y=.785;
+      }
       ring(q,red,0,1.12,-.32,2.33,Math.PI);
       ring(q,gold,0,1.12,-.32,2.15,Math.PI);
     });
@@ -138,20 +147,115 @@
       }
     });
   }
+  // 먹구름 단장. 네 겹의 운문과 갓은 한 묶음, 두 갓끈과 중앙 옥은 따로 움직인다.
   function cloud(){
-    const m=M.B.thundercloud(),p=m.userData.body;
-    batch(p,'sj-cloud-hat',q=>{
-      disc(q,ink,0,1.64,-.04,.93,.058);
-      disc(q,ink,0,1.9,-.04,.34,.48,.46);
-      disc(q,gold,0,1.74,-.04,.467,.12);
-      for(const d of [-1,1]){
-        box(q,red,.73*d,1.29,.1,.048,.68,.04);
-        for(let i=0;i<3;i++)ball(q,i===1?gold:red,.73*d,.95+i*.13,.11,.073);
+    const m=M.rig({h:1.9,float:true}),u=m.userData,p=u.body,knots=[];
+    const dark='#101833',brass='#e69b3c',rim='#ffdc83',jade='#41d8c1';
+    const hd={x:0,y:1.04,z:.115,r:.506};
+    batch(p,'sj-cloud-lord',q=>{
+      ball(q,'#243455',0,1.06,0,.79,.48,.45);
+      for(const k of [-1,1]){
+        ball(q,'#323766',k*.57,.95,-.06,.45,.374,.43,k*.25);
+        ball(q,'#5864a1',k*.49,1.3,.01,.361,.31,.32);
+        ball(q,'#4c6191',k*.77,1.13,.038,.3,.252,.296);
+        ball(q,'#22264d',k*.37,.787,.114,.349,.275,.319);
+        ball(q,'#374779',k*.605,.993,.246,.293,.276,.253);
+        // 구름 양끝에서 안으로 말려 드는 금실
+        const curl=[[1.11,1.23,.025],[.997,.958,.175],[.806,.821,.357],[.608,.835,.45],
+          [.506,.994,.5],[.584,1.111,.49],[.737,1.077,.47],[.712,.987,.497],[.649,1.003,.508]];
+        put(q,M.TUBE('sj-curl-'+k,curl.map(([x,y,z])=>[x*k,y,z]),.024,brass));
+        ball(q,rim,.649*k,1.003,.508,.033);
+        ball(q,'#658bba',k*.895,1.258,-.111,.27,.104,.156,k*.65);
       }
+      ball(q,'#252e59',0,hd.y,hd.z,hd.r);
+      // 갓의 안쪽을 붉게 칠하고 챙 끝과 띠에 가는 금테를 두른다.
+      put(q,M.LATHE('sj-gat',[[0,0],[.54,.018],[.89,.059],[1.08,.107],[1.082,.138],[.92,.123],[.53,.088],
+        [.457,.095],[.359,.538],[.335,.565],[0,.566]],dark),[0,1.506,-.04]);
+      disc(q,'#8e3028',0,1.544,-.04,.804,.021,.534);
+      put(q,new T.Mesh(geo('sj-gat-rim',()=>new T.TorusGeometry(1.077,.017,6,56)),mat(rim)),[0,1.627,-.04],1,[Math.PI/2,0,0]);
+      disc(q,'#a82d31',0,1.698,-.04,.431,.158,.47);
+      for(const y of [1.631,1.778,2.046])disc(q,rim,0,y,-.04,y>2?.366:y>1.7?.437:.469,.024);
+      for(const [r,y,h,c] of [[.14,2.083,.038,brass],[.093,2.122,.056,rim]])disc(q,c,0,y,-.04,r,h);
+      ball(q,jade,0,2.191,-.04,.085,.099,.085);
+      for(let i=0;i<16;i++){
+        const a=Math.PI*i/8;
+        ball(q,brass,.45*Math.sin(a),1.712,.45*Math.cos(a)-.04,.034,.034,.034);
+      }
+      box(q,brass,0,1.749,.428,.258,.258,.047,Math.PI/4);
+      box(q,dark,0,1.749,.456,.205,.205,.027,Math.PI/4);
+      for(const k of [-1,1]){
+        ball(q,'#be3141',k*.153,.624,.41,.175,.061,.086,k*.31);
+        ball(q,rim,k*.168,.605,.46,.156,.023,.047,k*.31);
+      }
+      ball(q,brass,0,.563,.423,.103);
+      ball(q,jade,0,.563,.48,.071);
     });
+    const gem=put(p,BOX(.134,.134,.05,jade,M.GLOW('#10aeb9',.75)),[0,1.749,.484],1,[0,0,Math.PI/4]);
+    for(const k of [-1,1]){
+      const tie=group(p,k*.91,1.612,.374);knots.push(tie);
+      batch(tie,'sj-gat-tie',q=>{
+        disc(q,'#ba4329',0,-.292,0,.019,.59);
+        for(let j=0;j<5;j++)ball(q,[rim,red,jade,red,rim][j],0,-.085-.092*j,0,j===2?.069:.05);
+        ball(q,brass,0,-.55,0,.085);
+        disc(q,'#bf2937',0,-.722,0,.043,.298,.09);
+        disc(q,rim,0,-.625,0,.055,.041);
+        for(const d of [-1,1])box(q,'#ff8455',d*.035,-.765,.056,.013,.209,.014,d*.13);
+      });
+    }
+    u.jade=gem;
+    u.face=M.face(p,hd,{sp:.173,er:.087,ey:.012,light:true,brow:rim,blush:false,mood:'angry'});
+    M.setMood(m,'angry');
+    u.animateArt=t=>{
+      const wave=reduce?0:Math.sin(2.24*t+u.phase),strike=reduce?0:u.strike||0;
+      // 전투에서 옆 구름에 표정이 가리지 않도록 시선을 관객 쪽으로 돌린다.
+      if(u.id==='sjCloud'){
+        p.rotation.y+=.38-.18*strike;
+        // 공통 몬스터의 보라색 구슬 대신 날씨별 광륜을 쓴다.
+        if(u.vfx&&!u.sjRim){u.vfx.motes.forEach(o=>o.visible=false);u.sjRim=true}
+      }
+      knots.forEach((tie,i)=>{
+        tie.rotation.z=(i?1:-1)*(.24+strike*.35)+wave*.11;
+        tie.rotation.x=.12*wave-.44*strike;
+      });
+      gem.scale.setScalar(1+.065*wave+.21*strike);
+    };
     return m;
   }
-  M.B.sjCloud=cloud;
+  M.B.sjCloud=()=>{
+    const m=cloud();
+    m.scale.setScalar(.9);
+    return m;
+  };
+  function page(p,i){
+    const root=group(p);
+    batch(root,'sj-stamp-'+i,q=>{
+      const color=['#af4143','#116459','#214e8b'][i];
+      box(q,color,0,0,0,.74,.93,.065);
+      box(q,sand,0,0,.035,.642,.794,.027);
+      for(const k of [-1,1]){
+        const roller=disc(q,gold,0,k*.458,0,.043,.798);
+        roller.rotation.z=Math.PI/2;
+      }
+      if(i===0){
+        for(const k of [-1,1]){
+          ball(q,red,.091*k,.18,.067,.061,.155,.036,-.21*k);
+          ball(q,'#f89b71',.091*k,.18,.077,.028,.098,.046,-.21*k);
+        }
+        ball(q,red,0,-.024,.059,.206,.16,.089);
+      }else if(i===1){
+        ball(q,teal,0,-.014,.058,.246,.157,.092);
+        for(const k of [-1,1])ball(q,teal,.114*k,.104,.072,.098);
+      }else{
+        box(q,ink,0,.074,.069,.034,.44,.034);
+        for(let j=0;j<8;j++)box(q,red,-.034-j*.011,.25-j*.036,.079,.044+j*.022,.041,.025);
+        box(q,color,0,-.112,.081,.392,.096,.052);
+        for(const k of [-1,1])box(q,color,k*.211,-.074,.081,.132,.096,.052,k*.624);
+      }
+      if(i!==2)for(const k of [-1,1])ball(q,sand,k*.095,i?.096:-.01,.154,.028);
+      box(q,color,0,-.282,.06,.367,.028,.026);
+    });
+    return root;
+  }
   function stall(scene,x,z,nuts){
     const p=group(scene,x,0,z),color=nuts?red:teal;
     p.userData.tall=2.72;p.userData.boxView=[2.95,1.4];ENGINE.E.tall.push(p);
@@ -286,7 +390,68 @@
     curtain=new T.CanvasTexture(paper);curtain.encoding=T.sRGBEncoding;
     return curtain;
   }
+  // 먹빛 옻칠 마루. 나뭇결, 반사광, 나전 무늬를 한 장에 구워 재대결에도 쓴다.
+  let deck;
+  function moonDeck(){
+    if(deck)return deck;
+    const cv=document.createElement('canvas');cv.width=1536;cv.height=896;
+    const c=cv.getContext('2d'),rnd=WORLD.rng(383),tau=Math.PI*2;
+    const pool=(x,y,r,a,b)=>{
+      const fill=c.createRadialGradient(x,y,0,x,y,r);
+      fill.addColorStop(0,a);fill.addColorStop(1,b);c.fillStyle=fill;
+      c.fillRect(x-r,y-r,r*2,r*2);
+    };
+    c.fillStyle='#142138';c.fillRect(0,0,1536,896);
+    for(let j=0;j<32;j++){
+      const y=j*28;
+      c.fillStyle=['#21314a','#223550','#283953','#20324b'][Math.floor(rnd()*4)];
+      c.fillRect(0,y,1536,27);
+      for(let n=0;n<50;n++){
+        c.fillStyle=rnd()<.5?'#081c3235':'#6eb5c521';
+        c.fillRect(rnd()*1536,y+rnd()*27,10+rnd()*123,.4+rnd()*.67);
+      }
+    }
+    pool(750,229,520,'#7cbdb4aa','#20566300');
+    for(let i=-5;i<=5;i++){
+      const x=768+i*123;
+      pool(x,252,68,'#ffae5669','#ff903300');
+      for(let j=0;j<24;j++){
+        const y=rnd()*104;
+        c.fillStyle='rgba(255,189,95,'+(.32*(1-y/104))+')';
+        c.fillRect(x+rnd()*33-24,230+y,rnd()*22+4,.6+rnd()*2.6);
+      }
+    }
+    for(const x of [625,905])pool(x,444,148,'#52c8ce59','#50808600');
+    c.translate(768,448);c.scale(1,.785);
+    const line=(r,w,col)=>{
+      c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle=col;c.lineWidth=w;c.stroke();
+    };
+    line(299,24,'#101f39bb');
+    for(const r of [55,61,272,285,312,316])line(r,r===285?3:1.4,r===285?'#dba359':'#ffd58e');
+    for(let i=0;i<64;i++){
+      c.rotate(tau/64);
+      c.fillStyle=i%2?'#78c7b8':'#ffcd78';
+      c.beginPath();c.moveTo(-8,298);c.lineTo(0,292);c.lineTo(8,298);c.lineTo(0,304);c.closePath();c.fill();
+      if(i%4)continue;
+      c.beginPath();c.moveTo(0,64);c.bezierCurveTo(-46,120,-42,188,0,250);
+      c.bezierCurveTo(42,188,46,120,0,64);
+      c.fillStyle=i%8?'#10243e60':'#57aead44';c.fill();
+      c.lineWidth=1.1;c.strokeStyle='#b7fbdb93';c.stroke();
+      c.beginPath();c.moveTo(0,77);c.quadraticCurveTo(-38,145,0,213);
+      c.quadraticCurveTo(38,145,0,77);c.fillStyle='#14264350';c.fill();
+      c.beginPath();c.arc(0,259,3,0,tau);c.fillStyle='#fcd585';c.fill();
+    }
+    c.beginPath();c.arc(0,0,53,0,tau);c.fillStyle='#122c42';c.fill();
+    c.fillStyle='#ffe4a7';c.font='bold 73px "Noto Serif KR",serif';
+    c.textAlign='center';c.textBaseline='middle';c.fillText('字',0,0);
+    deck=new T.CanvasTexture(cv);deck.encoding=T.sRGBEncoding;deck.anisotropy=4;
+    return deck;
+  }
   function theater(scene){
+    const floor=new T.Mesh(geo('sj-theater-floor',()=>new T.PlaneGeometry(30,17.5)),
+      new T.MeshBasicMaterial({map:moonDeck(),toneMapped:false}));
+    floor.rotation.x=-Math.PI/2;floor.position.y=.03;scene.add(floor);
+
     const back=new T.Mesh(geo('sj-curtain',()=>new T.PlaneGeometry(1,1)),
       new T.MeshBasicMaterial({map:lakeAtDusk(),fog:false,toneMapped:false}));
     back.position.z=-5.8;scene.add(back);
@@ -308,15 +473,26 @@
     const guests=[puppet(scene,false),puppet(scene,true)];
     guests.forEach((v,i)=>{v.scale.setScalar(.71);v.position.set(i?6.4:-6.5,.05,-3.7);v.rotation.y=i?-.56:.56});
     const light=[];
+    const lantern=M.geo('sj-lamp-glass',()=>new T.SphereGeometry(.31,16,10));
     for(const k of [-1,1]){
       const b=group(scene,k*7.44,0,-3.51);
       batch(b,'sj-moonLamp',q=>{
-        disc(q,ink,0,1.5,0,.077,3.04);
-        disc(q,gold,0,2.06,0,.41,.125);
-        disc(q,red,0,2.62,0,.44,1.04);
-        disc(q,gold,0,3.19,0,.48,.128);
-        for(let i=-2;i<=2;i++)disc(q,'#ffad57',0,2.63+.179*i,0,.448,.042);
+        disc(q,ink,0,1.5,0,.068,3.04);
+        disc(q,gold,0,1.81,0,.114,.126);
+        for(const y of [2.06,3.15]){
+          disc(q,ink,0,y,0,.292,.132);
+          disc(q,gold,0,y+.012,0,.301,.038);
+        }
+        ball(q,'#e04e30',0,2.61,0,.438,.607,.438);
+        for(let i=-3;i<=3;i++){
+          const y=i*.137;
+          disc(q,'#ffba63',0,2.61+y,0,.448*Math.sqrt(1-(y/.607)**2),.024);
+        }
+        disc(q,ink,0,3.253,0,.088,.146,.373);
+        ball(q,gold,0,3.364,0,.084);
       });
+      const glass=put(b,new T.Mesh(lantern,mat('#ffbc5b',M.GLOW('#ff8a29',.66))),[0,2.6,.182],[.93,1.38,.86]);
+      glass.castShadow=false;
       for(let j=0;j<8;j++){
         const spark=ball(scene,'#ffe6a4',k*(.75+.83*j),.6,-4.47,.033);
         light.push(spark);
@@ -328,5 +504,5 @@
     };
     return back;
   }
-  window.LAKE_ART={theater,festival,puppet,stall,bus,text,group,grove,well,hall,skyline,cloud,reduce};
+  window.LAKE_ART={theater,page,festival,puppet,stall,bus,text,group,grove,well,hall,skyline,cloud,reduce};
 })();

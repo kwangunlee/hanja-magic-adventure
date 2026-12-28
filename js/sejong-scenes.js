@@ -347,22 +347,21 @@
   function concert(p){
     A.hall(p);
     const cloud=put(p,A.cloud(),[0,1.01,.79],1.36);
-    const pages=[];
-    for(let i=0;i<3;i++){
-      const a=group(p);
-      slab(a,gold,0,0,0,.687,.943,.068);
-      slab(a,silk,0,0,.032,.61,.875,.042);
-      for(let j=0;j<4;j++)slab(a,ink,0,.24-j*.12,.059,.391,.029,.015);
-      slab(a,red,.112,-.246,.071,.124,.126,.01);
-      pages.push(a);
-    }
+    const pages=[0,1,2].map(i=>A.page(p,i));
+    const shade=put(p,M.blobShadow(1.83),[0,.674,.84]);
     return (a,s,t,dt,state)=>{
-      cloud.position.y=1.11+.147*Math.sin(t*1.72);cloud.rotation.y=.22*Math.cos(t);
+      const f=GAME_API.S.flags;
+      M.setMood(cloud,f.sjWon?'happy':'sad');
+      cloud.userData.animateArt(t);
+      cloud.rotation.x=f.sjWon?0:.038+.053*Math.cos(t*1.65);
+      cloud.position.y=1.11+.115*Math.sin(t*1.72);cloud.rotation.y=.24+.162*Math.cos(t);
+      shade.material.opacity=.78-.1*Math.sin(t*1.72);
       pages.forEach((o,i)=>{
-        const b=i*tau/3+t*.51;
+        const b=i*1.32+t*1.45;
         o.visible=!!state.flags[i];
-        o.position.set(1.89*Math.cos(b),2.4+.61*Math.cos(2*b),.93+1.22*Math.sin(b));
-        o.rotation.z=Math.cos(b)*.31;
+        o.position.set(.38+1.27*(i-1),1.24+(i===1?0:.2)+.07*Math.sin(b),1.9-.1*Math.abs(i-1));
+        o.rotation.set(-.095,.26-.18*(i-1),-.135*(i-1)+.055*Math.sin(b));
+        o.scale.setScalar(.82);
       });
       return [[0,2.61,1],9.3,3.1,.14];
     };

@@ -58,8 +58,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),pw=require('pla
     await p.waitForSelector('#act:visible');
     const r=await p.locator('#act').boundingBox();
     await p.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
-    await p.waitForSelector('[data-sk="help"]');
-    await p.locator('[data-sk="close"]').first().tap();await ready();await check();
+    await p.waitForSelector('[data-sj="fight"]');
+    assert.equal(await p.locator('[data-sk="help"]').count(),0);
+    await p.locator('.sjTop [data-sj="close"]').tap();await ready();await check();
     await p.locator('#hExit').tap();await p.waitForURL(u=>!u.searchParams.has('story')&&!u.searchParams.has('stage'),{waitUntil:'domcontentloaded'});
     await p.waitForSelector('#bNew');
     await p.evaluate(()=>Object.entries(localStorage).filter(([k])=>/^hanja-(preview-95|adventure-2)/.test(k))).then(rows=>{

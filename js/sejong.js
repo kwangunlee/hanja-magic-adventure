@@ -104,14 +104,7 @@
     const stump=A.group(scene,-9,.05,3),well=A.group(scene,9,.06,3),boat=A.group(scene,-5,0,-8.3);
     const rabbit=A.grove(stump),frog=A.well(well);SJ_PIER.hull(boat);
     const band=A.group(scene,0,0,-21.6);A.hall(band);
-    const papers=tales.map((_,i)=>{
-      const paper=A.group(band,2.25*(i-1),i===1?3.55:2.98,.1);
-      M.put(paper,M.BOX(.8,.98,.09,'#ffb043'),[0,0,0]);
-      M.put(paper,M.BOX(.69,.85,.1,'#fff2ba'),[0,0,.02]);
-      for(const y of [.19,.04,-.11])M.put(paper,M.BOX(.43,.046,.03,'#95422b'),[0,y,.086]);
-      M.put(paper,M.BOX(.117,.117,.03,'#cb4133'),[.17,-.28,.086]);
-      return paper;
-    });
+    const papers=tales.map((_,i)=>A.page(band,i));
     const boss=A.cloud();M.put(band,boss,[0,.62,.85],1.4);
     const wave=[];
     for(let i=0;i<14;i++){
@@ -139,12 +132,13 @@
       if(A.reduce)t=1;
       papers.forEach((paper,i)=>{
         paper.visible=!!s.flags[tales[i].id];paper.rotation.z=.13*Math.sin(t*1.52+i);
-        paper.position.y=(i===1?3.74:3.13)+.12*Math.sin(t*1.72+i);
+        paper.position.set(2.25*(i-1),(i===1?4.67:3.13)+.12*Math.sin(t*1.72+i),.1);
       });
       rabbit(t);frog(t);
       boat.position.set(-6+1.7*Math.sin(t*.48),.06+.08*Math.sin(t*1.9),-8.72);
       boat.rotation.z=.06*Math.sin(t*1.5);boat.rotation.y=.14*Math.cos(t*.48);
       M.setMood(boss,s.flags.sjEncore||s.flags.sjSeatFinal?'happy':s.flags.sjWon?'normal':'sad');
+      boss.userData.animateArt(t);
       boss.position.y=.84+.14*Math.sin(t*1.65);boss.rotation.y=.28*Math.sin(t);
       wave.forEach((o,i)=>{o.position.y=.33+.058*Math.sin(t*2+i);o.rotation.z=.11*Math.sin(t+i)});
     };
@@ -289,26 +283,11 @@
       const next=destination(s);
       await stagePanel(s,'무대에 결말이 필요해!',`<p>세 이야기의 결말이 지워져 공연을 할 수 없어. 빈 페이지에 알맞은 결말을 찾아줘.</p><p class="sjNote">${next.place}의 결말이 아직 비어 있어.</p>`,[['guide',destination(s).place+'까지 걷기'],['ok','직접 갈게']]).then(v=>{if(v==='guide')guide(destination(s))});return;
     }
-    if(SJ_FIRST.on(s)&&!rematch){
-      const next=await SJ_FIRST.page('먹구름 단장의 비밀',`<div class="skLine">${SJ_FIRST.draw('구름')}“마지막 장을 읽으면 다들 집에 갈까 봐 숨겼어.”</div>`,[['help','같이 공연하자!'],['battle','마법으로 겨루기']]);
-      if(next==='close')return;
-      if(next==='help'){
-        for(const [i,t] of tales.entries()){
-          const a=SJ_FIRST.tale(t),other=SJ_FIRST.tale(tales[(i+1)%3]).pic;
-          const pic=await SJ_FIRST.ask('단장의 무대 · '+t.name,'구름',a.end,SJ_FIRST.draw(a.pic)+a.pic,SJ_FIRST.draw(other)+other,a.pic+' 그림을 골라 봐.',[],'어떤 그림이 어울릴까?');
-          if(pic!=='yes')return;
-        }
-        s.flags.sjWon=1;g.save();illuminate(s);g.updateQuest();g.AU.play('learn');
-        await SJ_FIRST.page('한 번 더!',`<div class="skLine">${SJ_FIRST.draw('하트')}“끝나도 또 보러 올게!” 단장님이 활짝 웃었어.</div><p>이제 친구 여덟 명의 답장을 모아 보자.</p>`,[['ok','친구 만나러 가기']]);
-        if(SJ_CITY.ready(s))await SJ_CITY.encore();
-        return;
-      }
-    }
-    const rule=s.diff==='easy'?'세 턴 동안 성어를 맞히면 방패, 먹물, 공격 힘을 얻어.':'오른쪽 위 날씨를 읽어 봐. 약점 주문은 강타를 풀어 줘. 처음 세 턴엔 성어도 맞혀 봐!';
-    const v=rematch?await stagePanel(s,'앙코르 공연',`<p class="sjLine">“이번에는 내 마법을 몇 번이나 막을 수 있을까?”</p><p>${rule}</p><p>재대결은 보상과 소모품 사용 없이 연습해.</p>`,[['fight','다시 겨루기'],['close','다음에']]):
-      await stagePanel(s,'먹구름 단장의 비밀',`<p>세 장을 건네자 단장의 갓에서 먹물이 비처럼 쏟아졌어.</p>
-      <p class="sjLine">“끝까지 읽으면 다들 집에 가잖아. 마지막 장을 숨기면… 여기 남아 줄 줄 알았어.”</p>
-      <p>${rule}</p>`,[['fight','단장 도와주기'],['close','조금 이따가']]);
+    const rule=s.diff==='easy'?'처음 세 턴에 성어를 맞혀 봐. 방패, 먹물, 공격 힘을 차례로 얻어.':'오른쪽 위 날씨를 봐. 약점 주문으로 강타를 막아! 처음 세 턴엔 성어도 맞혀 봐.';
+    const v=rematch?await stagePanel(s,'앙코르 공연',`<p class="sjLine">“이번에는 내 마법을 몇 번이나 막을 수 있을까?”</p><p>${rule}</p><p>재대결은 보상과 소모품 사용 없이 연습해.</p>`,[['fight','다시 겨루기'],['close','다음에']],'sjDuel'):
+      await stagePanel(s,'먹구름 단장의 비밀',`<p>세 장이 반짝이자 단장이 고개를 숙였어.</p>
+      <p class="sjLine">“이야기가 끝나면 다들 집에 가잖아. 같이 더 놀고 싶어서 마지막 장을 숨겼어.”</p>
+      <p>${rule}</p>`,[['fight','단장과 마법 대결'],['close','조금 이따가']],'sjDuel');
     if(v!=='fight')return;
     await g.run([['battle',{id:'sjFinal',boss:true,enemies:['sjCloud'],rematch}],['flag','sjWon']]);
     E.frozen=true;illuminate(s);g.updateQuest();

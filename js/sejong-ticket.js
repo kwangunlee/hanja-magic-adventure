@@ -15,6 +15,7 @@
   ];
   const total=f=>clues.filter(([,key])=>f[key]).length;
   const label=id=>'sjGuest_'+id;
+  const wingHidden=f=>!f.sjSeatTrail||!!f.sjSeatWing;
   const line=text=>'<p class="sjLine">'+text+'</p>';
   const note=text=>'<p class="sjNote">'+text+'</p>';
   const progress=f=>'<div class="sjEvidence">'+clues.map(([,key,name,truth])=>
@@ -42,7 +43,12 @@
   async function travel(id){
     const en=E.ents.find(e=>e.id===label(id));
     if(!en)return;
-    if(id==='wing'){E.target={x:en.x,z:en.z,ent:en,guide:true};return}
+    if(id==='wing'){
+      // 이동은 장면 갱신보다 먼저 실행된다. 방금 발견한 종이학을 바로 길 안내 대상으로 연다.
+      en.hidden=wingHidden(G().S.flags);
+      if(!en.hidden)E.target={x:en.x,z:en.z,ent:en,guide:true};
+      return;
+    }
     const [name,,where]=cast[id],g=G(),d=Math.hypot(E.hero.position.x-en.x,E.hero.position.z-en.z);
     const answer=await panel(where,line(name+' · '+cast[id][1])+'<p>이름표를 누르거나 가까이 가서 말을 걸어 봐.</p>',
       [['walk','걸어가기 · '+Math.ceil(d)+'m'],['bus','축제 버스'],['back','수첩으로']]);
@@ -223,7 +229,7 @@
       for(const en of people){
         const d=Math.hypot(h.x-en.x,h.z-en.z);
         if(en.data.speaker==='wing'){
-          en.hidden=!(f.sjSeatTrail&&!f.sjSeatWing);wing.visible=!en.hidden&&d<18;
+          en.hidden=wingHidden(f);wing.visible=!en.hidden&&d<18;
           if(!A.reduce){wing.rotation.y=t*1.5;wing.position.y=.973+.116*Math.sin(t*2.9)}
         }
         en.tapLabel.visible=!en.hidden&&!E.camLook&&d<10.5;

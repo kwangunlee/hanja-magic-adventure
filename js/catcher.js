@@ -3,6 +3,8 @@
   const {open,clamp,ease}=PLAY,pi=Math.PI;
   const places=[[-1.97,-.76],[-.36,1.05],[1.38,-.95],[2.92,.92]];
   const themes={forest:['#207e73','#80cf9b','#173866','#ffcc62'],polar:['#5252ad','#8fa1fa','#332461','#90f9ff'],m1:['#c52f65','#ff7593','#672465','#ffd79f'],m2:['#1467a3','#47cad7','#293672','#fff5bd'],m3:['#6132b3','#b396fe','#372059','#75f5f8']};
+  themes.star=['#3955a2','#799ddd','#171244','#ffda64'];
+  const starPlaces=[[.4,.9],[-1.98,-.8],[2.66,-.8]];
   // 귀와 꼬리 끝은 무게중심을 받치지 못한다. 몸통 중간 높이의 꼭짓점으로 폭과 두께를 구한다.
   function bodySize(mesh){
     const g=mesh.geometry,p=g.attributes.position;
@@ -112,7 +114,8 @@
     ring(chute,led,0,.69,0,.86,.024).rotation.x=pi/2;
     const trim=material('#ffe39b',{metalness:.28,roughness:.36});
     const toys=LIFE_DATA.MACHINES[mid].set.map((id,i)=>{
-      const [x,z]=places[i],y=z<0 ? .51:.08;
+      const rare=mid==='star';
+      const [x,z]=(rare?starPlaces:places)[i],y=z<0 ? .51:.08;
       const pad=group(scene,x,y,z);
       shadow(scene,x,.004,z,2.85,2.51);
       cylinder(pad,trim,0,-.135,0,1,.16);
@@ -120,6 +123,11 @@
       ring(pad,gloss,0,-.018,0,.867,.021).rotation.x=pi/2;
       cylinder(pad,gloss,0,-.38,0,.96,.4);
       ring(pad,rim,0,-.17,0,.99,.037).rotation.x=pi/2;
+      if(rare){
+        ring(pad,rim,0,.008,0,.902,.048).rotation.x=pi/2;
+        const medallion=star(x,y+2.28,z-.56,.146,'#ffdc5e');
+        stars.push(medallion);
+      }
       shadow(pad,0,.011,.04,1.98,1.68);
       const toy=TOYS.doll(id);
       // 짧은 보풀과 가장자리의 부드러운 역광
@@ -195,7 +203,9 @@
   }
   PLAY.claw=(mid,demo=false)=>{
     const data=LIFE_DATA.MACHINES[mid],s=GAME_API.S;
-    return open({three:true,kind:'machine',title:data.name,sub:demo?'무료 체험':'동전 '+s.coins+'개 · 성공하면 '+data.cost+'개 사용',action:'뽑기!',cancel:null,
+    const {passes,stars:progress}=LIFE_DATA.starPass(s);
+    const sub=demo?'무료 체험':data.rare?'★ 별빛권 '+passes+'장 · 성공 시 1장':'동전 '+s.coins+'개 · 성공 시 '+data.cost+'개';
+    return open({three:true,kind:'machine',title:data.name,sub,action:'뽑기!',cancel:null,
       controls:'<div class="railPad" aria-label="집게 이동"><i></i></div><button data-view aria-label="시점 전환">위에서</button>'},
     ({g,cv,stage,find,btn,finish,listen,message,point})=>{
       const {T,own,cam,scene,flat,box,group,ring}=stage,{stars,toys,place}=cabinet(stage,mid);
@@ -216,7 +226,7 @@
       const dots=own(new T.InstancedMesh(own(new T.CylinderGeometry(.014,.014,.082,6)),dash,13));
       for(let i=0;i<13;i++)dots.setMatrixAt(i,new T.Matrix4().makeTranslation(0,.16+i*.154,0));
       guide.add(dots);
-      const can=demo||(s.coins>=data.cost&&s.bag.length<LIFE.BAG_MAX);
+      const can=demo||((data.rare?passes>0:s.coins>=data.cost)&&s.bag.length<LIFE.BAG_MAX);
       const core=s.diff==='easy'?.44:.36,peak=3.68,keys=new Set();
       let index=-1,x=.4,z=0,y=peak,age=0,state='aim',fromX,fromZ,distance=Infinity;
       let hold=contact(null),swing=0,speed=0;
@@ -227,12 +237,12 @@
       const next=n=>{state=n;age=0;cv.dataset.state=n};
       function ready(hint){
         next('aim');view.disabled=false;btn.disabled=!can;
-        message(can?hint:'동전을 모아 와요.',can?'뽑기!':'동전 부족');
+        message(can?hint:data.rare?'일반 인형 3개마다 별빛권 1장 · 지금 '+progress+'/3':'동전을 모아 와요.',can?'뽑기!':data.rare?'별빛권 필요':'동전 부족');
       }
-      ready('한 손가락으로 이동 · 위에서 중심을 맞춰요');
+      ready(data.rare?'희귀 인형 · 수달이 인형을 수달이에게 선물해 봐요!':'한 손가락으로 이동 · 위에서 중심을 맞춰요');
       function move(a,b){
         x=clamp(a,-2.74,3.76);z=clamp(b,-1.75,1.71);
-        message(above?'노란 원을 머리 한가운데로!':'앞뒤가 헷갈리면 위에서 봐요.','뽑기!');
+        if(can)message(above?'노란 원을 머리 한가운데로!':'앞뒤가 헷갈리면 위에서 봐요.','뽑기!');
       }
       function slide(e){
         if(e.pointerId!==stick)return;

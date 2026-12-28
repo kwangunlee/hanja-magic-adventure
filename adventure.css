@@ -2071,3 +2071,10 @@ body:has(.plushQuiz) #rotate{display:none}
  .toyChoices button{min-height:42px;padding:.22em .52em}
  .toyScene{line-height:1.22}
 }
+
+/* 별빛 기계의 인형과 수달이에게 보내는 선물 */
+.starPrize{background:linear-gradient(145deg,#fffbdd,#ffedbe 70%,#ffd283);border-color:#92532c}
+.starPrize figure{background:radial-gradient(circle,#fffbd5,#ffd778 62%,#b96635 65%,#fff2ad 68%)}
+.starPrize small,.starNote{color:#823c14}
+.starNote{background:#fff0cc;border-radius:13px;font-size:16px;margin:6px 0;padding:7px 12px;word-break:keep-all}
+.otterBond{font:22px/1.6 Jua,sans-serif;color:#b32354}

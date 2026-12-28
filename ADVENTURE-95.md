@@ -2,6 +2,21 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 별빛 인형뽑기와 수달이에게 보내는 선물
+
+`codex/adventure-95`의 `26509a5`와 별도 프리뷰 `gh-pages`의 `9c698ef`에서 시작했다. 가족판과 main은 유지했다.
+
+- [별빛 기계 무료 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=claw&machine=star)은 저장과 선물을 하지 않는다. [기존 프리뷰](https://kwangunlee.github.io/hanja-magic-adventure-preview/)에서는 상가 거리 끝 캐치팡팡 오른쪽 금빛 기계를 찾는다. 가방에서 별빛권을 확인할 수 있다.
+- `dev/plush.py`를 Blender 4.3.2에서 실행해 별을 안은 수달이, 잎새 너구리, 도토리 다람쥐를 만들었다. 편집 원본은 `art/forest-friends.blend`, 공유 메시와 재질은 `js/plush-assets.js`다. 기존 봉제 인형 8종의 메시와 배치·색상 데이터를 이전 파일과 비교했다. 낱말을 아홉 개 추가해 뽑기 대상 19종, 57개가 됐다.
+- 별빛권 잔여량은 기존 도감에서 일반 기계의 서로 다른 인형 ID별 누적 횟수를 합쳐 3으로 나눈 몫에서 별빛 인형을 받은 횟수를 뺀 값이다. 선물·버리기·집 꾸미기 후에도 횟수는 남는다. 아기 수달 이야기 보상 `otter`는 이 계산에 포함하지 않는다. 일반 기계와 같은 `plushTicket`으로 미결 문제를 복원한다. 정답을 맞혀 가방에 들어갈 때만 별빛권을 사용한다.
+- `js/bag-actions.js`의 선물 최종 확인에서 수달이에게 `starotter` 또는 `otter` 하나를 전달하면 `js/otter.js`에서 100점·다섯 하트와 `fr1`부터 `fr5`까지 설정한다. 인형 한 개, 선물 기록, 호감도를 함께 저장한다. 100점이면 이 선택지를 숨긴다. 사진과 지킴이 대화, 水 쓰기, 아기 수달 등 이야기 완료 표시는 건드리지 않는다.
+
+### 검사 기록
+
+- `tests/star-plush.js`에서 구판 도감의 일반 인형 9개를 별빛권 3장으로 읽고 집게 실패·재입장·낱말 문제 복원·선물 취소·중복 입력·친밀도 100점 재접속·너구리와 다람쥐 획득·잔여 0장까지 검사했다. WebKit과 Chromium에서 금빛 기계 접근과 세 칸의 선물 경로(가방·획득 직후·수달이 대화)를 모두 확인했다. WebKit의 정면·위에서 보기와 수달이 선물 확인 화면을 비교했다. 실제 아이패드 기기는 사용하지 않았다.
+- `tests/otter-friend.js`가 프리뷰에서도 가족판 키에 테스트 준비 기록을 쓰던 문제를 수정했다. 프리뷰 키를 사용해 인사, 아기 수달, 하천 청소, 황금 잉어, 동행, 하룻밤을 다시 확인했다. 본편 끝까지 자동 진행, 생활 곁가지, 플레이어 전환, 가방 선물, 오답 후 재시도와 낱말장도 검사했다. 자동 진행 때는 본편 3D 출력을 줄였다.
+- `dev/standalone.py` 단일 HTML의 SHA-256은 `f39047bf2e6c69802144c39ca95b0113d99dc5db751600b7602d4ae0201fc4cf`다.
+
 ## 캐치팡팡 · 인형을 데려가는 낱말 문제
 
 작업 브랜치 `codex/adventure-95`의 `e660823`과 별도 프리뷰 `gh-pages`의 `96546c8`에서 시작했다. main과 가족판은 그대로다.

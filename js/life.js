@@ -15,6 +15,11 @@
   const modelOf = it => it.k === 'fish' ? 'fish_' + it.id : it.k === 'bug' ? 'bug_' + it.id : it.id;
   const iconOf = it => it.k === 'plush' ? TOYS.icon(it.id) : it.k === 'fish' ? PLAY.fishIcon(it.id) : G().EN.icon(modelOf(it));
   const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  const rareToy=id=>D().MACHINES.star.set.includes(id);
+  function starLabel(s){
+    const {passes,stars:count}=D().starPass(s);
+    return passes?'★ 별빛권 '+passes+'장':'별빛권까지 인형 '+(3-count)+'개';
+  }
   const rareOf = it => it.k === 'fish' ? D().FISH[it.id].rare : it.k === 'bug' ? D().BUGS[it.id].rare : 1;
   function freeze(on) { const g = G(); g.E.frozen = on || g.depth > 0; if (on) { g.E.target = null; g.E.vx = g.E.vz = 0; } }
   function addToBag(it) { const s = ensure(); if (!s.flags.got_bag) return 'nobag'; if (s.bag.length >= BAG_MAX) return 'full'; s.bag.push(it); G().notify('hBag'); return 'ok'; }
@@ -65,13 +70,16 @@
   }
   function showPrize(it,tag,detail,againLabel,review=true,word=null){
     const g=G(),fish=it.k==='fish',nm=itemName(it);
-    const m=g.modal(`<section class="prizeCard ${it.k}" role="dialog" aria-label="${nm}">
+    const rare=it.k==='plush'&&rareToy(it.id);
+    const gift=it.id==='starotter'&&g.S.bag?.includes(it)&&BAG_ACTIONS.canGiftOtter(g.S,it);
+    const m=g.modal(`<section class="prizeCard ${it.k}${rare?' starPrize':''}" role="dialog" aria-label="${nm}">
       <figure><img src="${iconOf(it)}" alt="${nm}"></figure><div>
-      <small>${tag}</small>
+      <small>${rare?'★ 희귀 · ':''}${tag}</small>
       <h2>${nm}${fish?' · '+it.cm+'cm':''}</h2>
       ${word?PLUSH_WORDS.summary(it.id,word):'<p>'+(fish?D().FISH[it.id].desc:it.k==='bug'?PLAY.bugNotes[it.id]:TOYS.description(it.id))+'</p>'}
       <p class="prizePlace">${detail}</p>
       <button type="button" class="btn" data-v="ok">돌아가기</button>
+      ${gift?'<button type="button" class="btn gold" data-send-otter>수달이에게 선물 ♥</button>':''}
       ${againLabel?`<button type="button" class="btn red" data-again>${againLabel}</button>`:''}
       </div></section>`,'prizeOverlay');
     if(review&&!word){
@@ -88,6 +96,7 @@
       m.querySelector('[data-v]').focus({preventScroll:true});
       const again=m.querySelector('[data-again]');
       if(again)again.onclick=()=>close(true);
+      if(gift)m.querySelector('[data-send-otter]').onclick=()=>close('sudal');
     });
   }
   async function gotCatch(it, replay = false, word = null) {
@@ -102,13 +111,17 @@
     const r = addToBag(it); g.AU.play(first ? 'level' : 'leaf'); g.updateQuest && g.updateQuest(); g.save();
     if (AUTO) { (window.__log || []).push(`[잡음] ${nm}${it.cm ? ' ' + it.cm + 'cm' : ''} → ${r}`); g.updateHud(); return; }
     if (replay && r === 'ok') {
-      const fish=it.k==='fish', canPlay=s.bag.length<BAG_MAX && (fish || s.coins>=replay.cost);
+      const fish=it.k==='fish', canPlay=s.bag.length<BAG_MAX && (fish || (replay.rare?D().starPass(s).passes>0:s.coins>=replay.cost));
       const guide=fish ? '집 어항에 넣어 봐요.' : word?'수집 도감의 인형 낱말장에 기록했어요.':'내 방에 장식해 봐요.';
       const tip=s.bag.length===BAG_MAX?'가방이 가득 찼어요. '+guide:
+        replay.rare?'인형 3개마다 별빛권 1장 · 낱말장에 기록했어요.':
         !canPlay?'동전이 모자라요. 반짝이 잎을 모아 와요.':guide;
       g.updateHud();
-      return showPrize(it,word?'정답! 가방에 넣었어요.':first?'도감에 처음 등록했어요!':record?'내 최고 기록이에요!':fish?'잡았다!':'뽑기 성공!',`가방 ${s.bag.length}/${BAG_MAX} · ${fish?'최고 '+s.caught[key]+'cm':'남은 동전 '+s.coins+'개'}<br>${tip}`,
-        canPlay ? `한 번 더${fish?'':' · 동전 '+replay.cost+'개'}` : '',first||record,word);
+      const balance=fish?'최고 '+s.caught[key]+'cm':(replay.rare?'':'동전 '+s.coins+'개 · ')+starLabel(s);
+      const answer=await showPrize(it,word?'정답! 가방에 넣었어요.':first?'도감에 처음 등록했어요!':record?'내 최고 기록이에요!':fish?'잡았다!':'뽑기 성공!',`가방 ${s.bag.length}/${BAG_MAX} · ${balance}<br>${tip}`,
+        canPlay ? `한 번 더${fish?'':replay.rare?' · 별빛권 1장':' · 동전 '+replay.cost+'개'}` : '',first||record,word);
+      if(answer==='sudal'){await BAG_ACTIONS.offerOtter(s,it);return false}
+      return answer;
     }
     const tag=it.k==='fish'?'물고기':it.k==='bug'?'곤충':'인형';
     const desc=it.k==='fish'?D().FISH[it.id].desc:it.k==='bug'?(PLAY.bugNotes[it.id]||D().BUGS[it.id].desc):'집에 가져가 내 방을 꾸며 봐요.';
@@ -245,6 +258,7 @@
     const g = G(), s = ensure();
     mid=ticket(s)?.mid||mid;
     const mc=D().MACHINES[mid];
+    const canPay=()=>mc.rare?D().starPass(s).passes>0:s.coins>=mc.cost;
     if (!s.flags.got_bag) return say([['say', 'owner', '뽑은 인형을 넣어 갈 가방이 없구나. 집에서 가방을 챙겨 오렴!']]);
     if (s.bag.length >= BAG_MAX) return say([['say', 'owner', '가방이 꽉 찼네! 메뉴에서 가방을 열고 한 칸 비워 줘.']]);
     busyClaw=true;freeze(true);
@@ -253,13 +267,13 @@
         let t=ticket(s);
         if(!t){
           const id=AUTO ? mc.set[0] : await PLAY.claw(mid);
-          if(!id||g.S!==s||s.coins<mc.cost||s.bag.length>=BAG_MAX)break;
+          if(!mc.set.includes(id)||g.S!==s||!canPay()||s.bag.length>=BAG_MAX)break;
           // 문제를 풀기 전 탭이 닫혀도 집게를 다시 움직이지 않는다.
           t=s.plushTicket={mid,id,word:PLUSH_WORDS.pick(s,id)};
           g.save();
         }
         if(!AUTO)await PLUSH_WORDS.ask(s,t.id,t.word);
-        if(g.S!==s||s.plushTicket!==t||!s.flags.got_bag||s.coins<mc.cost||s.bag.length>=BAG_MAX)break;
+        if(g.S!==s||s.plushTicket!==t||!s.flags.got_bag||!canPay()||s.bag.length>=BAG_MAX)break;
         // 정답 뒤 한 번만 차감한다. gotCatch가 가방·도감·낱말과 함께 저장한다.
         delete s.plushTicket;
         PLUSH_WORDS.remember(s,t.word);
@@ -313,7 +327,8 @@
     const g = G(), s = ensure();
     if (!s.flags.got_bag) { window.PROFILE.open('pocket'); return; }
     const L = D();
-    const cell = (it, i) => `<button class="icell" type="button" data-i="${i}"><img src="${iconOf(it)}" alt=""><b>${itemName(it)}</b><small>${it.cm ? it.cm + 'cm' : it.k === 'plush' ? '인형' : '곤충'}</small></button>`;
+    const cell = (it, i) => `<button class="icell" type="button" data-i="${i}"><img src="${iconOf(it)}" alt=""><b>${itemName(it)}</b><small>${it.cm ? it.cm + 'cm' : it.k === 'plush' ? rareToy(it.id)?'★ 희귀 인형':'인형' : '곤충'}</small></button>`;
+    const dolls = rare=>Object.fromEntries(Object.entries(L.PLUSH).filter(([id])=>rareToy(id)===rare).map(([id,name])=>[id,{name,rare:rare?3:1}]));
     const dex = (title, obj, pre, mk) => `<h3>${title} <small>${Object.keys(obj).filter(id => s.caught[pre + id]).length}/${Object.keys(obj).length}</small></h3><div class="igrid">${Object.entries(obj).map(([id, v]) => { const got = s.caught[pre + id]; return `<div class="icell ${got ? '' : 'unk'}"><img src="${pre==='p:'?TOYS.icon(id):pre==='f:'?PLAY.fishIcon(id):g.EN.icon(mk(id))}" alt=""><b>${got ? (v.name || v) : '???'}</b><small>${got ? (pre === 'f:' ? '최고 ' + got + 'cm' : got + '번') : stars(v.rare || 1)}</small></div>`; }).join('')}</div>`;
     const m = g.modal(`<div class="mcard bag" role="dialog" aria-label="가방" style="width:min(760px,calc(100vw - 24px))"><button class="btn sm mclose" type="button" data-x>닫기</button>
       <h2>${tab === 'bag' ? '내 가방 <small>'+s.bag.length+' / '+BAG_MAX+'</small>' : '수집 도감'}</h2>
@@ -321,7 +336,11 @@
       <p class="bstat2">동전 <b>${s.coins}</b>개 · 기운 <b>${Math.round(s.energy)}</b>/100${s.inkBoost ? ` · 먹물 가득 ${s.inkBoost}번` : ''}${s.rides.length ? ' · 탈것 ' + s.rides.map(r => g.EN.RIDE_NAME[r]).join(', ') : ''}</p>
       ${tab === 'bag' ? `<div class="igrid">${s.bag.map(cell).join('')}${Array.from({ length: BAG_MAX - s.bag.length }, () => '<div class="icell empty"></div>').join('')}</div>
         <p class="note">물고기와 곤충은 놓아줄 수 있어요. 인형을 누르면 선물하거나 버릴 수 있어요.</p>`
-        : dex('물고기', L.FISH, 'f:', id => 'fish_' + id) + dex('곤충', L.BUGS, 'b:', id => 'bug_' + id) + dex('인형', Object.fromEntries(Object.entries(L.PLUSH).map(([k, v]) => [k, { name: v }])), 'p:', id => id)}</div>`);
+        : dex('물고기', L.FISH, 'f:', id => 'fish_' + id) + dex('곤충', L.BUGS, 'b:', id => 'bug_' + id) + dex('★ 별빛 희귀 인형', dolls(true), 'p:') + dex('인형', dolls(false), 'p:')}</div>`);
+    const starNote=document.createElement('p');
+    starNote.className='starNote';
+    starNote.textContent=starLabel(s)+' · 일반 인형 3개마다 오락실 오른쪽 금빛 기계에서 희귀 인형에 도전해요.';
+    m.querySelector('.bstat2').after(starNote);
     if(tab==='dex')PLUSH_WORDS.notebook(m,s);
     m.querySelector('[data-x]').onclick = () => { g.AU.play('click'); g.closeModal(m); };
     m.querySelector('[data-pocket]').onclick = () => { g.closeModal(m); window.PROFILE.open('pocket'); };
@@ -391,6 +410,7 @@
     return null;
   }
   function label(en) {
+    if(en.kind==='spot'&&en.data.machine==='star')return '별빛 뽑기 · '+starLabel(G().S);
     if (en.kind === 'ride') return `${G().EN.RIDE_NAME[en.id]} 줍기`;
     if (en.kind === 'bug') return `${D().BUGS[en.id].name} 잡기`;
     if (en.kind === 'spot' && en.data.type === 'sleep' && window.FAM)

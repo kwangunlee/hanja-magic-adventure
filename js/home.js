@@ -28,18 +28,27 @@
   const PLUSH = { butdol: '붓돌이 인형', bulssi: '불씨 인형', iseul: '이슬이 인형', kkaebi: '깨비 인형', bau: '바우 인형', hwiri: '휘리 인형', turtle: '느릿 할배 인형', inkblob: '먹방울 인형' };
   Object.assign(PLUSH,{peachbun:'딸기 토끼 인형',panda:'대나무 판다 인형',maple:'단풍 레서판다 인형',calico:'방울 삼색이 인형',
     snowpeng:'목도리 펭귄 인형',sprout:'새싹 개구리 인형',honeybear:'꿀꽃 곰 인형',milkseal:'보라 물범 인형'});
+  Object.assign(PLUSH,{starotter:'별빛 수달이 인형',tanuki:'잎새 너구리 인형',chipmunk:'도토리 다람쥐 인형'});
   const MACHINES = {
     forest:{name:'숲속 봉제 공방',cost:2,set:['peachbun','panda','maple','calico'],col:'#64bba0'},
     polar:{name:'포근한 친구들',cost:2,set:['snowpeng','sprout','honeybear','milkseal'],col:'#729cf3'},
     m1: { name: '친구 인형 뽑기', cost: 2, set: ['butdol', 'bulssi', 'iseul', 'kkaebi'], col: '#ff5a8a' },
     m2: { name: '친구 인형 뽑기 2', cost: 2, set: ['bau', 'hwiri', 'turtle', 'butdol'], col: '#3fa8ff' },
-    m3: { name: '먹방울 인형 뽑기', cost: 3, set: ['inkblob', 'butdol', 'kkaebi', 'bulssi'], col: '#9a5cff' }
+    m3: { name: '먹방울 인형 뽑기', cost: 3, set: ['inkblob', 'butdol', 'kkaebi', 'bulssi'], col: '#9a5cff' },
+    star: { name:'별빛 인형뽑기', cost:0, set:['starotter','tanuki','chipmunk'], col:'#de8928', rare:true }
   };
+  // 획득한 횟수로 계산하면 이전 저장, 선물, 장식, 버리기 이후에도 뽑기권 수가 일치한다.
+  const normalIds=[...new Set(Object.values(MACHINES).filter(m=>!m.rare).flatMap(m=>m.set))];
+  function starPass(s){
+    const total=ids=>ids.reduce((n,id)=>n+(s.caught?.['p:'+id]||0),0);
+    const wins=total(normalIds), used=total(MACHINES.star.set);
+    return {passes:Math.max(0,Math.floor(wins/3)-used),stars:wins%3};
+  }
   const WALLS = { cream: ['크림', '#f4ecd8'], mint: ['민트', '#d8f0e4'], sky: ['하늘', '#d8e8f8'], peach: ['복숭아', '#f8dcd0'], lilac: ['라일락', '#e6dcf4'] };
   const FLOORS = { oak: ['참나무', '#d9b48a'], maple: ['단풍나무', '#e8cfa0'], walnut: ['호두나무', '#a8805a'], tile: ['하얀 타일', '#e8e4dc'] };
   // 인형을 놓을 수 있는 자리 (집 안)
   const SLOTS = { s1: ['내 방 선반 1', -12.2, -9.2, 1.05], s2: ['내 방 선반 2', -10.6, -9.2, 1.05], s3: ['내 방 선반 3', -9.0, -9.2, 1.05], s4: ['소파 옆', -9.5, 6.4, 0], s5: ['텔레비전 옆', -14.0, 0.4, 0], s6: ['동생 방', 8.0, -9.3, 0.58] };
-  window.LIFE_DATA = { FISH, BUGS, PLUSH, MACHINES, WALLS, FLOORS, SLOTS };
+  window.LIFE_DATA = { FISH, BUGS, PLUSH, MACHINES, WALLS, FLOORS, SLOTS, starPass };
 
   // ---------- 집과 오락실 소품 ----------
   const P = {};
@@ -296,10 +305,10 @@
       AR_WALLS.forEach(([x, z, len, r]) => L.push(['hwall', x, z, r, { len, col: '#3a2a6a', h: 1.6 }]));
       L.push(['neonsign', 0, -7.1, 0, { text: '캐치팡팡', y: 2.6 }]);
       L.push(['clawm', -5, -5.4, 0, { col: MACHINES.m1.col, label: '친구 인형', set: MACHINES.m1.set, ph: 0 }], ['clawm', -1.6, -5.4, 0, { col: MACHINES.m2.col, label: '친구 인형 2', set: MACHINES.m2.set, ph: 1.7 }], ['clawm', 1.8, -5.4, 0, { col: MACHINES.m3.col, label: '먹방울 인형', set: MACHINES.m3.set, ph: 3.1 }]);
-      for(const [id,x] of [['forest',-7.9],['polar',4.25]]){
+      for(const [id,x] of [['forest',-7.9],['polar',4.25],['star',6.9]]){
         const mc=MACHINES[id];L.push(['clawm',x,-5.4,0,{col:mc.col,label:mc.name,set:mc.set,ph:1.1}]);
       }
-      L.push(['arcadecab', 6.9, -5.6, 0, { col: '#3fa8ff', label: '달려라!', scr: '#7cf0ff' }], ['arcadecab', 8.8, -5.6, 0, { col: '#ff7a3a', label: '두더지', scr: '#ffd23f' }], ['coinbox', -8.6, -1.5, Math.PI / 2], ['plant', 8.8, 5.6, 0, { pot: '#ff5a8a' }]);
+      L.push(['arcadecab', 8.8, -5.6, 0, { col: '#ff7a3a', label: '두더지', scr: '#ffd23f' }], ['coinbox', -8.6, -1.5, Math.PI / 2], ['plant', 8.8, 5.6, 0, { pot: '#ff5a8a' }]);
       return L;
     },
     npcs: [{ id: 'owner', model: 'arcade', x: 6.0, z: 1.2, rot: -0.6, talk: [{ s: 'owner_talk' }] }],
@@ -308,7 +317,8 @@
       ...[['forest',-7.9],['polar',4.25]].map(([machine,x])=>({id:machine,type:'claw',machine,x,z:-3.9,r:1.5,free:false,label:MACHINES[machine].name+' (동전 2)'})),
       { id: 'm1', type: 'claw', machine: 'm1', x: -5, z: -3.9, r: 1.5, free: false, label: '친구 인형 뽑기 (동전 2)' },
       { id: 'm2', type: 'claw', machine: 'm2', x: -1.6, z: -3.9, r: 1.5, free: false, label: '친구 인형 뽑기 2 (동전 2)' },
-      { id: 'm3', type: 'claw', machine: 'm3', x: 1.8, z: -3.9, r: 1.5, free: false, label: '먹방울 인형 뽑기 (동전 3)' }
+      { id: 'm3', type: 'claw', machine: 'm3', x: 1.8, z: -3.9, r: 1.5, free: false, label: '먹방울 인형 뽑기 (동전 3)' },
+      { id: 'star', type: 'claw', machine: 'star', x: 6.9, z: -3.9, r: 1.5, free: false, label: '★ 별빛 인형뽑기' }
     ],
     onEnter: [{ id: 'arcade_first', s: 'arcade_first' }]
   };
@@ -387,7 +397,7 @@
       ['flag', 'arcade_visit'],
       ['say', 'owner', '어서 와! 여기는 캐치팡팡 오락실이야. 인형뽑기 성공하면 동전 두 개, 먹방울 기계는 세 개야!', 'happy'],
       ['say', 'owner', '손잡이나 화면을 끌어서 집게를 옮겨 봐. 위에서 보면 앞뒤 거리도 보여. 실패하면 동전은 그대로야!'],
-      ['say', 'butdol', '우와, 내 인형도 있잖아! 꼭 뽑아 보자!', 'happy']
+      ['say', 'butdol', '인형을 세 번 뽑으면 오른쪽 금빛 기계에서 희귀 인형에 도전할 수 있대!', 'happy']
     ],
     owner_talk: [['say', 'owner', '{ownerline}']]
   };
@@ -396,7 +406,7 @@
     momline: S => S.energy < 60 ? '얼굴이 피곤해 보이네. 소파에서 좀 쉬었다 가렴.' : S.flags.done ? `우리 ${S.name} 덕분에 동네가 다 밝아졌대. 엄마는 네가 정말 자랑스러워.` : S.flags.c4done ? '요즘 동네 간판 글씨가 하나씩 돌아온대. 혹시 너희가 한 일이니?' : S.flags.c2done ? '관평천에 물이 다시 흐른대! 동네 사람들이 다들 좋아하더라.' : S.flags.c1done ? '빵집 화덕에 불이 다시 붙었대. 이따 빵 사 올까?' : pick(['다치지 말고 조심히 다녀오렴.', '배고프면 언제든 들어와.', '붓돌이도 밥을 먹니?']),
     dadline: S => { const n = ((S.home || {}).fish || []).length; return !S.flags.caught_fish ? '느낌표가 뜨면 꾹 눌러 봐. 줄이 팽팽해지면 잠깐 놓아 줘.' : n === 0 ? '물고기를 잡았구나! 거실 어항 앞에서 넣어 주렴.' : n < 4 ? `어항에 물고기가 ${n}마리! 조금 더 북적북적하면 좋겠다.` : `어항에 물고기가 ${n}마리나 있네. 아빠 어릴 때보다 낚시를 더 잘하는구나!`; },
     babyline: S => pick(['까꿍!', '붓돌이 또 말해 봐!', '아빠, 물고기!', '나도 갈래, 나도!', '헤헤, 인형 좋아!', S.name + ' 최고!']),
-    ownerline: S => (S.coins || 0) < 2 ? '동전이 모자라는구나. 반짝이 잎을 모으거나 먹물 괴물을 물리치고 와!' : pick(['위에서 보면 집게랑 인형의 중심을 맞추기 좋아.', '먹방울 인형은 동전 세 개지만 엄청 귀엽단다.', '오늘 운이 좋아 보이는데?'])
+    ownerline: S => starPass(S).passes ? '별빛권이 '+starPass(S).passes+'장 있어! 오른쪽 금빛 기계에서 수달이, 너구리, 다람쥐를 뽑아 봐.' : (S.coins || 0) < 2 ? '동전이 모자라는구나. 반짝이 잎을 모으거나 먹물 괴물을 물리치고 와!' : pick(['위에서 보면 집게랑 인형의 중심을 맞추기 좋아.', '먹방울 인형은 동전 세 개지만 엄청 귀엽단다.', '오늘 운이 좋아 보이는데?'])
   };
 
   // ---------- 곁가지 이야기 ----------

@@ -37,7 +37,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
         return size.toArray().every(n=>n>0&&isFinite(n));
       });
     });
-    assert.equal(valid.length,24);
+    assert.equal(valid.length,27);
     await p.evaluate(()=>{GAME_API.S.flags.oak_flatstag=1;window.inspection=PLAY.inspectBug('flatstag_f')});
     await click('[data-pair]');await p.waitForSelector('strong:text("넓적사슴벌레 수컷")');await click('[data-x]');
     await p.goto(url+'claw&machine=polar');
@@ -56,6 +56,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     assert.match(await p.locator('.prizeCard h2').innerText(),/새싹 개구리/);
     await click('[data-v]');await unsaved();
     assert.deepEqual(errors,[]);
-    console.log('곤충 추적, 암수 비교, 24개 모델, 화면 끌기, 새 인형, 체험 저장 분리 통과');
+    console.log('곤충 추적, 암수 비교, 27개 모델, 화면 끌기, 새 인형, 체험 저장 분리 통과');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -30,6 +30,9 @@
   }
   const [library,sewn]=SOFT_TOYS;
   const descriptions={
+    starotter:'청록 목도리를 두르고 관평천의 별을 꼭 안았어요.',
+    tanuki:'나뭇잎을 모자처럼 쓴 너구리예요. 눈가에 까만 무늬가 있어요.',
+    chipmunk:'줄무늬 꼬리를 둥글게 말고 도토리를 꼭 안았어요.',
     peachbun:'길게 늘어진 귀를 흔들며 딸기를 꼭 안았어요.',panda:'볼 옆에 대나무 잎을 간질간질!',
     maple:'꼬리에 따뜻한 가을 줄무늬가 있어요.',calico:'살짝 흔들면 목에 단 방울이 딸랑!',
     snowpeng:'뜨개 모자와 빨강 목도리를 두른 펭귄이에요.',sprout:'작은 새싹이 머리 위로 쏙 올라왔어요.',

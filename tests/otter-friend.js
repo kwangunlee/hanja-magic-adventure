@@ -14,7 +14,7 @@ const OUT = 'FR/'; require('fs').mkdirSync(OUT, { recursive: true });
     S.area = 'gp'; S.pos = [93, -8]; S.time = 18 * 60; S.weather = { k: 'clear', until: 1e9 }; S.saved = Date.now() + 1e6;
     S.otter = { heart: 22, lv: 1, day: {}, dd: 0, follow: false, home: false, trash: [] }; S.flags.fr1 = 1;
     S.bag.push({ k: 'fish', id: 'pirami', cm: 12 }, { k: 'fish', id: 'bungeo', cm: 20 });
-    localStorage.setItem('hanja-adventure-2', JSON.stringify(S));
+    localStorage.setItem(window.ADVENTURE_PREVIEW ? 'hanja-preview-95' : 'hanja-adventure-2', JSON.stringify(S));
   });
   await p.goto('' + (process.env.GAME_URL || 'http://127.0.0.1:8765') + '/index.html?nopost'); await p.waitForTimeout(2500); await p.click('#bCont'); await p.waitForTimeout(3000);
   const through = async (max = 40, choose) => { for (let i = 0; i < max; i++) { const ov = await p.$$('#ov:not([hidden]) [data-i]'); if (ov.length) { let k = 0; if (choose) { const txt = await Promise.all(ov.map(o => o.textContent())); const j = txt.findIndex(t => t.includes(choose)); if (j >= 0) { k = j; choose = null; } } await ov[k].click(); await p.waitForTimeout(400); continue; } if (await p.evaluate(() => !document.getElementById('dlg').hidden)) { await p.mouse.click(500, 470); await p.waitForTimeout(300); continue; } if (!(await p.evaluate(() => window.__game.depth))) break; await p.waitForTimeout(300); } };

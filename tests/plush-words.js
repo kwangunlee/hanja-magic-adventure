@@ -28,10 +28,10 @@ const kind=process.env.BROWSER||'chromium';
         if(new Set(w.stories[id].map(r=>r[2])).size!==3)throw Error(id);
       }
       return [ids.size,words.size,w.pick({learned:['火','力']},'bulssi'),w.pick({sjStudy:{地:1}},'milkseal')];
-    }),[16,48,'火力','地上']);
+    }),[19,57,'火力','地上']);
     await p.locator('[data-meaning]').filter({hasText:'용암'}).tap();
     await p.waitForSelector('.prizeCard');assert.equal(await saved(),null);
-    console.log(kind,'PASS 인형 16종, 독음·순환 48개, 배운 글자 우선, 체험 무저장');
+    console.log(kind,'PASS 인형 19종, 독음·순환 57개, 배운 글자 우선, 체험 무저장');
     await p.goto(url);await p.waitForSelector('#bNew');
     const prepare=()=>p.evaluate(()=>{
       Object.assign(GAME_API.S,{area:'arcade',name:'다온',flags:{p_done:1,got_bag:1,'tr:intro':1,'en:arcade_first':1},coins:9,learned:['一','火','力'],deck:['一']});

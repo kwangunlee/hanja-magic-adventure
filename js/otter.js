@@ -19,7 +19,14 @@
   }
   function today() { const o = st(), d = G().S.day || 1; if (o.dd !== d) { o.dd = d; o.day = {}; } return o.day; }
   const lvOf = h => LV.reduce((l, v, i) => h >= v ? i : l, 0);
-  const hearts = () => { const g = G(); if (!g || !g.S.flags.otter_photo) return ''; const l = st().lv; return '♥'.repeat(l) + '♡'.repeat(5 - l); };
+  const hearts = () => { const g = G(); if (!g || !(g.S.flags.otter_photo||g.S.flags.otter_plush)) return ''; const l = st().lv; return '♥'.repeat(l) + '♡'.repeat(5 - l); };
+  // 인형 한 개와 호감도는 가방에서 같이 저장한다. 사진·水 쓰기·부탁의 완료 기록은 별개다.
+  function receivePlush(){
+    const o=st(),f=G().S.flags;
+    o.heart=100;o.lv=lvOf(o.heart);f.otter_plush=1;
+    for(let level=1;level<=o.lv;level++)f['fr'+level]=1;
+    lvQueue.length=0;
+  }
   const name = () => G().S.flags.otter_talk ? '수달이' : '수달';
   const otterEn = () => (W() ? W().list() : []).find(a => a.id === 'otter');
   const hour = () => (G().S.time || 0) / 60, night = () => { const h = hour(); return h >= 19 || h < 5; };
@@ -90,6 +97,8 @@
     const g = G(), S = g.S, o = st(), td = today(), f = S.flags;
     if (AUTO) return W().photo(en);
     const opts = [{ t: '📷 사진 찍기', v: 'photo' }];
+    const doll=S.bag?.find(it=>BAG_ACTIONS.canGiftOtter(S,it));
+    if(doll)opts.push({t:'수달이 인형 선물하기 ♥',v:'plush',c:'gold'});
     if (!td.greet) opts.push({ t: '👋 인사하기', v: 'greet' });
     if (o.lv >= 2 && f.fr2_told) opts.push({ t: '🐟 물고기 주기', v: 'feed' });
     if (o.lv >= 4 && f.fr4_told && !f.otter_talk) opts.push({ t: '水 물 수 자 써 주기', v: 'word', c: 'gold' });
@@ -99,6 +108,7 @@
     const progress = o.lv < 5 ? '다음 하트까지 ' + (LV[o.lv+1] - o.heart) + '점 · ' : '';
     const v = await g.ask(`<p style="font-size:24px"><b>${name()}</b> <span style="color:#ff5a7a">${hearts()}</span></p><p class="note">${progress}${esc(nextHint())}</p>`, opts);
     if (v === 'photo') { await W().photo(en); }
+    else if(v==='plush')await BAG_ACTIONS.offerOtter(S,doll);
     else if (v === 'greet') await greet(en);
     else if (v === 'feed') await feed(en);
     else if (v === 'word') await word(en);
@@ -316,7 +326,7 @@
   window.ENT_LABEL = Object.assign(window.ENT_LABEL || {}, { ottergift: () => '반짝이는 것 살펴보기', babyotter: () => '부스럭 소리 살펴보기', otrash: () => '쓰레기 줍기', otterhome: () => '수달이와 놀기' });
   function hook() { const E = window.ENGINE && window.ENGINE.E; if (!E || !E.ticks) return; if (!E.ticks.includes(tick)) E.ticks.push(tick); if (!E.sceneHooks.includes(onScene)) E.sceneHooks.push(onScene); }
   hook(); setInterval(hook, 1000);
-  window.OTTER = { drive, present, calm, onPhoto, menu, hearts, gain, state: st, stay };
+  window.OTTER = { drive, present, calm, onPhoto, menu, hearts, gain, state: st, stay, receivePlush };
 
   window.GAME_PACKS = window.GAME_PACKS || [];
   window.GAME_PACKS.push({

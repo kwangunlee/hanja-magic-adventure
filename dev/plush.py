@@ -69,16 +69,18 @@ def blossom(x,y,z,c):
 def seam(c,curve,n):
     for i in range(n):
         link('Topstitch',c,curve((i+.1)/n),curve((i+.69)/n),.009)
-ids=['peachbun','panda','maple','calico','snowpeng','sprout','honeybear','milkseal']
+ids=['peachbun','panda','maple','calico','snowpeng','sprout','honeybear','milkseal',
+     'starotter','tanuki','chipmunk']
 for idx,name in enumerate(ids):
     col=bpy.data.collections.new(name);scene.collection.children.link(col)
     holder=bpy.data.objects.new(name,None);col.objects.link(holder)
     holder.location=((idx%4-1.5)*2.36,idx//4*2.8,0)
     bunny,panda,maple,cat,peng,frog,bear,seal=[idx==k for k in range(8)]
-    fur=['ffb7bc','fffbec','be4825','fff4df','304265','89cb69','d28a43','eae9ff'][idx]
-    dark=['ca5874','392f42','63302e','503445','23355b','387c62','8b4d2a','a7a3ce'][idx]
-    accent=['eb546c','6cbe66','237a6d','cf3254','46b7bc','ff9f45','ffbc3e','8499ef'][idx]
-    paws=dark if panda or maple else fur
+    otter,tanuki,chip=[name==v for v in ('starotter','tanuki','chipmunk')]
+    fur=['ffb7bc','fffbec','be4825','fff4df','304265','89cb69','d28a43','eae9ff','ab6a45','cd9059','de782e'][idx]
+    dark=['ca5874','392f42','63302e','503445','23355b','387c62','8b4d2a','a7a3ce','713d31','583638','7c3523'][idx]
+    accent=['eb546c','6cbe66','237a6d','cf3254','46b7bc','ff9f45','ffbc3e','8499ef','249ead','37885a','ffcc77'][idx]
+    paws=dark if panda or maple or tanuki or otter else fur
     part('Body',paws if panda else fur,(0,.554,0),(.545,.533,.468),0,'pillow')
     part('Plastron',milk,(0,.46,.32),(.39,.39,.185))
     part('Head',fur,(0,1.197,0),(.707,.569,.568),0,'pillow')
@@ -87,6 +89,39 @@ for idx,name in enumerate(ids):
         a=(t-.5)*2.26
         return (0,1.197+.571*signed(cos(a),.82),.575*signed(sin(a),.82)*(1-.08*signed(cos(a),.82)))
     seam(dark,crown,17)
+    if otter:
+        part('Cream throat','ffdbac',(0,1.008,.403),(.538,.289,.186))
+        part('Lagoon scarf',accent,(0,.769,.034),(.566,.13,.492))
+        part('Scarf tail','1c7786',(.324,.605,.465),(.09,.212,.081),.37)
+        part('Tapered tail',fur,(.49,.246,-.287),(.202,.459,.203),-.92,'tip')
+        for j in range(5):
+            a=j*2*pi/5
+            part('Starfish arm','ffbd32',(.108*sin(a),.545+.108*cos(a),.56),(.097,.174,.08),-a,'tip')
+        bead('ffcf4d',0,.545,.609,.136,'Starfish')
+        for s in (-1,1):bead(dark,s*.05,.556,.745,.012,'Starfish eye')
+    if tanuki:
+        # Raccoon dog: two separate cheek masks and a plain brush with a dark tip.
+        part('Brush',fur,(.535,.386,-.337),(.264,.482,.238),-.86)
+        part('Tail tip',dark,(.814,.633,-.344),(.221,.243,.191),-.85,'tip')
+        part('Hood','207053',(0,.75,.012),(.563,.112,.51))
+        part('Kerchief',accent,(0,.589,.478),(.28,.202,.079),pi,'tip')
+        bead(honey,0,.622,.566,.062,'Brass snap')
+        part('Leaf',accent,(-.173,1.779,.066),(.127,.259,.075),.95,'tip')
+        link('Vein','c7de61',(-.361,1.894,.144),(.091,1.598,.12),.017)
+    if chip:
+        # Brush curls behind the shoulder. Stripes run along its length.
+        for i in range(8):
+            a=-1.16+i*.36
+            x,y=.54+.39*cos(a),.731+.548*sin(a)
+            r=.168+.055*sin(i*.46)
+            part('Curled tail',fur,(x,y,-.393),(r,.229,r),a)
+            part('Tail stripe','ffd289',(x,y,-.393+r*.87),(.072,.18,.052),a)
+        for j in (-1,0,1):
+            part('Crown stripe',dark,(j*.194,1.611,.286),(.059,.183,.227),-.23*j)
+        part('Acorn','dd9543',(0,.464,.548),(.201,.201,.169),.16,'drop')
+        part('Acorn cap',dark,(-.026,.597,.548),(.226,.094,.183),.16)
+        link('Stalk',dark,(-.036,.65,.579),(-.073,.742,.594),.03)
+        for j in range(5):bead('c87f4a',j*.061-.145,.574+j*.01,.726,.015,'Cap stitch')
     if peng:
         part('Cap',accent,(0,1.675,-.04),(.565,.26,.45),-.1)
         part('Ribbing','98dfde',(0,1.617,.003),(.627,.104,.49),-.1)
@@ -102,6 +137,23 @@ for idx,name in enumerate(ids):
         for i in range(8):
             part('Ring tail',fur if i%2 else dark,(.36+.09*i,.31+.014*i*i,-.27),(.22,.19,.216),.55)
     for s in (-1,1):
+        if otter:
+            part('Round ear',fur,(s*.636,1.414,.009),(.145,.145,.104))
+            part('Ear lining','ecab86',(s*.661,1.413,.083),(.079,.082,.048))
+            for j in range(3):
+                link('Silk whisker',dark,(s*.212,1.05-.04*j,.599),(s*.547,1.089-.095*j,.534),.009)
+        if tanuki:
+            part('Ear',dark,(s*.505,1.669,-.049),(.197,.244,.146),-.43*s,'tip')
+            part('Ear lining','e5a479',(s*.522,1.698,.054),(.096,.137,.062),-.43*s,'tip')
+            part('Cheek ruff','ffe2b6',(s*.377,1.07,.274),(.363,.251,.198),-s*.22,'tip')
+            part('Mask',dark,(s*.351,1.198,.451),(.263,.176,.11),.37*s)
+            part('Brow',milk,(s*.254,1.42,.504),(.089,.031,.037),-.28*s)
+        if chip:
+            part('Ear',fur,(s*.483,1.679,-.015),(.178,.239,.143),-.24*s)
+            part('Ear lining','ffc590',(s*.48,1.698,.077),(.106,.157,.065),-.24*s)
+            part('Cheek',milk,(s*.366,1.025,.382),(.315,.21,.145),s*.15)
+            part('Eye stripe',dark,(s*.427,1.243,.398),(.223,.048,.107),s*.24)
+            part('Brow',milk,(s*.366,1.349,.456),(.217,.067,.066),s*.22)
         if bunny:
             part('Lop ear',fur,(s*.649,1.29,.17),(.218,.56,.232),.22*s,'drop')
             part('Ear lining','ea8497',(s*.709,1.27,.337),(.118,.38,.074),s*.22)
@@ -120,17 +172,21 @@ for idx,name in enumerate(ids):
         if not (frog or peng):
             part('Muzzle',milk,(s*.098,1.049,.555),(.167,.144,.08))
         x=s*(.374 if frog else .26);y=1.605 if frog else 1.194;z=.31 if frog else (.595 if peng else .567)
+        if tanuki:part('Eye piping','dd9158',(x,y,z-.017),(.092,.105,.042))
         part('Glass eye',coal,(x,y,z),(.082,.094,.049))
         bead('fffefa',x-.022,y+.039,z+.045,.025,'Catchlight')
         bead('f4ccb2',x+.024,y-.033,z+.045,.012,'Catchlight')
-        part('Rosy cheek',rose,(s*.429,1.054,.529 if maple or peng else .47),(.102,.054,.037),s*.1)
+        part('Rosy cheek',rose,(s*.429,1.054,.529 if maple or peng or chip or otter or tanuki else .47),(.102,.054,.037),s*.1)
         if seal or cat:
             for j in (0,1):
                 link('Whisker',dark,(s*.41,1.049+j*.065,.54),(s*.68,1.01+j*.125,.46),.012)
         if not peng:
             def smile(a):return (s*.134*a,1.048-.059*sin(pi*a),.638-.008*a)
             for j in range(6):link('Embroidered smile',coal,smile(j/6),smile((j+1)/6),.012)
-        part('Arm',paws,(s*.484,.526,.262),(.163,.286,.179),-.56*s,'drop')
+        if otter or chip:
+            part('Hug',paws,(s*.337,.509,.456),(.127,.251,.137),-.97*s,'drop')
+            part('Paw',paws,(s*.22,.464,.597),(.109,.109,.10))
+        else:part('Arm',paws,(s*.484,.526,.262),(.163,.286,.179),-.56*s,'drop')
         part('Toe',paws,(s*.304,.222,.311),(.231,.217,.264),-.23*s,'pillow')
         part('Pad',rose if bunny or seal or cat else milk,(s*.304,.19,.56),(.108,.08,.028))
         for j in (-1,0,1):

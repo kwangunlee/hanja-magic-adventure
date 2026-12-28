@@ -1857,3 +1857,107 @@ body:has(#ov.psAir) :is(#hud,.banner,.tiptoast){visibility:hidden}
  .psShelf button>span{max-height:58px}
  .psTripBar span{width:100%;text-align:center}
 }
+
+/* 누리의 세종신문 · 밑줄 긋기와 기사 발행 */
+.sjGloss{font-family:Jua,SJSerif,serif;color:#184c52;margin:.33em auto}
+.sjGloss summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:.32em;touch-action:manipulation}
+.sjTicket [data-press],.sjAtlas [data-act=press]{color:#fff9e6;background:#923f29}
+#ov:has(.snWrap){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:#082632b0;padding:7px;backdrop-filter:blur(4px)}
+#ov>.modal.snWrap{width:min(100%,1010px);max-height:95dvh;background:#fff5dd;border:3px solid #243d43;border-radius:13px;overflow:hidden;box-shadow:0 8px 48px #061c27a0}
+.snPage{display:flex;flex-direction:column;width:100%;color:#153642;background:linear-gradient(100deg,#fffaea,#fff0d5);font:clamp(17px,min(2.3vw,4.5dvh),22px)/1.38 Jua,SJSerif,serif;text-align:left;word-break:keep-all}
+.snPage header,.snDesk footer,.snAsk,.snTypes,.snProgress,.snWord{display:flex;align-items:center;gap:.5em}
+.snPage header{padding:.45em .9em;border-bottom:4px double #244047;background:#f7e5bc;flex-shrink:0}
+.snMark{height:2.35em}
+.snPage strong{font-size:1.36em;letter-spacing:-.04em;font-weight:400}
+.snPage small{font-size:.84em;color:#834329}
+.snPage header small{margin-right:auto}
+.snPage button{background:#f1dbac;color:inherit;cursor:pointer;touch-action:manipulation;border:1px solid #b78c53;border-radius:.38em;box-shadow:0 2px #653b2226;min-height:40px;padding:.39em .85em;font:inherit}
+.snPage button:enabled:active{transform:translateY(1px);box-shadow:none}
+.snPage button:focus-visible,.sjGloss summary:focus-visible{outline:3px solid #dd8432;outline-offset:-2px}
+.snPage .snGo,.snPage [data-title]{background:#14575a;color:#fff6d5;border-color:#104142}
+.snPage .snGo{background:#973f29;border-color:#84361e}
+.snDesk{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:.7em 1em 1em}
+.snDesk h2:focus-visible{outline:none}
+.snDesk h2{font:1.38em/1.12 Jua,sans-serif;margin:0 0 .45em;outline:none}
+.snDesk p{margin:.44em 0}
+.snSpread{display:grid;grid-template-columns:54fr 46fr;gap:1em}
+.snSpread aside{border-left:2px dotted #c29f6d;padding-left:1em;min-width:0}
+.snNotes{display:grid;gap:.44em}
+.snNotes button{display:flex;gap:.62em;align-items:center;min-height:3.3em;text-align:left;border:1px solid #dcc7a2;background:#fffaf0;padding:.48em;line-height:1.35}
+.snNotes button:disabled{cursor:default;box-shadow:none;opacity:1;-webkit-text-fill-color:currentColor}
+.snNotes span{border-radius:50%;background:#e6d7bb;min-width:1.65em;text-align:center;line-height:1.65em;font-size:.88em}
+.snNotes u{text-decoration:none}
+.snNotes [aria-pressed=true]{background:#e5f3e5;border-color:#216c62}
+.snNotes [aria-pressed=true] span{background:#20635b;color:white}
+.snNotes [aria-pressed=true] u{background:linear-gradient(transparent 63%,#f4d169 63%);box-decoration-break:clone}
+.snDesk .snAsk{margin:0 0 .5em;color:#71321c}
+.snAsk svg{flex:none;width:1.38em}
+.snTypes{flex-wrap:wrap}
+.snTypes button{padding-inline:.64em;flex:1}
+.snTypes strong{flex:1}
+.snHint,.snInk,.snReason{padding:.5em .65em;border-radius:.25em;background:#e4eddb;color:#184949}
+.snHint{margin:.56em 0;font-size:.94em}
+.snPage .snHelp{background:transparent;font-size:.9em}
+.snDesk footer{justify-content:flex-end;border-top:1px solid #cfb686;margin-top:.62em;padding-top:.58em}
+.snDesk footer span{margin-right:auto}
+.snWord{font-size:.94em;text-align:center}
+.snWord div{flex:1;border:1px solid #b59761;border-radius:.26em;background:#184149;color:#fff3cb;padding:.17em}
+.snWord b{display:block;font:700 1.88em/1.28 SJSerif,"Noto Serif KR",serif}
+.snSeal{display:inline-block;border:3px double currentColor;border-radius:.28em;color:#a43825;font-weight:400;padding:.1em .44em;transform:rotate(-3deg)}
+.snProgress{background:#164851;color:#fff7db;border-radius:.4em;padding:.5em;text-align:center}
+.snProgress div{flex:1}
+.snPage .snProgress b,.snArchive b,.snArchive small{display:block;font-weight:400}
+.snPage .snProgress b{color:#ffd880;font-size:1.34em}
+.snArchive{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:.45em}
+.snArchive button{font-size:.87em;background:#fffcf0}
+.snArchive button b{font-size:1.3em}
+@media (prefers-reduced-motion:no-preference){
+ .snSeal{animation:snSeal .28s ease-out}
+ @keyframes snSeal{from{opacity:0;transform:scale(1.6) rotate(-20deg)}}
+}
+@media(max-height:510px) and (orientation:landscape){
+ .snPage{font-size:clamp(15px,min(2.22vw,4.1dvh),18px);line-height:1.29}
+ .snPage header{padding:.25em .66em}
+ .snPage button{min-height:36px;padding:.32em .55em}
+ .snDesk{padding:.45em .8em .55em}
+ .snDesk h2{font-size:1.2em;margin-bottom:.28em}
+ .snDesk p{margin:.32em 0}
+ .snTypes{gap:.34em}
+ .snTypes button{padding-inline:.28em}
+ .snSpread{gap:.68em}
+ .snSpread aside{padding-left:.65em}
+ .snNotes button{min-height:3.05em;padding:.29em .5em}
+ .snDesk footer{margin-top:.28em;padding-top:.34em}
+ .snPage .snHint{margin:.45em 0;padding:.38em .48em}
+}
+@media(orientation:portrait){
+ .snPage header{padding:.45em;gap:.28em}
+ .snPage header small{font-size:.76em}
+ .snPage header strong{font-size:1.08em}
+ .snPage header button{font-size:.91em;padding:.3em .48em}
+ .snMark,.sjAtlas header:has([data-act=press]) strong{display:none}
+ .snDesk{padding:.85em}
+ .snSpread{grid-template-columns:1fr;gap:.8em}
+ .snSpread aside{border:none;padding:0}
+ .snDesk footer,.snPage header{flex-wrap:wrap}
+ .snDesk footer span{width:100%}
+ .sjAtlas header:has([data-act=press]) button{padding:7px 5px}
+}
+
+.sjPaper.cityGame .sjLine,.psTripBar span{font-family:Jua,SJSerif,serif}
+.sjSign{display:flex;align-items:center;justify-content:center;gap:1em;font-size:1.13em}
+.sjSign b{border:4px double #e7c778;border-radius:9px;background:#194954;color:#ffeebd;font:700 2.48em/1.26 SJSerif,"Noto Serif KR",serif;padding:.04em .28em}
+.sjStreet footer button[data-sj],.sjPaper .sjSignResult{background:#15594f;color:#fff5dd;border:3px double #d8c78a;border-radius:7px;padding:.47em}
+.sjStreet footer button[data-sj]{color:#fff5dd}
+.sjStreet footer button[data-sj=signHint]{background:#fffaf1;color:#643c1a}
+.sjStreet footer{gap:.38em}
+.psWord{font-family:Jua,SJSerif,"Noto Serif KR",serif}
+.psWord button{font-size:.94em;background:#125a5b;border:1px solid #8ed5c1;min-height:34px}
+@media(max-height:510px) and (orientation:landscape){
+ .sjStreet h2{margin:0 auto .19em}
+ .sjStreet .sjSign b{font-size:2em}
+ .sjStreet footer button[data-sj]{padding:.2em .35em}
+ .sjStreet .sjLine{margin:.31em auto}
+ .psWon{overflow:auto}
+ .psWon .psFinish{font-size:.9em}
+}

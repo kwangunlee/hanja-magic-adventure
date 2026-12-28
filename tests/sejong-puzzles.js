@@ -64,6 +64,13 @@ const [from,to]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
         }
         q('[data-do=check]').click();
         if(!q('.psWon'))throw Error('힌트로 못 푼 판 '+q('h2').textContent+' '+q('.psMsg').textContent);
+        const spell=['등산','화로','동급생','일출','성좌','하천','저금','답신'];
+        const n=+q('.psWon').parentElement.className.match(/topic(\d+)/)[1];
+        q('[data-do=word]').click();
+        const answers=[...document.querySelectorAll('.psWord button')];
+        if(answers.length!==2)throw Error('낱말 보기 누락');
+        answers.find(b=>b.textContent===spell[n]).click();
+        if(!q('.psWord').textContent.includes('맞았어!'))throw Error('우표 낱말 판정 오류');
         if(!q('.psWhy')?.textContent)throw Error('이번 판 풀이 누락');
         if(q('.psWon').textContent.includes('undefined'))throw Error('결과 문구 누락');
         return GAME_API.S.coins;

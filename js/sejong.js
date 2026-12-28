@@ -179,7 +179,7 @@
   ];
   async function detail(t,first,result){
     const s=G().S,n=known(s).length,next=destination(s);
-    if(!first)return panel(t.name,glyphs(t)+'<p>'+t.literal+'</p><p class="sjNote">'+t.meaning+'</p>',
+    if(!first)return panel(t.name,glyphs(t)+'<p>'+t.literal+'</p><p class="sjNote">'+t.meaning+'</p>'+SJ_NEWS.gloss(t),
       [['play','이야기 다시 보기'],['ok','돌아가기']]);
     const line=scraps[n-1];
     const name='결말 '+n+'/3 · 동전 +3';
@@ -301,7 +301,7 @@
     if(v==='ride')await g.enterArea('sejong','start');
   });
   async function reviewTale(t,s){
-    const again=await panel(t.name,glyphs(t)+'<p>'+t.literal+'</p><p class="sjLine">'+t.meaning+'</p>',
+    const again=await panel(t.name,glyphs(t)+'<p>'+t.literal+'</p><p class="sjLine">'+t.meaning+'</p>'+SJ_NEWS.gloss(t),
       [['try','어떤 상황에 쓸까?'],['close','수첩으로']]);
     if(again!=='try')return;
     // 배운 성어 하나만 있어도 문맥으로 연습할 수 있다. 수첩에서는 보상과 일일 횟수를 쓰지 않는다.
@@ -322,10 +322,12 @@
   function journal(m,s){
     if(!open(s))return;
     const row=document.createElement('section');row.className='sjTicket';
+    const r=SJ_NEWS.stats(s);
     row.innerHTML=`<div><b>챕터 2 · 세종시</b>　${s.flags.sjWon?'축제 완성':'공연 준비 '+known(s).length+' / 3'}</div>
       <div>${s.area==='gp'?'<button type="button" data-bus>세종시 버스 타기 ›</button>':s.area==='sejong'?'<button type="button" data-guide>'+destination(s).place+'까지 걷기 ›</button>':'관평동 서예 학원 옆에서 출발해요'}
       </div>${s.area==='sejong'?'<div class="sjPaths">'+[...tales,monkey,study,stage].map(t=>`<button type="button" data-route="${t.id}">${t.place}</button>`).join('')+'</div>':''}<div><button type="button" data-learn>한자 놀이터 · 7급 ${SJ_STUDY.count(s,7)} / 6급 ${SJ_STUDY.count(s,6)}</button>
-      </div><div>${s.area==='sejong'?'<button data-atlas>도시 탐험 지도 · 답장 '+SJ_CITY.friends(s).length+'/8</button>':''} 사자성어 ${stamps(s).length+SJ_CITY.count(s)}/20　${[...stamps(s),...SJ_LETTERS.jobs.filter(j=>s.flags[j.id])].map(t=>`<button type="button" data-tale="${t.id}">${t.name}</button>`).join('')}</div>`;
+      </div>${r.seen?`<div><button data-press>세종신문 · ${r.printed}편 발행</button> 혼자 적용한 성어 ${r.solo}개</div>`:''}
+      <div>${s.area==='sejong'?'<button data-atlas>도시 탐험 지도 · 답장 '+SJ_CITY.friends(s).length+'/8</button>':''} 사자성어 ${r.seen}/20　${[...stamps(s),...SJ_LETTERS.jobs.filter(j=>s.flags[j.id])].map(t=>`<button type="button" data-tale="${t.id}">${t.name}</button>`).join('')}</div>`;
     row.onclick=async e=>{
       if(E.frozen||G().depth||!m.isConnected||document.querySelector('.sjPaper'))return;
       if(e.target.hasAttribute('data-atlas')){G().closeModal(m);SJ_CITY.atlas();return}
@@ -333,18 +335,19 @@
       if(dest&&s.area==='sejong'){G().closeModal(m);guide(dest);return}
       if(e.target.hasAttribute('data-guide')){G().closeModal(m);guide(destination(s));return}
       if(e.target.hasAttribute('data-bus')){G().closeModal(m);SPOT_FN.sjBus();return}
-      const isStudy=e.target.hasAttribute('data-learn');
+      const isStudy=e.target.hasAttribute('data-learn'),isPress=e.target.hasAttribute('data-press');
       const tale=[...stamps(s),...SJ_LETTERS.jobs.filter(j=>s.flags[j.id])].find(t=>t.id===e.target.dataset.tale);
-      if(!isStudy&&!tale)return;
+      if(!isStudy&&!isPress&&!tale)return;
       E.frozen=true;E.target=null;E.vx=E.vz=0;
       m.inert=true;
       try{
         if(isStudy)await SJ_STUDY.play(panel,true);
+        else if(isPress)await SJ_NEWS.open();
         else if(tale.friend)await SJ_CITY.review(tale);
         else await reviewTale(tale,s);
       }finally{
         E.frozen=!!G().depth;m.inert=false;
-        if(isStudy&&m.isConnected){row.remove();journal(m,s)}
+        if((isStudy||isPress)&&m.isConnected){row.remove();journal(m,s)}
       }
     };
     m.querySelector('h2').after(row);
@@ -386,7 +389,8 @@
       update();
     };
   }
+  SJ_NEWS.init([...tales,monkey]);
   SJ_CITY.init({panel,glyphs,guide,pause,park:[...tales,monkey,study,stage]});
   const trial=key=>SJ_CITY.trial(key)||new Map([['farm',tales[0]],['well',tales[1]],['pier',tales[2]],['nuts',monkey],['study',study],['final',stage]]).get(key);
-  window.SEJONG={atlas:SJ_CITY.atlas,puzzles:i=>pause(()=>SJ_PUZZLES.open(i)),trial,journal,objective,battle,...SJ_STORM};
+  window.SEJONG={atlas:SJ_CITY.atlas,signs:()=>pause(()=>SJ_STUDY.trial(panel)),press:()=>pause(()=>SJ_NEWS.open(true)),puzzles:i=>pause(()=>SJ_PUZZLES.open(i)),trial,journal,objective,battle,...SJ_STORM};
 })();

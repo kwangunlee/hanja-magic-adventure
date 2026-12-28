@@ -12,6 +12,17 @@
     ['사라진 가격표','수학 추리','金 쇠 금','가게 영수증만 남았어. 간식 한 개의 값을 찾아 줘.','같은 간식은 값이 같아. +와 −로 한 개 값을 정해.','같은 간식끼리 찾아 값을 반으로 나눠 봐.','정확한 값으로 따뜻한 간식을 샀어. 금액의 金은 돈을 뜻해.'],
     ['한 통의 진짜 편지','참과 거짓','信 믿을 신','취재 수첩에 사실과 소문이 섞였어. 편지가 있는 우체통을 찾아 줘.','왼쪽부터 하나씩 편지가 들었다고 생각해 봐.','우체통 하나를 골라 그때 맞는 문장이 몇 개인지 세어 봐.','편지에는 내일 공연을 기다린다고 쓰여 있어. 信은 편지라는 뜻도 있어.']
   ];
+  // 우표를 받은 후, 원할 때만 우표 속 글자를 다른 낱말에서 한 번 더 읽는다.
+  const words=[
+    ['산길을 따라 정상까지 올라갔어.','등산','계산','등산의 산은 山이야. 계산할 때의 산은 수를 셈한다는 뜻이야.'],
+    ['숯불을 담아 손을 녹이는 그릇이야.','화로','화분','화로는 불을 담는 그릇이야. 화분의 화는 꽃을 뜻해.'],
+    ['서로 같은 반에서 공부하는 친구야.','동급생','동쪽','동급생은 같은 학년이나 학급의 친구야. 동쪽은 해가 뜨는 방향이야.'],
+    ['해가 떠오르는 모습을 보러 갔어.','일출','일등','일출은 해가 나오는 일이야. 일등의 일은 숫자 하나야.'],
+    ['밤하늘에 별이 무리지어 보였어.','성좌','성문','성좌는 별자리야. 성문은 성에 드나드는 문이야.'],
+    ['비가 그치자 동네 개울이 맑아졌어.','하천','천장','하천은 강이나 시내야. 천장은 방 안에서 머리 위에 있는 부분이야.'],
+    ['장난감을 사려고 돈을 모아 두었어.','저금','금지','저금의 금은 돈을 뜻해. 금지는 하지 못하게 막는 일이야.'],
+    ['누리가 보낸 편지에 답장을 썼어.','답신','신발','답신은 편지 등에 답하는 거야. 信에는 믿음과 편지의 뜻이 있어.']
+  ];
   const gift=(s,id,d)=>!!s.sjPuzzles?.boards?.[3*id+d]?.won;
   const star=(s,i)=>levels.some((_,d)=>gift(s,i,d));
   const count=s=>ids.filter(i=>star(s,i)).length;
@@ -154,8 +165,9 @@
         const all=count(s),bonus=before<8&&all===8;
         q('.psGame').innerHTML=`<div class="psWon"><div class="psSeal">${stamps[id]}</div>
           <section><div class="psTag">${crew[id].name}의 우표　·　${levels[level]} ${coins?'　동전 +'+coins:'　다시 풀기 성공'}</div>
-          <h2>${bonus?'별빛 우체국이 문을 열었어!':name+' 성공!'}</h2><p class="psWhy">${why}</p><p>${epilogue}</p>
+          <h2>${bonus?'별빛 우체국이 문을 열었어!':name+' 성공!'}</h2><p class="psWhy">${why}</p><div class="psWord" aria-live="polite"><p>${epilogue}</p>
           <p class="psFinish">${all===8?'우표 8종 완성! 호수공원 입구에 별빛 우편 기구가 떴어.':'모은 우표 '+all+' / 8　·　여덟 종류를 모아 우편 기구를 띄워 봐.'}</p>
+          <button data-do="word">${han} 낱말 찾기</button></div>
           <div class="psAgain"><button data-do="list">우표첩</button><button data-do="repeat">새 문제</button>
           ${all===8?'<button data-do="fly">기구 타기</button>':''}
           ${level<2?'<button data-do="up">다음 단계</button>':''}<button class="psGo" data-do="close">돌아가기</button></div></section></div>`;
@@ -164,7 +176,18 @@
         const btn=e.target.closest('button');if(closed||!btn||btn.disabled)return;
         const what=btn.dataset.do;
         if(['list','close','repeat','up','fly'].includes(what))return end(what);
-        if(finished)return;
+        if(finished){
+          const [story,yes,no,why]=words[id];
+          if(what==='word'){
+            q('.psWord').innerHTML=`<p>${story}　어느 말에 ${han} 글자가 들어갈까?</p>
+              ${SJ_PLAY.mix([yes,no]).map(v=>'<button data-do="pick">'+v+'</button>').join(' ')}`;
+          }else if(what==='pick'){
+            const correct=btn.textContent===yes;
+            q('.psWord').innerHTML=`<p>${correct?'맞았어!':'두 말을 비교해 봐.'}　${word} · ${yes}</p><p>${why}</p>`;
+            g.AU.play(correct?'learn':'leaf');
+          }
+          return;
+        }
         if(btn.hasAttribute('data-level')){
           const i=+btn.dataset.level;if(i!==level)end(i);return;
         }

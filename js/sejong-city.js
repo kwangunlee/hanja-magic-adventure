@@ -46,26 +46,31 @@
   }
   async function example(j){
     const opts=mix([['example',j.example],['other',j.wrong]]);
-    let hint='다른 곳에서도 '+j.name+'을 쓸 수 있을까?';
+    let hint='어느 장면에 이 말을 쓰면 좋을까?';
     while(true){
       const v=await panel(j.name+' · 어디에 어울릴까?',`<p class="sjLine">${hint}</p>`,opts,'sjChoices');
       if(v==='close')return false;
       if(v==='example')return true;
-      hint=j.tip+' '+j.meaning;
+      hint=SJ_ARTICLES[j.name].why+' '+j.tip;
     }
   }
   async function review(j){
-    if(await panel(j.name+' · '+j.place,glyphs(j)+`<p class="sjLine">${j.end}</p><p>${j.meaning}</p>`,[['try','새 상황에서 찾아보기'],['close','돌아가기']])==='try'){
-      const other=mix(jobs.filter(x=>x!==j)).slice(0,2);
-      let hint=j.example;
+    if(await panel(j.name+' · '+j.place,glyphs(j)+`<p class="sjLine">${j.end}</p><p>${j.meaning}</p>`+SJ_NEWS.gloss(j),[['try','새 상황에서 찾아보기'],['close','돌아가기']])==='try'){
+      const d=SJ_ARTICLES[j.name],[story,reason]=d.note;
+      const pair=jobs.find(t=>t.name===d.compare);
+      const other=pair?[pair]:[];
+      const safer=mix(jobs.filter(t=>t!==j&&t!==pair&&['반신반의','청출어람','일석이조','과유불급'].includes(t.name)));
+      other.push(...safer.slice(0,(G().S.diff==='easy'?1:2)-other.length));
+      let hint=story;
       const opts=mix([j,...other]).map(t=>[t.id,t.name]);
       while(true){
         const v=await panel('어떤 말이 어울릴까?',`<p class="sjLine">${hint}</p>`,opts);
         if(v==='close')return;
         if(v===j.id)break;
-        hint=other.find(o=>o.id===v).name+'은 '+other.find(o=>o.id===v).meaning+' 다시 생각해 봐. '+j.example;
+        const miss=other.find(o=>o.id===v);
+        hint=story+' '+miss.name+' · '+miss.meaning+' '+d.ask;
       }
-      await panel('맞았어! '+j.name,glyphs(j)+'<p>'+j.meaning+'</p>',[['ok','돌아가기']]);
+      await panel('맞았어! '+j.name,glyphs(j)+'<p>'+reason+'</p>',[['ok','돌아가기']]);
     }
   }
   const links=[
@@ -97,7 +102,7 @@
       if(!await SJ_PLAY.play(j))return;
       if(!again){s.flags[flag]=1;g.save()}
     }
-    if(await atDoor(j,()=>panel(j.name,glyphs(j)+`<p>${j.end}</p><p class="sjNote">${j.meaning}</p>`,[['use','이럴 때도 쓸까?']]))!=='use')return;
+    if(await atDoor(j,()=>panel(j.name,glyphs(j)+`<p>${j.end}</p><p class="sjNote">${j.meaning}</p>`+SJ_NEWS.gloss(j),[['use','이럴 때도 쓸까?']]))!=='use')return;
     if(!await example(j))return;
     if(again)return panel(j.name+' · 맞았어!',glyphs(j)+'<p>'+j.meaning+'</p>',[['ok','돌아가기']]);
     delete s.flags[flag];delete s.sjLead;
@@ -106,13 +111,15 @@
     const next=ready(s)?park.at(-1):met?closest(s)||park.slice(0,3).find(t=>!s.flags[t.id])||park.at(-1):k;
     const bring=ready(s)?'답장 여덟 통을 수상 무대에서 열어 보자.':next===park.at(-1)?'이제 먹구름 단장을 만나러 가자.':met?next.place+'에도 도움이 필요하대.':'“'+k.place+'에서 한 번 더 만나면 편지를 마칠 수 있어.”';
     const buttons=[['go',next.place+'까지 걷기'],['city','탐험 지도']];
+    if(met)buttons.push(['press','누리와 신문 만들기']);
     if(!met&&!SJ_PUZZLES.star(s,puzzle))buttons.push(['stamp','퍼즐 · '+SJ_PUZZLES.title(puzzle)]);
     if(met)buttons.push(['join',f.name+' · 같이 걷기']);
     const pick=await atDoor(j,()=>panel((met?'답장 「'+f.letter+'」':'이야기 한 쪽')+' · 동전 +'+(met?6:3),
-      `<p class="sjLine">${met?f.bye:j.name+'을 이야기 수첩에 그려 넣었어!'}</p><p>${bring}</p><p class="sjNote">답장 ${friends(s).length} / 8　·　도시 사건 ${count(s)} / 16</p>`,buttons));
+      `<p class="sjLine">${met?f.bye:'이야기 수첩에 ‘'+j.name+'’을 그려 넣었어!'}</p><p>${bring}</p><p class="sjNote">답장 ${friends(s).length} / 8　·　도시 사건 ${count(s)} / 16</p>`,buttons));
     if(pick==='go')guide(next);
     if(pick==='stamp')return SJ_PUZZLES.open(puzzle);
     if(pick==='city')return browse(next);
+    if(pick==='press')return SJ_NEWS.open();
     if(pick==='join'){s.sjCompanion=(j.i>>1)+1;g.save()}
   }
   const cases={
@@ -228,7 +235,7 @@
     const pin=(j,v,at)=>`<button style="${xy(at)}" data-pin="${j.id}" title="${j.place}" aria-label="${j.place}">${v}</button>`;
     const row=j=>`<button data-route="${j.id}"><b>${s.flags[j.id]?'✓':j.friend?j.i+1:'★'}</b>${j.place}<small>${s.flags[j.id]?j.name:j.friend?j.friend.name+' · '+j.title:j.title||'찾아가기'}</small></button>`;
     const m=g.modal(`<div class="sjAtlas" role="dialog" aria-label="세종시 탐험 지도">
-      <header><strong>세종시</strong><button data-act="puzzles">★ 별빛 퍼즐 ${SJ_PUZZLES.count(s)}/8</button><span>친구 ${friends(s).length}/8　성어 ${count(s)+park.filter(t=>s.flags[t.id]).length}/20</span><button data-act="close">닫기</button></header>
+      <header><strong>세종시</strong><button data-act="puzzles">★ 별빛 퍼즐 ${SJ_PUZZLES.count(s)}/8</button>${SJ_NEWS.stats(s).seen?'<button data-act="press">세종신문</button>':''}<span>친구 ${friends(s).length}/8　성어 ${SJ_NEWS.stats(s).seen}/20</span><button data-act="close">닫기</button></header>
       <div class="sjMapCol"><div class="sjPlan">${map()}
         ${jobs.map(j=>pin(j,j.i+1,[[-32,-22],[-20,-47],[-51,-54],[-85,-34],[24,11],[-5,35],[54,-5],[80,-25],[-39,50],[-68,58],[54,50],[82,93],[-56,25],[-23,72],[-110,-62],[-112,-18]][j.i])).join('')}
         ${pin(park[0],'★',[0,0])}<i style="${xy([E.hero.position.x,E.hero.position.z])}" title="내 위치"></i>
@@ -265,6 +272,7 @@
     g.closeModal(m);
     if(act==='close')return;
     if(act==='puzzles'){await SJ_PUZZLES.open();return browse(t)}
+    if(act==='press'){await SJ_NEWS.open();return browse(t)}
     if(act==='join'){
       const idx=(t.i>>1)+1;
       s.sjCompanion=s.sjCompanion===idx?0:idx;g.save();return browse(t);

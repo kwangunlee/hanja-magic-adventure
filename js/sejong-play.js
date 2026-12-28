@@ -40,7 +40,14 @@
         const nums=all.map(()=>1+Math.floor(Math.random()*(d+3)));
         // 두 묶음의 합이 같은 해를 하나 만든 뒤만 섞는다.
         if(split)for(let i=0;i<amount;i+=2)nums[i+1]=nums[i];
-        const total=nums.reduce((a,b)=>a+b),solution=mix(all).slice(0,amount/2);
+        const share=job.name==='십시일반';
+        const solution=mix(all).slice(0,share?d+3:amount/2);
+        if(share){
+          // 한 사람의 도시락으로 끝낼 수 없도록 열 숟갈을 여러 몫으로 나눈다.
+          const portions=mix([[3,3,4],[1,2,3,4],[1,1,2,3,3]][d]);
+          solution.forEach((v,i)=>nums[v]=portions[i]);
+        }
+        const total=nums.reduce((a,b)=>a+b);
         const target=split?total/2:solution.reduce((v,i)=>v+nums[i],0);
         const count=()=>picked.reduce((v,i)=>v+nums[i],0);
         const legend=()=>pack?'가방 '+picked.length+' / 3':order?'기록 '+picked.length+' / 4':
@@ -66,7 +73,16 @@
           if(good)return win();
           say(pack?'세 가지 모두 부탁과 관계있는 물건일까?':order?'아직 순서가 맞지 않아. 먼저 할 일과 나중 일을 비교해 봐.':split?'두 쪽의 무게가 아직 달라.':count()<target?'조금 더 필요해.':'넘쳤어. 하나를 덜어 봐.');
         };
+        let hinted=false;
         help=()=>{
+          if(!hinted){
+            hinted=true;
+            if(pack)return say(job.task+' 필요 없는 물건부터 빼 보자.');
+            if(order)return say('마지막에 일어난 일을 먼저 찾아 두고, 시작부터 하나씩 눌러 봐.');
+            if(split)return say('같은 무게 두 개를 찾아 하나씩 양쪽에 나눠 보자.');
+            return say(count()>target?'목표보다 '+(count()-target)+props[0]+' 많아. 어떤 걸 바꾸면 될까?':
+              count()===target?'목표에 맞았어. 확인을 눌러 줘.':'아직 '+(target-count())+props[0]+' 필요해. 작은 양끼리 더해 봐.');
+          }
           if(pack){const missing=props.slice(0,3).find((_,i)=>!picked.includes(i));return say(missing?'빠진 물건을 확인해 봐. '+missing:'준비됐어!')}
           if(order){const i=all.find(i=>picked[i]!==i);return say(i==null?'이제 확인을 눌러.':(i+1)+'번째는 ‘'+props[i]+'’야.')}
           const example=split?all.filter(i=>i%2===0):solution;

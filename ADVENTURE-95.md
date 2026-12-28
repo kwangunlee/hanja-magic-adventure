@@ -2,6 +2,17 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 세종시 교육 콘텐츠 재검토 · 누리의 세종신문과 거리의 간판
+
+작업 브랜치 `codex/adventure-95`의 `333a180`과 별도 프리뷰 `gh-pages`의 `11e8bcf`에서 시작했다. main과 가족판은 그대로 둔다. `python3 dev/standalone.py 출력경로`로 만든 프리뷰 HTML의 SHA-256은 `a2b89ce8bbc107f260b901004bd4c37069566e380dba8c9391b73e40a89764e3`이다.
+
+- [교육 설계와 한계](SEJONG-LEARNING.md) 및 [플레이 경로](QUESTS.md)를 함께 읽는다. [세종신문](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=press)과 [간판](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=signs) 체험은 임시 상태다. 일반 플레이는 기존에 얻은 성어 한 개부터 신문을 시작할 수 있다.
+- `js/sejong-news-data.js`에 글자 풀이 20개, 수첩 장면 16개, 기사 40편을 넣었다. `js/sejong-news.js`의 제목 선택과 근거 두 줄 찾기, 발행과 보관은 선택 활동이다. `js/sejong.js`와 `js/sejong-city.js`에서 지도·수첩·사건 뒤에 연결했다. `js/sejong-letters.js`와 `js/sejong-play.js`에서 십시일반의 열 숟갈을 여러 몫으로 나눴고 물건 고르기·순서·수량 놀이의 첫 힌트에 풀이 방법을 넣었다. `js/sejong-study.js`에 24자 간판과 중간 오답 저장, `js/sejong-puzzles.js`에 퍼즐 8종의 선택 낱말을 넣었다.
+- 공통 변경은 `js/game.js`의 `boot` 체험 두 경로, `index.html`의 스크립트 두 개와 `adventure.css`다. `lib/idiom.woff`는 기존 Noto Serif CJK KR Bold의 한국어 글꼴을 확장했다. 라이선스는 `lib/Noto-CJK-LICENSE.txt`다. `python3 dev/sejong_font.py`가 현재 사용한 한자 113자의 포함 여부를 검사한다.
+- 현재 칸의 `sjNews`에 편집 원고 한 편, 발행 순서와 성어마다 두 기사의 발행·독립 성공 여부를 저장한다. 같은 성어로 기사를 낸 뒤 그 사이에 다른 기사 두 편을 발행하거나 게임 날짜가 바뀌면 시간차 복습이 가능하다. 직전과 다른 내용의 기사에서 도움 없이 성공했을 때 기록한다. 한자 간판은 `sjSigns`에 글자별 복습 필요 여부와 성공한 날을 기록한다. `sjStudy`와 `sjRecall`의 값, 기존 보상과 전투용 글자, 저장 키를 유지한다. 새 활동은 필수 조건을 추가하거나 동전을 반복 지급하지 않는다.
+- `BROWSER=webkit node tests/sejong-news.js 이전.html 수정판.html` 및 Chromium에서 구버전 가상 저장, 첫 오답, 힌트, 밑줄과 편집 중단 후 이어하기, 40편 발행, 다른 기사에서의 시간차 성공 20개, 간판 재시도와 체험 격리, 나머지 두 칸 및 가족판을 검사했다. 최초 순서에서는 19개만 시간차 성공으로 집계되어 순서를 고친 뒤 다시 검증했다. 원본 HTML을 WebKit WebGL에서 실행해 간판과 칠전팔기 기사, 공원 복귀까지 확인했다. 별도 화면 시험에서 667×375, 844×390, 1024×768, 390×844로 기사와 밑줄, 발행, 신문철을 확인했다.
+- `tests/sejong-words.js`, `sejong-brain.js`, `sejong-puzzles.js`, `sejong-city.js`, `sejong.js`, `battle-pace.js`, `lint.js`, `full-playthrough.js`, `players.js`, `side-quests.js`를 실행했다. 자동 진행은 렌더링 일부와 필기·방어를 간소화한다. 어린이의 읽기 속도와 다음 날 독립 수행, 실제 태블릿은 검증 범위 밖이다.
+
 ## 세종시 · 별빛 우체국과 논리 퍼즐
 
 작업 브랜치 `codex/adventure-95`의 `e3d767b`와 별도 프리뷰 `gh-pages`의 `ef4bbab`에서 이어 작업했다. 가족판과 main은 그대로 둔다. 프리뷰는 `python3 dev/standalone.py 출력경로`로 만든 HTML 하나다. SHA-256은 `731410b6d18d346bc6cab0e3f75405a011a7a17c597e61a8dbf90bc9c4fe7963`이다.

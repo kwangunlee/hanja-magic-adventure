@@ -33,6 +33,10 @@
         <footer>${controls || ''}<span class="playPrompt" role="status"></span><button type="button" class="playAction" data-b>${action}</button></footer>
       </section>`, 'playOverlay');
       const find=q=>m.querySelector(q);
+      if(kind==='machine'){
+        const frame=document.createElement('div'), board=find('canvas');
+        frame.className='cabinetView';board.replaceWith(frame);frame.append(board);
+      }
       let stage;
       try{if(three)stage=PLAY.studio(find('canvas'))}
       catch(error){g.closeModal(m);reject(error);return}

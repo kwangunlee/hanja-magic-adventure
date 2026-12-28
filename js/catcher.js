@@ -239,15 +239,17 @@
         const b=pad.getBoundingClientRect(),r=b.width*.3;
         dx=(e.clientX-b.left-b.width/2)/r;dz=(e.clientY-b.top-b.height/2)/r;
         const n=Math.max(1,Math.hypot(dx,dz));dx/=n;dz/=n;
-        pad.firstChild.style.transform='translate('+dx*r+'px,'+dz*r+'px)';
+        const travel=pad.offsetWidth*.3;
+        pad.firstChild.style.transform='translate('+dx*travel+'px,'+dz*travel+'px)';
       }
       pad.onpointerdown=e=>{if(state==='aim'&&stick===null&&!hands.size&&e.button===0){stick=e.pointerId;pad.setPointerCapture(stick);slide(e)}};
       pad.onpointermove=slide;pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===stick)stopPad()};
       view.onclick=()=>{release();above=!above;view.textContent=above?'앞에서':'위에서';move(x,z);btn.focus({preventScroll:true})};
       // 오락실은 고정 배율이다. 두 손가락이 닿으면 진행 중이던 끌기도 멈춘다.
-      const machine=find('.machine');
-      for(const ev of ['gesturestart','gesturechange','wheel'])listen(machine,ev,e=>e.preventDefault());
-      listen(machine,'touchmove',e=>{if(e.touches.length>1)e.preventDefault()});
+      const overlay=find('.machine').closest('.playOverlay');
+      for(const ev of ['gesturestart','gesturechange','wheel','touchstart','touchmove'])listen(overlay,ev,e=>{
+        if(e.cancelable&&(!e.touches||e.touches.length>1))e.preventDefault();
+      });
       listen(cv,'pointerdown',e=>{
         if(state!=='aim'||stick!==null||e.button!==0)return;
         hands.add(e.pointerId);

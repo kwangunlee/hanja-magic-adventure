@@ -32,9 +32,32 @@
     return Math.max(16,Math.hypot(a.x-b.x,a.y-b.y));
   }
   function setZoom(value){view.zoom=clamp(value,.5,1.65);updateZoom()}
-  for(const type of ['gesturestart','gesturechange','touchmove'])canvas.addEventListener(type,e=>{
-    if(fixedSize()&&(!e.touches||e.touches.length>1))e.preventDefault();
+  // Safari의 페이지 확대와 게임 카메라 확대가 동시에 적용되지 않게 한다.
+  for(const type of ['gesturestart','gesturechange','touchmove'])document.getElementById('app').addEventListener(type,e=>{
+    if(e.cancelable&&(!e.touches||e.touches.length>1))e.preventDefault();
   },{passive:false});
+  // 이미 확대된 탭 복원, 주소 막대와 분할 화면 변화에 맞춰 3D와 UI를 함께 맞춘다.
+  const viewport=window.visualViewport, overlay=document.getElementById('ov');
+  if(viewport && navigator.maxTouchPoints){
+    let pending=false;
+    function fit(){
+      pending=false;
+      const {width,height,pageLeft,pageTop}=viewport;
+      if(!width||!height||!innerWidth||!innerHeight)return;
+      const previous=document.body.style.getPropertyValue('--play-fit');
+      // 읽기 창에서 시작한 확대는 허용한다. 이미 맞춘 상태라면 메뉴를 열어도 유지한다.
+      if(!previous&&!overlay.hidden&&!overlay.querySelector('.playOverlay'))return;
+      const s=Math.min(1,width/innerWidth,height/innerHeight);
+      const x=pageLeft+(width-innerWidth*s)/2, y=pageTop+(height-innerHeight*s)/2;
+      const transform=s<.999 ? 'translate('+x+'px,'+y+'px) scale('+s+')' : '';
+      if(previous!==transform)document.body.style.setProperty('--play-fit',transform);
+    }
+    function schedule(){if(!pending){pending=true;requestAnimationFrame(fit)}}
+    for(const type of ['resize','scroll'])viewport.addEventListener(type,schedule);
+    for(const type of ['pageshow','resize','orientationchange'])addEventListener(type,schedule);
+    new MutationObserver(schedule).observe(overlay,{childList:true});
+    fit();
+  }
   zoom.onclick=()=>{
     if(!enabled()||fixedSize())return;
     const reset=changed();
@@ -51,7 +74,8 @@
   canvas.addEventListener('pointerdown',e=>{
     if(!enabled()||e.button!==0||hands.size>=2)return;
     const x=e.clientX,y=e.clientY;
-    hands.set(e.pointerId,{x,y,drag:false,turn:x<=innerWidth*.52||e.pointerType==='mouse'});
+    const rect=canvas.getBoundingClientRect();
+    hands.set(e.pointerId,{x,y,rect,drag:false,turn:x<=rect.left+rect.width*.52||e.pointerType==='mouse'});
     canvas.setPointerCapture(e.pointerId);
     // 두 손에서 한 손으로 바뀔 때 누른 위치로 걷거나 회전하지 않는다.
     if(hands.size===2)for(const h of hands.values()){h.drag=true;h.turn=false}
@@ -65,8 +89,8 @@
     h.x=e.clientX;h.y=e.clientY;h.drag=true;
     if(pinch)setZoom(view.zoom*pinch/pinchDistance());
     else if(h.turn){
-      view.yaw-=dx*3.9/Math.max(innerWidth,520);
-      view.pitch=clamp(view.pitch+dy*1.3/innerHeight,-.27,.44);
+      view.yaw-=dx*3.9/Math.max(h.rect.width,520*h.rect.width/innerWidth);
+      view.pitch=clamp(view.pitch+dy*1.3/h.rect.height,-.27,.44);
       updateZoom();
     }
   });
@@ -87,7 +111,8 @@
     let x=(e.clientX-b.left-b.width/2)/r,z=(e.clientY-b.top-b.height/2)/r;
     const length=Math.hypot(x,z),scale=Math.max(1,length);
     x/=scale;z/=scale;
-    knob.style.transform='translate('+x*r+'px,'+z*r+'px)';
+    const travel=pad.offsetWidth*.34;
+    knob.style.transform='translate('+x*travel+'px,'+z*travel+'px)';
     E.stick={x,z,power:Math.min(1,Math.max(0,(length-.12)/.88))};
   }
   pad.onpointerdown=e=>{
@@ -99,7 +124,9 @@
   pad.onpointermove=move;
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===pointer)end()};
   function clear(){hands.clear();end()}
-  for(const event of ['blur','pagehide','resize'])addEventListener(event,clear);
+  for(const event of ['blur','pagehide','orientationchange'])addEventListener(event,clear);
+  let layoutWidth=innerWidth;
+  addEventListener('resize',()=>{if(innerWidth!==layoutWidth){layoutWidth=innerWidth;clear()}});
   document.addEventListener('visibilitychange',clear);
   E.sceneHooks.push(()=>{clear();updateZoom()});
   E.ticks.push(()=>{

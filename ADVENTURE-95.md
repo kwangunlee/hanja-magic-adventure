@@ -2,6 +2,22 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 아이패드 화면 맞춤과 캐치팡팡 조작
+
+작업 브랜치 `codex/adventure-95`의 `83c6222`와 별도 프리뷰 `gh-pages`의 `8f22ad9`에서 시작했다. main, 가족판, 저장 형식과 저장 키는 그대로다.
+
+- `js/trail.js`는 터치 기기의 실제 표시 영역이 줄어들 때 게임과 조작판을 같이 맞춘다. 읽기 창에서 시작한 확대와 글자 입력은 브라우저에 맡긴다. 주소창 높이만 바뀌면 조이스틱을 유지하고, 회전·포인터 취소·탭 전환 때는 해제한다.
+- `adventure.css`, `js/playroom.js`, `js/catcher.js`에서 캐치팡팡의 제목과 하단 버튼 자리를 우선 확보했다. 남은 공간에 기계를 원래 비율로 맞추고 빈 가장자리에서도 페이지 확대를 막는다. 관평동·세종시 탐험의 카메라 조절은 유지한다.
+- `js/engine.js`의 초기화·`resize`·`tapGround`·후처리 설정과 `js/studio.js`의 놀이 렌더러를 수정했다. MacIntel로 표시되는 다중 터치 아이패드에도 모바일 설정을 적용한다. 탐험은 135만 픽셀 이내, 그림자 1024, 빛 번짐 후처리 생략, 3D 놀이판은 가로 최대 1350픽셀이다. 화면 좌표를 3D 위치로 바꿀 때 실제 캔버스 경계를 쓴다.
+
+### 검사 기록
+
+- 이전 파일을 WebKit에서 열었을 때 744×600의 기계 높이는 626px이었다. 768×630, 832×646에서도 넘쳤다. 수정판의 시작 화면·캐치팡팡·세종시에서 390×663부터 1366×942까지 13개 크기로 바꿔 검사한 요소가 화면 안에 들어왔다. 크기 반복 검사에서는 3D 그리기를 줄여 배치를 측정했다.
+- Chromium에서 1024×820 페이지를 175%로 확대하면 종전의 나가기·시점·뽑기 버튼이 사라졌다. 수정 후 세 버튼이 모두 보이며 180% 탐험 화면의 미니맵과 조이스틱도 보인다. `tests/tablet-fit.js`는 Chromium의 페이지 배율 조절과 Linux WebKit의 표시 영역 모의 입력을 구분한다. WebKit에서 수정판을 그대로 열고 시점 전환·나가기와 탐험 확대·복귀, 높이 변경 중 조이스틱을 검사했다.
+- `tests/claw-zoom.js`를 두 엔진에서 통과했다. WebKit에서 세종시와 관평동을 비교했다. 1194×834, DPR 2인 iPad 조건에서 3D 버퍼가 2388×1668에서 1390×971로 줄었다. 실제 iPadOS Safari의 프레임 속도와 제스처는 미확인이다.
+- `lint`, 본편 엔딩·59자, 생활 곁가지, 플레이어 전환과 동료 이동 시험을 마쳤다. 본편·곁가지·플레이어 전환은 메인 3D 출력을 생략한 자동 진행이다. `tests/preview-slots.js`로 별도 브라우저에 구버전 저장 세 칸을 만들고 수정판에서 각 이름·레벨·돈·배운 글자·채집·가방과 가족판 키가 보존됨을 확인했다.
+- [기존 프리뷰](https://kwangunlee.github.io/hanja-magic-adventure-preview/) · [저장하지 않는 뽑기 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=claw) · 단일 HTML SHA-256 `4d77770cb31f51f892fc48b6f7afa9ee59994593afaf9b618beaa560c0ce7830`
+
 ## 세종시 주민과 맨 앞줄의 빈자리
 
 작업 브랜치 `codex/adventure-95`의 `0cbc3b4`와 별도 프리뷰 `gh-pages`의 `9e64629`에서 시작했다. 가족판과 main을 건드리지 않는다. 배포 대상은 `python3 dev/standalone.py`로 만든 HTML 한 개다. SHA-256은 `0978cefacced2822f4d8d9a17053b7aaddbb57f900d1deef2fc78452cddd00d4`다.

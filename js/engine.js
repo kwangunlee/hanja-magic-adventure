@@ -2,15 +2,28 @@
 (function () {
   const T = THREE, M = window.MODELS, W = window.WORLD;
   const canvas = document.getElementById('gl');
-  const lowEnd = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4;
+  // 데스크톱 웹사이트를 요청하는 iPadOS도 MacIntel로 표시된다.
+  const iPad = /iPad/i.test(navigator.userAgent) || (/^Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  const lowEnd = iPad || /Mobi|Android|iPhone/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4;
   let lowGfx = /lowgfx/.test(location.search); try { lowGfx = lowGfx || localStorage.getItem('hanja-gfx') === 'low'; } catch (e) { }
   const R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   T.ColorManagement.legacyMode = false;
   R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
-  R.shadowMap.enabled = !lowGfx; R.shadowMap.type = T.VSMShadowMap;
-  R.setPixelRatio(lowGfx ? 1 : Math.min(devicePixelRatio || 1, lowEnd ? 1.5 : 2));
+  R.shadowMap.enabled = !lowGfx; R.shadowMap.type = iPad ? T.PCFSoftShadowMap : T.VSMShadowMap;
   const cam = new T.PerspectiveCamera(40, 1, 0.28, 500);
-  function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  let lastWidth, lastHeight, lastRatio;
+  function resize() {
+    const w = innerWidth, h = innerHeight;
+    if (!w || !h) return;
+    // 3D 버퍼만 제한한다. HUD와 글쓰기 판은 CSS 크기와 해상도를 유지한다.
+    const cap = iPad ? Math.min(1.25, Math.sqrt(1350000 / (w * h))) : lowEnd ? 1.5 : 2;
+    const ratio = Math.min(lowGfx ? 1 : devicePixelRatio || 1, cap);
+    if (w === lastWidth && h === lastHeight && ratio === lastRatio) return;
+    if (R.setDrawingBufferSize) R.setDrawingBufferSize(w, h, ratio);
+    else { R.setPixelRatio(ratio); R.setSize(w, h, false); }
+    lastWidth = w; lastHeight = h; lastRatio = ratio;
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
   addEventListener('resize', resize); resize();
 
   const val = (f, S) => typeof f === 'function' ? f(S) : f;
@@ -678,7 +691,8 @@
   const ray = new T.Raycaster(), ndc = new T.Vector2(), groundPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
   function tapGround(e) {
     if (mode !== 'explore' || E.frozen || E.stick) return;
-    ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
+    const rect = canvas.getBoundingClientRect();
+    ndc.set((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2); ray.setFromCamera(ndc, cam);
     let best = null, bd = 1e9;
     for (const en of E.ents) { if (!en.obj || en.hidden || en.kind === 'foe' || en.kind === 'trigger') continue; const p = new T.Vector3(en.x, 1+groundY(en.z), en.z); if(en.data?.type==='trace'&&!en.obj.visible)continue; const d = ray.ray.distanceToPoint(p); if (d < 1.6 && d < bd) { bd = d; best = en; } }
     // 이야기 간판은 바닥의 상호작용 위치보다 높다. 간판을 직접 누른 경우 그 장소로 안내한다.
@@ -1283,7 +1297,7 @@
 
   // ---------- 후처리: 위아래가 살짝 흐린 미니어처 느낌 + 은은한 빛 번짐 + 색감 ----------
   // (r149에서는 장면을 렌더 타깃에 그릴 때도 톤 매핑이 이미 적용되므로, 마지막 단계에서는 sRGB 변환만 한다)
-  const POST = { on: !lowGfx && R.capabilities.isWebGL2 && !/nopost/.test(location.search), w: 0, h: 0 };
+  const POST = { on: !iPad && !lowGfx && R.capabilities.isWebGL2 && !/nopost/.test(location.search), w: 0, h: 0 };
   if (POST.on) {
     try {
       const mk = (o = {}) => new T.WebGLRenderTarget(2, 2, Object.assign({ type: T.HalfFloatType, depthBuffer: false }, o));
@@ -1343,7 +1357,7 @@
 
   window.ENGINE = {
     E, BT, TT, cam, R, tapGround, removeEnt, placeParty, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked:walk.blocked, walk,
-    drawActors, get mode() { return mode; }, lowGfx, setMode(m) { mode = m; }, onOverlay(f) { overlayCb = f; }, lowEnd,
+    drawActors, get mode() { return mode; }, lowGfx, setMode(m) { mode = m; }, onOverlay(f) { overlayCb = f; }, lowEnd, iPad,
     clear() { scene = null; mode = 'none'; },
     resumeExplore() { if (E.scene) { scene = E.scene; mode = 'explore'; E.keys = {}; } },
     scene() { return scene; }

@@ -13,7 +13,7 @@
     cv.setAttribute('aria-label',shell.getAttribute('aria-label'));
     shell.replaceWith(cv);
     delete cv.dataset.state;
-    const w=ENGINE.lowGfx?850:Math.min(1800,Math.max(1150,Math.round(innerWidth*(devicePixelRatio||1))));
+    const w=ENGINE.lowGfx?850:Math.min(ENGINE.iPad?1350:1800,Math.max(1150,Math.round(innerWidth*(devicePixelRatio||1))));
     renderer.setSize(w,Math.round(w*.54),false);
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1000/540,.045,150);
     const owned=new Set(),cache=new Map(),put=MODELS.put;

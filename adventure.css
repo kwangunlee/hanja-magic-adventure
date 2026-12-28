@@ -196,10 +196,16 @@ body:has(.tiptoast.on) .ctrlhint{visibility:hidden}
 }
 
 /* 낚시터와 캐치팡팡. 가로 화면에서는 조작부가 아래쪽에 붙고 세로에서는 놀이판 밖으로 나온다. */
+/* 키보드 입력이나 읽기 창에서는 Safari의 자체 확대와 스크롤을 유지한다. */
+body{transform-origin:0 0;transform:var(--play-fit,none)}
+body:has(input:focus,textarea:focus){transform:none}
+#app,#ov>.playOverlay{-webkit-text-size-adjust:100%}
+#app button{touch-action:manipulation}
 body:has(.playOverlay,.prizeOverlay) #rotate{display:none}
 #ov:has(.playOverlay){padding:0;background:#11233b}
 #ov>.playOverlay{width:100%;height:100%;display:grid;place-items:center;background:#0d3040}
-#ov>.playOverlay:has(.machine){background:radial-gradient(ellipse,#9a4d9e,#281e50)}
+#ov:has(.machine){grid-template: minmax(0,1fr) / minmax(0,1fr)}
+#ov>.playOverlay:has(.machine){background:radial-gradient(ellipse,#9a4d9e,#281e50);grid-template:minmax(0,1fr) / minmax(0,1fr);touch-action:none;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .playStage{position:relative;width:min(100vw,185dvh,1400px);font:clamp(16px,3.1dvh,25px)/1.24 Jua,sans-serif;isolation:isolate;color:white;user-select:none;touch-action:none}
 .playStage canvas{display:block;width:100%;height:auto;touch-action:none;cursor:pointer}
 .playStage header,.playStage footer{position:absolute;left:0;right:0;z-index:1;display:flex;align-items:center;gap:.65em;padding:.7em 1.15em;pointer-events:none}
@@ -299,6 +305,30 @@ body:has(#act:not([hidden]),#stick.using) .tiptoast{pointer-events:none;visibili
 .machine footer{background:linear-gradient(#714196f0,#321c44);padding-block:.52em}
 .machine [data-view]{padding:.25em .7em}
 @media(orientation:portrait){.railPad{margin-top:0;width:64px}.machine [data-view]{font-size:14px}}
+.machine{max-width:100%}
+/* 태블릿에서는 조작판과 제목 자리를 먼저 남긴 뒤 가운데 칸에 기계를 맞춘다. */
+@media(max-aspect-ratio:8/5) and (min-height:450px), (max-aspect-ratio:13/10), (pointer:coarse) and (min-height:500px){
+ .playStage.machine{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(100%,1400px);height:min(100%,calc(54vw + 235px));font-size:clamp(16px,2.8dvh,22px)}
+ .machine header,.machine footer{position:static;gap:.55em;padding:.48em .8em;flex-wrap:nowrap}
+ .machine header strong{font-size:1.12em;flex:none}
+ .machine header span{font-size:.87em;text-align:center}
+ .machine footer{padding-bottom:.7em;min-height:0}
+ .machine .railPad{margin:0}
+ .machine .playPrompt{flex:1;order:0;font-size:1em;text-align:center;min-height:0}
+ .machine .playAction{min-width:6.5em}
+ .cabinetView{display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;container-type:size;min-height:0}
+ .cabinetView canvas{width:min(100%,calc((100dvh - 200px)*1.85))}
+ .cabinetView canvas{width:min(100%,185cqh)}
+}
+@media(max-width:650px) and (max-aspect-ratio:13/10){
+ .playStage.machine{font-size:clamp(16px,3.8vw,20px)}
+ .machine footer{flex-wrap:wrap;justify-content:center}
+ .machine .playPrompt{order:-1;flex-basis:100%;min-height:2.5em}
+ .machine .playAction{min-width:40%}
+ .machine header{gap:.35em;padding:.5em}
+ .machine header span{padding:.3em .4em}
+ .machine [data-x]{padding-inline:.7em}
+}
 .playStage .biteCue,.playStage progress{position:absolute;top:26%;left:50%;transform:translateX(-50%);pointer-events:none}
 .playStage .biteCue{left:27%;display:grid;place-items:center;width:2em;aspect-ratio:1;font:2em Jua;color:#ea4018;background:#ffeb75;border-radius:50%;border:3px solid #833b22;box-shadow:0 3px 10px #17353766}
 .playStage progress{top:20%;width:34%;height:1em;accent-color:#ffca3b}

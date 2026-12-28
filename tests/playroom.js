@@ -19,6 +19,18 @@ const { chromium } = require('playwright');
       }
     },[x,z]);
     const saved = () => p.evaluate(()=>JSON.parse(localStorage.getItem(window.ADVENTURE_PREVIEW?'hanja-preview-95':'hanja-adventure-2')));
+    async function answer(id,coins){
+      await p.waitForSelector('.toyTicket');
+      const pending=await saved();
+      assert.equal(pending.plushTicket.id,id);
+      assert.equal(pending.coins,coins);
+      assert.ok(!pending.caught['p:'+id]);
+      const meaning=await p.evaluate(t=>PLUSH_WORDS.entry(t.id,t.word)[2],pending.plushTicket);
+      await p.locator('[data-meaning]').filter({hasText:meaning}).tap();
+      await p.waitForSelector('.prizeCard');
+      assert.equal((await saved()).plushTicket,undefined);
+      await p.waitForTimeout(420);
+    }
     await p.goto((process.env.GAME_URL || 'http://127.0.0.1:8765')+'/index.html?lowgfx');
     await p.waitForSelector('#bNew');
     await p.evaluate(()=>{
@@ -50,7 +62,7 @@ const { chromium } = require('playwright');
     await steer(-1,5);await tap('[data-b]');await state('lift');await state('aim');
     assert.match(await p.locator('.playPrompt').innerText(),/미끄러/);
     await tap('[data-view]');await steer(-3,0);
-    await tap('[data-b]');await p.waitForSelector('.prizeCard');
+    await tap('[data-b]');await answer('bulssi',5);
     const first=await saved();
     assert.equal(first.coins,3);
     assert.deepEqual(first.bag,[{k:'plush',id:'bulssi'}]);
@@ -96,7 +108,7 @@ const { chromium } = require('playwright');
     assert.equal(f.coins,3);
     await tap('[data-again]');await state('idle');await tap('[data-x]');
     await p.setViewportSize({width:390,height:844});
-    await spot('claw','m3');await state('aim');await steer(-12,-4);await tap('[data-b]');await p.waitForSelector('.prizeCard');
+    await spot('claw','m3');await state('aim');await steer(-12,-4);await tap('[data-b]');await answer('inkblob',3);
     assert.equal(await p.locator('[data-again]').count(),0);
     assert.equal((await saved()).coins,0);assert.equal((await saved()).bag[2].id,'inkblob');
     await tap('[data-v]');await spot('claw','m2');await state('aim');
@@ -108,7 +120,7 @@ const { chromium } = require('playwright');
     });
     await spot('claw','m2');await state('aim');
     await steer(-4,5);await p.keyboard.press('Space');
-    await p.waitForSelector('.prizeCard');
+    await answer('hwiri',5);
     assert.equal(await p.locator('[data-again]').count(),0);
     assert.equal((await saved()).bag[11].id,'hwiri');
     await tap('[data-v]');

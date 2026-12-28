@@ -269,5 +269,6 @@
       else if(end!=='again')return;
     }
   }
-  window.SJ_STUDY={play,count,trial:panel=>readSigns(panel,GAME_API.S,[levels[7][5],levels[6][11],levels[6][7]])};
+  const reading=h=>Object.values(levels).flat().find(row=>row[0]===h)?.[1];
+  window.SJ_STUDY={play,count,reading,trial:panel=>readSigns(panel,GAME_API.S,[levels[7][5],levels[6][11],levels[6][7]])};
 })();

@@ -531,7 +531,8 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       const marker=E.ents.find(en=>en.kind==='trigger'&&en.id===entry.id);
       if(marker)EN.removeEnt(marker);
     }
-    E.frozen=!!(depth||resume||startLesson);
+    const waitingToy=id==='arcade'&&window.LIFE?.ticket(S);
+    E.frozen=!!(depth||resume||startLesson||waitingToy);
     bindExplore();
     show('title', false); show('hud', true);
     $('#hExit').hidden=!E.exitSpot||E.frozen;
@@ -540,6 +541,10 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
     updateQuest(); updateHud(); save();
     enterCooldown = performance.now() + 1500;
     await fade(false);
+    if(waitingToy){
+      await LIFE.claw(waitingToy.mid);
+      E.frozen=depth>0;
+    }
     if (resume) {
       const steps = PK.scripts.prologue;
       const checkpoint = S.learned.includes('大') ? ['learn', '大'] :

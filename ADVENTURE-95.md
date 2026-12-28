@@ -2,6 +2,21 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 캐치팡팡 · 인형을 데려가는 낱말 문제
+
+작업 브랜치 `codex/adventure-95`의 `e660823`과 별도 프리뷰 `gh-pages`의 `96546c8`에서 시작했다. main과 가족판은 그대로다.
+
+- 기계 5대에 있는 인형 16종에 낱말 세 개씩 총 48개를 배정했다. 37개는 본편과 세종시 글자만으로 이루어지고 나머지 11개는 竹林·氷山처럼 인형의 특징과 관련된 말이다. 이야기 선물인 수달이 인형은 대상에서 제외했다.
+- `js/plush-words.js`에서 덜 만난 낱말을 우선하고 같은 횟수라면 이미 배운 글자가 많은 것을 고른다. 한자 두 글자와 훈음, 읽는 법, 짧은 장면을 보고 뜻을 고른다. 다른 뜻을 누르면 그 뜻에 해당하는 낱말을 알려 주고 다시 시도한다. 두 번 틀리면 정답을 강조한다.
+- `js/life.js`의 `claw`가 집게 성공 직후 플레이어별 `plushTicket`에 기계·인형·낱말만 저장한다. `js/game.js`의 `enterArea`가 오락실에 다시 들어올 때 같은 문제를 복구한다. 정답을 고른 뒤에만 `gotCatch`에서 수령 대기 기록을 지운 상태로 동전 차감, 가방, 도감, `plushWords`의 횟수를 함께 저장한다. 가방 → 수집 도감 → 인형 낱말장에서 복습한다. 본편의 배운 글자, 마법 발견 및 세종시 학습 기록은 바꾸지 않는다.
+- [저장하지 않는 불씨 문제 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=claw&sample=bulssi) · [무료 인형뽑기](https://kwangunlee.github.io/hanja-magic-adventure-preview/?play=claw) · [기존 프리뷰](https://kwangunlee.github.io/hanja-magic-adventure-preview/)
+
+### 검사 기록
+
+- `tests/plush-words.js`는 집게 결과를 고정해 48개 낱말의 글자별 독음·반복 순서, 오답, 새로고침 후 이어하기, 정답 중복 입력, 반복 획득, 낱말장, 체험 저장 분리를 검사한다. WebKit에서는 320×568부터 1024×768까지 8가지 가로·세로 화면에서 48개 낱말을 모두 열고 오답 두 번과 정답을 검사했다. 384건에서 내용이 넘치지 않았다.
+- `tests/playroom.js`와 `tests/field-guide.js`에서 실제 집게를 움직여 빈손·미끄러짐·성공, 가방 마지막 칸, 마지막 동전, 기계 재시작, 무료 체험까지 검사했다. `catch-card`, `lint`, 본편 엔딩, 생활 곁가지, 플레이어 전환과 `preview-slots`의 구버전 저장 세 칸도 통과했다. 자동 진행과 반복 배치 검사에서는 본편 3D 출력을 줄였다. 실제 아이패드 기기는 사용하지 않았다.
+- `dev/standalone.py` 단일 HTML의 SHA-256은 `4d4149457d43738ed3d5b0fc94b70c41557299612846be9f7fc195d9326a8f8a`다.
+
 ## 아이패드 화면 맞춤과 캐치팡팡 조작
 
 작업 브랜치 `codex/adventure-95`의 `83c6222`와 별도 프리뷰 `gh-pages`의 `8f22ad9`에서 시작했다. main, 가족판, 저장 형식과 저장 키는 그대로다.

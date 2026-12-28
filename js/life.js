@@ -63,24 +63,25 @@
     const total=Object.keys(s.caught||{}).filter(k=>k.startsWith(it.k[0]+':')).length;
     return group[Math.max(0,total-1)%group.length];
   }
-  function showPrize(it,tag,detail,againLabel,review=true){
+  function showPrize(it,tag,detail,againLabel,review=true,word=null){
     const g=G(),fish=it.k==='fish',nm=itemName(it);
     const m=g.modal(`<section class="prizeCard ${it.k}" role="dialog" aria-label="${nm}">
       <figure><img src="${iconOf(it)}" alt="${nm}"></figure><div>
       <small>${tag}</small>
       <h2>${nm}${fish?' · '+it.cm+'cm':''}</h2>
-      <p>${fish?D().FISH[it.id].desc:it.k==='bug'?PLAY.bugNotes[it.id]:TOYS.description(it.id)}</p>
+      ${word?PLUSH_WORDS.summary(it.id,word):'<p>'+(fish?D().FISH[it.id].desc:it.k==='bug'?PLAY.bugNotes[it.id]:TOYS.description(it.id))+'</p>'}
       <p class="prizePlace">${detail}</p>
       <button type="button" class="btn" data-v="ok">돌아가기</button>
       ${againLabel?`<button type="button" class="btn red" data-again>${againLabel}</button>`:''}
       </div></section>`,'prizeOverlay');
-    if(review){
+    if(review&&!word){
       const where=m.querySelector('.prizePlace');
       SideHanja.line(where.parentElement,catchLetter(it),where);
     }
     g.FX.burst(innerWidth*.5,innerHeight*.3,fish?'#ffdc61':'#ff89bf');
     return new Promise(resolve=>{
-      const close=again=>{removeEventListener('keydown',keyDown);g.closeModal(m);resolve(again)};
+      const ready=performance.now()+(word?400:0);
+      const close=again=>{if(performance.now()<ready)return;removeEventListener('keydown',keyDown);g.closeModal(m);resolve(again)};
       const keyDown=e=>{if(e.key==='Escape')close(false)};
       addEventListener('keydown',keyDown);
       m.querySelector('[data-v]').onclick=()=>close(false);
@@ -89,7 +90,7 @@
       if(again)again.onclick=()=>close(true);
     });
   }
-  async function gotCatch(it, replay = false) {
+  async function gotCatch(it, replay = false, word = null) {
     const g = G(), s = ensure(), nm = itemName(it), key = it.k[0] + ':' + it.id, first = !s.caught[key];
     const record = it.k === 'fish' && !first && it.cm > s.caught[key];
     if (it.k === 'fish') { s.flags.caught_fish = 1; s.caught[key] = Math.max(s.caught[key] || 0, it.cm); }
@@ -102,12 +103,12 @@
     if (AUTO) { (window.__log || []).push(`[잡음] ${nm}${it.cm ? ' ' + it.cm + 'cm' : ''} → ${r}`); g.updateHud(); return; }
     if (replay && r === 'ok') {
       const fish=it.k==='fish', canPlay=s.bag.length<BAG_MAX && (fish || s.coins>=replay.cost);
-      const guide=fish ? '집 어항에 넣어 봐요.' : '내 방에 장식해 봐요.';
+      const guide=fish ? '집 어항에 넣어 봐요.' : word?'수집 도감의 인형 낱말장에 기록했어요.':'내 방에 장식해 봐요.';
       const tip=s.bag.length===BAG_MAX?'가방이 가득 찼어요. '+guide:
         !canPlay?'동전이 모자라요. 반짝이 잎을 모아 와요.':guide;
       g.updateHud();
-      return showPrize(it,`${first?'도감에 처음 등록했어요!':record?'내 최고 기록이에요!':fish?'잡았다!':'뽑기 성공!'}`,`가방 ${s.bag.length}/${BAG_MAX} · ${fish?'최고 '+s.caught[key]+'cm':'남은 동전 '+s.coins+'개'}<br>${tip}`,
-        canPlay ? `한 번 더${fish?'':' · 동전 '+replay.cost+'개'}` : '',first||record);
+      return showPrize(it,word?'정답! 가방에 넣었어요.':first?'도감에 처음 등록했어요!':record?'내 최고 기록이에요!':fish?'잡았다!':'뽑기 성공!',`가방 ${s.bag.length}/${BAG_MAX} · ${fish?'최고 '+s.caught[key]+'cm':'남은 동전 '+s.coins+'개'}<br>${tip}`,
+        canPlay ? `한 번 더${fish?'':' · 동전 '+replay.cost+'개'}` : '',first||record,word);
     }
     const tag=it.k==='fish'?'물고기':it.k==='bug'?'곤충':'인형';
     const desc=it.k==='fish'?D().FISH[it.id].desc:it.k==='bug'?(PLAY.bugNotes[it.id]||D().BUGS[it.id].desc):'집에 가져가 내 방을 꾸며 봐요.';
@@ -171,6 +172,10 @@
       }
     }
     const fish=kind==='fish',machines=Object.keys(D().MACHINES);
+    // 체험은 실제 저장과 분리한다. sample은 인형을 뽑은 직후부터 살펴보는 링크다.
+    const practice={};
+    let sample=params.get('sample');
+    if(!Object.hasOwn(PLUSH_WORDS.stories,sample))sample=null;
     let n=start(machines,'machine');
     const kinds=Object.keys(D().FISH);
     let nextFish=start(kinds,'fish');
@@ -180,12 +185,18 @@
     };
     for(;;){
       const result=fish ? await PLAY.fish('gp',tryFish,true)
-        : await PLAY.claw(machines[n++%machines.length],true);
+        : sample || await PLAY.claw(machines[n++%machines.length],true);
+      sample=null;
       if(!result)return;
       const it=fish ? {k:'fish',...result} : {k:'plush',id:result};
+      const word=fish?null:PLUSH_WORDS.pick(practice,it.id);
+      if(word){
+        await PLUSH_WORDS.ask(practice,it.id,word,true);
+        PLUSH_WORDS.remember(practice,word);
+      }
       G().AU.play('level');
-      if(!await showPrize(it,fish?'잡았다!':'뽑기 성공!',
-        '무료 체험이에요. 가방과 도감에는 저장되지 않아요.',fish?'한 번 더':'다음 기계'))return;
+      if(!await showPrize(it,fish?'잡았다!':'정답! 뽑기 성공!',
+        '무료 체험이에요. 가방과 도감에는 저장되지 않아요.',fish?'한 번 더':'다음 기계',true,word))return;
     }
   }
   if(window.ADVENTURE_PREVIEW)addEventListener('load',()=>demo(new URLSearchParams(location.search).get('play')),{once:true});
@@ -224,20 +235,38 @@
     }finally{freeze(false)}
   }
   // ---------- 인형뽑기 ----------
+  function ticket(s){
+    const t=s.plushTicket;
+    if(t&&D().MACHINES[t.mid]?.set?.includes(t.id)&&PLUSH_WORDS.entry(t.id,t.word))return t;
+  }
+  let busyClaw=false;
   async function claw(mid) {
-    const g = G(), s = ensure(), mc = D().MACHINES[mid];
+    if(busyClaw)return;
+    const g = G(), s = ensure();
+    mid=ticket(s)?.mid||mid;
+    const mc=D().MACHINES[mid];
     if (!s.flags.got_bag) return say([['say', 'owner', '뽑은 인형을 넣어 갈 가방이 없구나. 집에서 가방을 챙겨 오렴!']]);
     if (s.bag.length >= BAG_MAX) return say([['say', 'owner', '가방이 꽉 찼네! 메뉴에서 가방을 열고 한 칸 비워 줘.']]);
-    freeze(true);
+    busyClaw=true;freeze(true);
     try {
       do {
-        const id=AUTO ? mc.set[0] : await PLAY.claw(mid);
-        if (!id || s.coins<mc.cost || s.bag.length>=BAG_MAX) break;
-        // 가방과 동전은 gotCatch에서 동시에 저장한다. 중간에 나가도 비용이 들지 않는다.
+        let t=ticket(s);
+        if(!t){
+          const id=AUTO ? mc.set[0] : await PLAY.claw(mid);
+          if(!id||g.S!==s||s.coins<mc.cost||s.bag.length>=BAG_MAX)break;
+          // 문제를 풀기 전 탭이 닫혀도 집게를 다시 움직이지 않는다.
+          t=s.plushTicket={mid,id,word:PLUSH_WORDS.pick(s,id)};
+          g.save();
+        }
+        if(!AUTO)await PLUSH_WORDS.ask(s,t.id,t.word);
+        if(g.S!==s||s.plushTicket!==t||!s.flags.got_bag||s.coins<mc.cost||s.bag.length>=BAG_MAX)break;
+        // 정답 뒤 한 번만 차감한다. gotCatch가 가방·도감·낱말과 함께 저장한다.
+        delete s.plushTicket;
+        PLUSH_WORDS.remember(s,t.word);
         s.coins-=mc.cost;
-        if (!(await gotCatch({k:'plush',id},mc))) break;
+        if (!(await gotCatch({k:'plush',id:t.id},mc,t.word))) break;
       } while (s.bag.length<BAG_MAX);
-    } finally { freeze(false); }
+    } finally { busyClaw=false;freeze(false); }
   }
 
   // ---------- 집: 쉬기, 어항·채집통, 꾸미기 ----------
@@ -293,6 +322,7 @@
       ${tab === 'bag' ? `<div class="igrid">${s.bag.map(cell).join('')}${Array.from({ length: BAG_MAX - s.bag.length }, () => '<div class="icell empty"></div>').join('')}</div>
         <p class="note">물고기와 곤충은 놓아줄 수 있어요. 인형을 누르면 선물하거나 버릴 수 있어요.</p>`
         : dex('물고기', L.FISH, 'f:', id => 'fish_' + id) + dex('곤충', L.BUGS, 'b:', id => 'bug_' + id) + dex('인형', Object.fromEntries(Object.entries(L.PLUSH).map(([k, v]) => [k, { name: v }])), 'p:', id => id)}</div>`);
+    if(tab==='dex')PLUSH_WORDS.notebook(m,s);
     m.querySelector('[data-x]').onclick = () => { g.AU.play('click'); g.closeModal(m); };
     m.querySelector('[data-pocket]').onclick = () => { g.closeModal(m); window.PROFILE.open('pocket'); };
     m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { g.AU.play('click'); g.closeModal(m); openBag(b.dataset.t); });
@@ -369,5 +399,5 @@
     if (window.ENT_LABEL && window.ENT_LABEL[en.kind]) return window.ENT_LABEL[en.kind](en);
     return '';
   }
-  window.LIFE = { interact, label, step, battleStart, victory, openBag, cycleRide, ensure, BAG_MAX, give: gotCatch };
+  window.LIFE = { interact, label, step, battleStart, victory, openBag, cycleRide, ensure, BAG_MAX, give: gotCatch, ticket, claw };
 })();

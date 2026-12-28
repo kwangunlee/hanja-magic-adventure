@@ -10,7 +10,7 @@ async function check(grade,diff){
   const words=Object.entries(answers[grade]),seen=new Set();
   const S={diff,day:1,coins:0,sjStudy:Object.fromEntries(words.map(([,c])=>[c,1]))};
   const window={},GAME_API={S,save(){},updateHud(){},AU:{play(){}}};
-  vm.runInNewContext(script,{window,GAME_API});
+  vm.runInNewContext(script,{window,GAME_API,SJ_FIRST:{on:()=>false}});
   let end=false,last,rounds=0;
   await window.SJ_STUDY.play(async(title,body,buttons)=>{
     if(end)return 'close';
@@ -47,7 +47,7 @@ async function signs(grade){
   const chars=Object.values(answers[grade]);
   const S={day:1,diff:'normal',coins:50,sjStudy:Object.fromEntries(chars.map(c=>[c,1]))};
   const window={},GAME_API={S,save(){},updateHud(){},AU:{play(){}}};
-  vm.runInNewContext(script,{window,GAME_API});
+  vm.runInNewContext(script,{window,GAME_API,SJ_FIRST:{on:()=>false}});
   let next='',round=0,wrong='',paid='';
   const panel=async(title,body,buttons)=>{
     if(title==='세종 한자 놀이터')return round===6?'close':String(grade);

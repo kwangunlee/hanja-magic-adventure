@@ -2078,3 +2078,117 @@ body:has(.plushQuiz) #rotate{display:none}
 .starPrize small,.starNote{color:#823c14}
 .starNote{background:#fff0cc;border-radius:13px;font-size:16px;margin:6px 0;padding:7px 12px;word-break:keep-all}
 .otterBond{font:22px/1.6 Jua,sans-serif;color:#b32354}
+
+/* 세종 그림 놀이 · 작은 가로 화면에서도 그림과 할 일을 한눈에 */
+#ov>.skModal{display:block;min-width:0;width:min(94vw,700px);border-radius:22px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;box-shadow:0 16px 48px #081c2e75}
+#ov:has(.skModal){background:#102c40a8}
+.sjKid,.skRibbon{font:clamp(19px,2.8vw,24px)/1.34 Jua,SJSerif,sans-serif;word-break:keep-all;text-align:center;color:#203d50}
+.sjKid{--sk:clamp(64px,min(13vw,13dvh),104px);background:#fff7e5;border:3px solid #fff3cc;border-radius:22px;overflow:hidden}
+.sjKid header,.sjKid footer,.skRow,.skGoal,.skRibbon,.skLine,.skTrack,.skLoad,.skNotes>span,.skLoad>div{display:flex;align-items:center;justify-content:center;gap:10px}
+.sjKid header{background:#123e54;color:#fff1cb;justify-content:space-between;text-align:left;padding:10px 17px}
+.sjKid header div{display:flex;gap:5px;flex-shrink:0}
+.sjKid h2{margin:0;font:inherit}
+.sjKid button{border:0;border-radius:14px;min-height:48px;box-shadow:0 4px #ad7540;background:#ffd276;padding:9px 16px;font:inherit;cursor:pointer;color:#263c48;word-break:keep-all;touch-action:manipulation;line-height:1.22}
+.sjKid button:focus-visible{outline:4px solid #eb7132;outline-offset:2px}
+.sjKid button:active{transform:translateY(3px);box-shadow:none}
+.sjKid header button{padding:6px 12px;font-size:17px;min-height:40px;background:#e2f2ed;color:#1c4352;box-shadow:none;border-radius:9px}
+.sjKid footer{flex-wrap:wrap;padding:0 15px 17px}
+.sjKid footer:empty,.skTip:empty{display:none}
+.sjKid footer button{flex:auto;font-size:.9em}
+.sjKid footer button:not(:first-child){background:#daeadd;box-shadow:0 4px #94afa9}
+.sjKid footer button[aria-pressed=true]{background:#175e61;color:white}
+.skBody{padding:12px 20px 17px}
+.skLine,.skGoal,.skRibbon{text-align:left;gap:16px;margin:0 auto 13px}
+.skLine small{display:block;font-size:.8em;color:#20645f;margin-bottom:4px}
+.skLine .skPic{animation:skIn .32s ease-out}
+.skRow{align-items:stretch;gap:14px}
+.skRow button{flex:1;min-width:0}
+.skPic{display:inline-grid;place-items:center;flex:none;width:var(--sk,68px);aspect-ratio:1;vertical-align:middle}
+.skPic svg{display:block;width:100%;height:100%;filter:drop-shadow(0 3px 0 #203d5026)}
+.skGlyph{font:700 calc(var(--sk,68px)*.75)/1 SJSerif,"Noto Serif KR",serif}
+.skTile{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;gap:4px}
+.skRow .skTile,.skLoad .skTile{background:white;border:2px solid #b1cfc4;box-shadow:0 4px #82aaa3;padding:10px 6px}
+.skAnswers .skTile{min-height:74px}
+.skAnswers small{display:block;color:#216460;font-size:.8em}
+.skTrack{margin:12px 0 0;--sk:36px}
+.skTrack i{width:17px;height:17px;border-radius:100%;border:2px solid #bd9757;background:#fffdf3}
+.skTrack i.lit,.skNotes .now{background:#ffd461}
+.skNotes{--sk:clamp(42px,8vw,66px);margin:0 0 14px}
+.skNotes>span{border:2px solid #b3cdc6;border-radius:15px;background:white}
+.skNotes .past{opacity:.36}
+.skNotes .now{border-color:#ad6621;transform:scale(1.1)}
+.skGoal{--sk:58px}
+.skGoal b{padding:5px 10px;background:#226359;border-radius:18px;color:white;font-weight:400;white-space:nowrap}
+.skYard{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));place-items:center;gap:9px;background:radial-gradient(ellipse at 30% 200%,#73af6b 57%,transparent 57.5%),linear-gradient(#9cdded 45%,#d6efb8 45%);padding:14px;border-radius:17px;--sk:clamp(49px,min(15vw,13dvh),94px)}
+.skYard.skNight{background:radial-gradient(circle,#fdf4c68a 1px,transparent 2px) 3px 9px/51px 37px,linear-gradient(#1f345e,#336983)}
+.skStill,.skYard .skTile{padding:3px;background:#ffffffd9;border-radius:32%;box-shadow:0 4px #203d5045;width:100%}
+.skStill.lit{background:#fbec9e;animation:skIn .3s ease-out}
+.skTrail{--sk:min(12vw,14dvh,80px);background:#92d6e8;min-height:calc(var(--sk)*1.75)}
+.skTrail>*:nth-child(odd){margin-top:18px}
+.skTrail>*:nth-child(even){margin-bottom:18px}
+.skTrail .skTile{background:#ffe88a;outline:3px solid #97622d}
+.skLoad{justify-content:space-around;background:#dfeee6;border-radius:17px;padding:15px 8px}
+.skLoad>div{width:31%;flex-wrap:wrap;--sk:clamp(38px,6.2vw,64px);gap:0}
+.skLoad>div:last-child{min-height:140px;background:#fff9e3;border:2px dashed #9ac3af;border-radius:14px}
+.skLoad .skTile{font-size:.82em}
+.skTip{margin:0 14px 14px;padding:8px;background:#fce4ac;border-radius:10px}
+.skRibbon{padding:12px;background:#e2efe5;border-radius:15px}
+.skRibbon strong{color:#135655;font-size:1.28em;font-weight:400}
+.skRibbon b{font-family:SJSerif,serif}
+.sjKid p,.skRibbon p{margin:5px 0}
+.sjKid details{font-size:.82em;color:#28645f;padding-top:8px;cursor:pointer}
+.sjKid .skCue{outline:4px solid #e07124;outline-offset:1px;animation:skHint 1s ease-in-out infinite alternate}
+.sjKid .skWon{background:#c5f3c8;outline:4px solid #209a72;animation:skIn .3s ease-out}
+.skIntro{display:flex;align-items:center;justify-content:center;gap:10px;text-align:left;font-size:1.15em;margin:10px 0}
+.skIntro .skPic{--sk:clamp(54px,10vw,90px)}
+.sjPaper .sjTop .skListen{margin-right:6px}
+.sjAtlas .skChange,.sjTicket .skChange{color:#fffce8;background:#25665a;padding:8px 12px;margin:5px auto;min-height:40px}
+@keyframes skIn{from{transform:translateY(8px) scale(.86)}65%{transform:translateY(-3px) scale(1.05)}}
+@keyframes skHint{to{box-shadow:0 0 0 6px #ffc95b99}}
+@media(max-height:510px){
+ .sjKid{font-size:clamp(16px,4.8dvh,21px);--sk:clamp(46px,15dvh,72px)}
+ .sjKid header{padding:4px 12px}.skBody{padding:6px 13px 10px}.sjKid footer{padding:0 10px 10px;gap:7px}
+ .skLine,.skGoal,.skRibbon,.skNotes{margin-bottom:7px;gap:10px}.skGoal{--sk:38px}
+ .skYard{--sk:min(12dvh,70px);padding:6px 12px;gap:6px}
+ .skYard .skTile{min-height:42px}.skTrack{margin-top:7px;--sk:30px}
+ .skNotes{--sk:10dvh;margin:0 0 6px}.skLoad{padding:6px}.skLoad>div:last-child{min-height:94px}
+ .sjKid button{min-height:40px;padding:6px 10px}.skAnswers .skTile{min-height:54px}
+ .skTip{padding:4px;margin-bottom:7px}.skIntro{margin:5px 0;font-size:1.05em}
+ .skIntro .skPic{--sk:54px}.sjKid header button{min-height:36px}
+ .sjPaper .sjTop:has(.skListen) span{display:none}.sjPaper .sjTop:has(.skListen) button:last-child{margin-left:auto}
+}
+@media(max-width:520px){.skBody{padding:10px 12px 16px}.skGoal,.skRow,.skTrack,.skLoad{gap:6px}.skLoad .skTile{--sk:48px}.skGoal{--sk:42px}.sjKid header{padding:8px 10px}.skRibbon{--sk:52px}.skTrail{--sk:10vw;padding:8px}.skYard:not(.skTrail){--sk:16vw}}
+@media(prefers-reduced-motion:reduce){.sjKid *{animation:none!important}}
+
+.skShadow{filter:brightness(0) saturate(0);opacity:.79}
+.skRiver{background:repeating-radial-gradient(ellipse at 50% 113%,#8cddea 1%,#60b2d1 24%,#d2f8f1 25%,#65b2d1 27%);padding:8px 13%;border-radius:18px}
+.skRiver button.skTile{flex-direction:row;--sk:clamp(35px,10dvh,76px);padding:4px}
+.skFrog{position:relative;left:var(--pad);width:max-content;transform:translateX(-50%);--sk:clamp(36px,12dvh,78px);animation:skJump .35s ease-out}
+@keyframes skJump{from{top:14px}to{top:0}}
+.skSky{display:flex;align-items:center;justify-content:center;gap:2px;background:#244064;border-radius:14px;padding:6px;--sk:min(10vw,10dvh,64px);margin-bottom:9px}
+.skSky b{color:#fff2be;font-size:1.5em}
+.skDots{color:#c15b2b}
+.skPlate{display:grid;grid-template-columns:repeat(2,auto);--sk:min(12vw,10dvh,70px)}
+.skPlate .skPic:only-child{grid-column:1/-1}
+@media(prefers-reduced-motion:reduce){.skFrog{animation:none}}
+.skWide .skGlyph{font:400 calc(var(--sk,68px)*.45)/1.2 Jua,sans-serif;white-space:nowrap}
+@media(max-width:480px){.sjKid footer button{font-size:16px;padding:7px}.skRiver{padding-inline:5%}}
+@media(max-height:400px){
+ .skField .skTrack{display:none}
+ .sjKid:has(.skTip:not(:empty)) .skTrack:not(.skNotes){display:none}
+ .sjKid:has(.skTip:not(:empty)) .skYard{padding-block:3px}
+ .sjKid:has(.skTip:not(:empty)) footer{padding-bottom:7px}
+ .skGoal{margin:0 auto 5px}
+ .skLine{min-height:42px}
+ .sjKid footer button{font-size:16px}
+}
+@media(max-height:345px){
+ .sjKid .skYard{gap:4px}
+ .sjKid .skGoal{--sk:32px}
+ .sjKid .skYard .skTile{padding:1px}
+ .sjKid .skTip{padding:1px;font-size:15px}
+ .sjKid header button{min-height:34px}
+ .skBody .skLine{--sk:42px}
+ .sjKid .skBody{padding-block:4px 8px}
+ .sjKid .skRow .skTile{padding-block:5px}
+}

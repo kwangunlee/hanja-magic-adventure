@@ -26,7 +26,7 @@
   const gift=(s,id,d)=>!!s.sjPuzzles?.boards?.[3*id+d]?.won;
   const star=(s,i)=>levels.some((_,d)=>gift(s,i,d));
   const count=s=>ids.filter(i=>star(s,i)).length;
-  const title=i=>sets[i][0];
+  const title=i=>SJ_FIRST.on()?SJ_FIRST.names[i]:sets[i][0];
   const progress=(s,i)=>levels.map((l,d)=>`<i class="${gift(s,i,d)?'earned':''}" aria-label="${l} ${gift(s,i,d)?'완료':'미완료'}">★</i>`).join('');
   const seed=()=>Math.floor(Math.random()*4294967296);
   function state(s){
@@ -229,7 +229,7 @@
       const m=g.modal(`<section class="psAlbum" role="dialog" aria-label="별빛 우체국">
         <header><h2>별빛 우체국</h2>${count(s)===8?'<button data-air>기구 타기</button>':''}<span>우표 ${count(s)}/8　·　별 ${ids.reduce((v,i)=>v+levels.filter((_,k)=>gift(s,i,k)).length,0)}/24</span><button data-close>닫기</button></header>
         <p>${count(s)===8?'호수공원 입구에 별빛 우편 기구가 떴어. 새 문제로 다시 도전해 봐!':'바람에 우표가 흩어졌어. 친구들을 도와 여덟 종류를 모으면 호수공원에 우편 기구가 떠올라.'}</p>
-        <div class="psShelf">${ids.map(i=>`<button class="topic${i}" data-stamp="${i}"><span>${stamps[i]}</span><div><b>${sets[i][0]}</b><small>${crew[i].name} · ${sets[i][1]}</small><div>${progress(s,i)}</div></div></button>`).join('')}</div></section>`,'psModal');
+        <div class="psShelf">${ids.map(i=>`<button class="topic${i}" data-stamp="${i}"><span>${stamps[i]}</span><div><b>${title(i)}</b><small>${crew[i].name} · ${SJ_FIRST.on(s)?sets[i][2]:sets[i][1]}</small><div>${progress(s,i)}</div></div></button>`).join('')}</div></section>`,'psModal');
       m.onclick=e=>{
         const b=e.target.closest('button');if(!b)return;
         g.AU.play('click');g.closeModal(m);
@@ -237,13 +237,33 @@
       };
     });
   }
+  async function little(id,d){
+    const g=GAME_API,s=g.S,db=state(s),k=3*id+d;
+    const controls=[['list','우표첩'],...['1단계','2단계','3단계'].map((v,i)=>[String(i),(gift(s,id,i)?'★ ':'')+v])];
+    const res=await SJ_FIRST.puzzle(id,d,controls);
+    if(res!=='win')return /^[012]$/.test(res)?Number(res):res;
+    // 도전판의 seed, 풀던 답, 선택 단계는 그대로 두고 두 모드가 최초 보상만 공유한다.
+    const card=db.boards[k]??={},coins=card.won?0:d+1;
+    card.won=true;s.coins=(s.coins||0)+coins;g.save();g.updateHud();g.updateQuest();SJ_CITY_ART.refresh();
+    const [line,yes,no,why]=words[id],han=sets[id][2];
+    const buttons=[['list','우표첩'],['word','낱말 놀이'],['again','한 번 더']];
+    if(count(s)===8)buttons.unshift(['fly','기구 타기']);
+    else if(d<2)buttons.push(['up','다음 단계']);
+    const go=await SJ_FIRST.page(crew[id].name+'의 우표 · '+count(s)+'/8',
+      `<div class="skLine"><span class="skPic">${stamps[id]}</span><div>${han} · ${yes}<br>${coins?'별을 모았어! 동전 +'+coins:'다시 해냈어!'}</div></div>`,buttons);
+    if(go!=='word')return go;
+    const ok=await SJ_FIRST.ask(han, '',line,yes,no,why,[],han+' · '+yes);
+    if(ok==='yes')return SJ_FIRST.page(yes,`<p>${why}</p>`,[['list','우표첩'],['again','다시 놀기']]);
+    return 'list';
+  }
   async function open(start){
     let id=start,level;
     for(;;){
       if(id==null){id=await album();if(id==null)return;level=null}
       if(id==='fly'){await SJ_CITY_ART.fly();id=null;continue}
-      level??=startLevel(GAME_API.S,id);
-      const v=await play(id,level);
+      const child=SJ_FIRST.on();
+      level??=child?0:startLevel(GAME_API.S,id);
+      const v=await (child?little(id,level):play(id,level));
       if(v==='close')return;
       if(v==='list')id=null;
       if(v==='fly')id='fly';

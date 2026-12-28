@@ -22,7 +22,7 @@ const [from,to]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     await p.goto(url+'&old');await p.waitForSelector('#bNew');
     await p.evaluate(()=>{
       const s=GAME_API.S;
-      Object.assign(s,{area:'sejong',pos:[-31,-28.5],name:'별이',diff:'normal',day:3,time:1010,coins:23,learned:['一','大','火','水'],
+      Object.assign(s,{sjClassic:true,area:'sejong',pos:[-31,-28.5],name:'별이',diff:'normal',day:3,time:1010,coins:23,learned:['一','大','火','水'],
         flags:{p_done:1,c1done:1,'tr:intro':1,sjLetter0:1,sjLetter1:1,sjNut:1,sjStump:1,sjLetter3Solved:1},sjCompanion:1});
       LIFE.ensure();GAME_API.save();
       for(const k of ['hanja-preview-95:p2','hanja-preview-95:p3','hanja-adventure-2','hanja-adventure-2:p2','hanja-adventure-2:p3'])localStorage.setItem(k,'keep'+k);
@@ -107,11 +107,11 @@ const [from,to]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     for(const k in first.flags)assert.equal(last.flags[k],first.flags[k]);
     assert.deepEqual(first.learned,last.learned);assert.deepEqual(await rest(),keep);
     const original=await all();
-    await p.goto(url+'&story=sejong&stage=puzzle4');
+    await p.goto(url+'&story=sejong&lesson=classic&stage=puzzle4');
     await p.waitForSelector('.psGlass');await solve();await act('list');
     assert.match(await p.textContent('.psAlbum header'),/1\/8.*1\/24/);
     await tap('[data-close]');await ready();
-    await p.goto(url+'&story=sejong&stage=puzzles');await p.waitForSelector('.psAlbum');
+    await p.goto(url+'&story=sejong&lesson=classic&stage=puzzles');await p.waitForSelector('.psAlbum');
     assert.match(await p.textContent('.psAlbum header'),/0\/8.*0\/24/);
     assert.deepEqual(await all(),original);assert.deepEqual(errors,[]);
     console.log('PASS',kind,'24단계 및 새 판, 동행, 중단, 복원, 비행, 체험 격리');

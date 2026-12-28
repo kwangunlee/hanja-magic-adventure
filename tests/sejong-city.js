@@ -18,7 +18,7 @@ const kind=process.env.BROWSER||'chromium';
     await p.waitForSelector('#bNew');
     await p.evaluate(()=>{
       const s=GAME_API.S;
-      Object.assign(s,{area:'sejong',pos:[0,12],diff:'normal',day:3,time:960,name:'예슬',coins:23,
+      Object.assign(s,{sjClassic:true,area:'sejong',pos:[0,12],diff:'normal',day:3,time:960,name:'예슬',coins:23,
         flags:{p_done:1,c1done:1,'tr:intro':1,sjWon:1,sjNut:1,sjStump:1,sjWell:1,sjBoat:1}});
       LIFE.ensure();GAME_API.save();
       for(const key of ['hanja-preview-95:p2','hanja-preview-95:p3','hanja-adventure-2'])localStorage.setItem(key,'untouched');

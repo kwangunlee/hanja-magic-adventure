@@ -56,6 +56,7 @@
     }
   }
   async function review(j){
+    if(SJ_FIRST.on())return SJ_FIRST.use(j,true);
     if(await panel(j.name+' · '+j.place,glyphs(j)+`<p class="sjLine">${j.end}</p><p>${j.meaning}</p>`+SJ_NEWS.gloss(j),[['try','새 상황에서 찾아보기'],['close','돌아가기']])==='try'){
       const d=SJ_ARTICLES[j.name],[story,reason]=d.note;
       const pair=jobs.find(t=>t.name===d.compare);
@@ -88,11 +89,13 @@
   async function encounter(j){
     const g=G(),s=g.S,f=j.friend,k=mate(j),flag=j.id+'Solved',again=!!s.flags[j.id];
     const met=s.flags[k.id],resume=!again&&s.flags[flag];
+    const kid=SJ_FIRST.on(s),t=SJ_FIRST.tale(j);
     const line=met?links[k.i]:greetings[j.i>>1];
     const puzzle=j.i>>1;
     const actions=again?[['again','다시 놀기'],['read',j.name+' 복습']]:[['play',resume?'결말 이어 읽기':'내가 도울게']];
     actions.push(['stamp',(SJ_PUZZLES.star(s,puzzle)?'★ ':'퍼즐 · ')+SJ_PUZZLES.title(puzzle)]);
-    const v=await atDoor(j,()=>panel(f.name+' · '+j.title,
+    const v=await atDoor(j,()=>kid?panel(f.name+' · '+t.title,
+      `<div class="skIntro">${SJ_FIRST.draw(t.pic)}<div>${resume?'놀이를 마쳤어! 결말을 같이 볼까?':t.hook}</div></div>`,actions):panel(f.name+' · '+j.title,
       `<p class="sjNote" style="background:${f.col}">${j.place}　·　${f.role}</p>
        <p>${again?j.end:resume?'“다 풀었구나! 함께 결말을 읽어 볼까?”':line}</p>${again||resume?'':'<p class="sjLine">'+j.scene+'</p>'}`,
       actions));
@@ -100,12 +103,16 @@
     if(v==='close')return;
     if(v==='read')return review(j);
     if(!resume){
-      if(!await SJ_PLAY.play(j))return;
+      if(kid?await SJ_FIRST.city(j)!=='win':!await SJ_PLAY.play(j))return;
       if(!again){s.flags[flag]=1;g.save()}
     }
-    if(await atDoor(j,()=>panel(j.name,glyphs(j)+`<p>${j.end}</p><p class="sjNote">${j.meaning}</p>`+SJ_NEWS.gloss(j),[['use','이럴 때도 쓸까?']]))!=='use')return;
-    if(!await example(j))return;
-    if(again)return panel(j.name+' · 맞았어!',glyphs(j)+'<p>'+j.meaning+'</p>',[['ok','돌아가기']]);
+    if(kid){
+      if(!await SJ_FIRST.use(j))return;
+    }else{
+      if(await atDoor(j,()=>panel(j.name,glyphs(j)+`<p>${j.end}</p><p class="sjNote">${j.meaning}</p>`+SJ_NEWS.gloss(j),[['use','이럴 때도 쓸까?']]))!=='use')return;
+      if(!await example(j))return;
+    }
+    if(again)return panel(j.name+' · 맞았어!',kid?SJ_FIRST.ribbon(j):glyphs(j)+'<p>'+j.meaning+'</p>',[['ok','돌아가기']]);
     delete s.flags[flag];delete s.sjLead;
     if(!met)s.sjLead=k.id;
     award(j.id,met?6:3);
@@ -116,7 +123,7 @@
     if(!met&&!SJ_PUZZLES.star(s,puzzle))buttons.push(['stamp','퍼즐 · '+SJ_PUZZLES.title(puzzle)]);
     if(met)buttons.push(['join',f.name+' · 같이 걷기']);
     const pick=await atDoor(j,()=>panel((met?'답장 「'+f.letter+'」':'이야기 한 쪽')+' · 동전 +'+(met?6:3),
-      `<p class="sjLine">${met?f.bye:'이야기 수첩에 ‘'+j.name+'’을 그려 넣었어!'}</p><p>${bring}</p><p class="sjNote">답장 ${friends(s).length} / 8　·　도시 사건 ${count(s)} / 16</p>`,buttons));
+      `<p class="sjLine">${kid?(met?'둘이 해냈어! 답장 한 통을 받았어.':j.name+'! '+t.meaning):met?f.bye:'이야기 수첩에 ‘'+j.name+'’을 그려 넣었어!'}</p><p>${bring}</p><p class="sjNote">답장 ${friends(s).length} / 8　·　도시 사건 ${count(s)} / 16</p>`,buttons));
     if(pick==='go')guide(next);
     if(pick==='stamp')return SJ_PUZZLES.open(puzzle);
     if(pick==='city')return browse(next);
@@ -155,6 +162,15 @@
     }
   }
   async function reply(){
+    if(SJ_FIRST.on()){
+      const answer=await SJ_FIRST.sequence('여덟 친구의 약속',[
+        ['하트','친구들이 보낸 말이야. ‘우리’를 찾아 줘.','우리','혼자'],
+        ['해','오늘 자고 일어나면?','내일','어제'],
+        ['편지','우리 내일 또 보자! ‘또’는?','다시','그만'],
+        ['꽃','우리 내일 다시…','만나','안녕']
+      ]);
+      if(answer!=='win')return;
+    }else{
     const notes=crew.map(f=>f.letter).join(''),chunks=mix(['우리','내일','다시','만나']);
     let text='',clue='누가 · 언제 · 또 한 번 · 무엇을 할까?';
     while(text!==notes){
@@ -167,10 +183,12 @@
         clue='다음에는 ‘'+prompts[text.length/2]+'’에 어울리는 말이 필요해.';
       }else clue='친구들의 등불을 읽어 봐. ‘'+prompts[text.length/2]+'’에 해당하는 말은 ‘'+notes[text.length]+'’로 시작해.';
     }
+    }
     award('sjEncore',12);
     await panel('우리 내일 다시 만나',`<p>여덟 개의 등이 환해졌어. “끝이라고 말해도 다시 올 거야?”</p><p class="sjLine">“응. 이번엔 단장님이 우리 동네로 놀러 와!”</p><p>단장은 지우개를 내려놓고, 빈 종이에 관평동으로 가는 버스를 그리기 시작했어.</p><p class="sjNote">두 번째 결말　·　동전 +12</p>`,[['ok','함께 놀러 가기']]);
   }
   // 둘이 함께 찾아가는 장소. 거리 안내를 켜도 편지는 현장에서만 열 수 있다.
+  const shortMail=['선생님께 지도를 배웠어. 이번에는 내가 선생님보다 잘 그렸어!','미리 줄을 꽉 묶었어. 바람이 불어도 끄떡없었어.','말없이 눈을 보고 첫 박자를 같이 쳤어.','날마다 한 봉지씩 치웠어. 쓰레기 산이 꽃밭이 됐어!','함께 비를 맞고 무대를 세웠어. 박수도 같이 받았지!','같이 자전거를 타도 난 경주, 동생은 그림을 원해.','한 달 동안 힘들게 연습했어. 드디어 맛있는 약과 완성!','내가 단장님이라면 어떤 마음일까?'];
   const mail=[
     [[-31,-19],1,'옛 지도에 없는 횡단보도 근처','다온이 스승에게 보낸 편지야. “선생님 덕분에 지도를 그리기 시작했어요. 그런데 올해는 선생님보다 내 지도가 높은 점수를 받았어요. 미워하시면 어떡하죠?”','“네가 나보다 더 멋진 지도를 그리는 날을 기다렸어.” 선생님이 금색 별표를 찍어 보냈어.'],
     [[-67,-37],0,'청사와 분수 사이 산책로','은재가 바람이 불기 전에 현수막 줄을 한 번 더 맸어. 잠시 뒤 돌풍이 불었는데도 떨어진 게 하나도 없었지.','우산을 잃은 아이에게 은재가 여분의 우비를 건넸어. 그 아이는 내년 안전 대장을 맡기로 했대.'],
@@ -196,12 +214,17 @@
       return;
     }
     const pair=jobs.slice(m.i*2,m.i*2+2),j=pair[m.index],opts=mix(pair).map(t=>[t.id,t.name]);
+    if(SJ_FIRST.on(s)){
+      const a=SJ_FIRST.tale(j),other=pair[1-m.index];
+      if(await SJ_FIRST.ask(f.name+'의 비밀 편지',a.pic,shortMail[m.i],j.name+'<small>'+a.meaning+'</small>',other.name+'<small>'+SJ_FIRST.tale(other).meaning+'</small>',a.meaning)!=='yes')return;
+    }else{
     let hint='편지에 제목을 붙여 줄래?';
     while(true){
       const v=await panel(f.name+'의 숨은 편지','<p class="sjLine">'+m.story+'</p><p>'+hint+'</p>',opts);
       if(v==='close')return;
       if(v===j.id)break;
       hint=pair[1-m.index].meaning+' '+j.tip;
+    }
     }
     award(m.id,4);
     await panel(j.name+' · 동전 +4',glyphs(j)+'<p>'+m.end+'</p><p class="sjNote">'+j.meaning+'</p>',[['ok','같이 걷기']]);
@@ -234,7 +257,7 @@
     const g=G(),s=g.S,all=[...jobs,...park];
     let t=initial||(ready(s)?park.at(-1):active(s)||closest(s)||park[0]);
     const pin=(j,v,at)=>`<button style="${xy(at)}" data-pin="${j.id}" title="${j.place}" aria-label="${j.place}">${v}</button>`;
-    const row=j=>`<button data-route="${j.id}"><b>${s.flags[j.id]?'✓':j.friend?j.i+1:'★'}</b>${j.place}<small>${s.flags[j.id]?j.name:j.friend?j.friend.name+' · '+j.title:j.title||'찾아가기'}</small></button>`;
+    const row=j=>`<button data-route="${j.id}"><b>${s.flags[j.id]?'✓':j.friend?j.i+1:'★'}</b>${j.place}<small>${s.flags[j.id]?j.name:j.friend?j.friend.name+' · '+(SJ_FIRST.on(s)?SJ_FIRST.tale(j).title:j.title):j.title||'찾아가기'}</small></button>`;
     const m=g.modal(`<div class="sjAtlas" role="dialog" aria-label="세종시 탐험 지도">
       <header><strong>세종시</strong><button data-act="puzzles">★ 별빛 퍼즐 ${SJ_PUZZLES.count(s)}/8</button>${SJ_NEWS.stats(s).seen?'<button data-act="press">세종신문</button>':''}<span>친구 ${friends(s).length}/8　성어 ${SJ_NEWS.stats(s).seen}/20</span><button data-act="close">닫기</button></header>
       <div class="sjMapCol"><div class="sjPlan">${map()}
@@ -242,6 +265,7 @@
         ${pin(park[0],'★',[0,0])}<i style="${xy([E.hero.position.x,E.hero.position.z])}" title="내 위치"></i>
       </div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL · 게임용 각색</a></div>
       <div class="sjItinerary"><div class="sjCard"></div><div class="sjStops">
+      <button class="skChange" data-act="mode">${SJ_FIRST.toggle(s)} · 바꾸기</button>
       ${SJ_TICKET.row(s)}
       <p class="sjWhy">${s.flags.sjEncore?'무대에 다시 오면 단장의 오늘의 문제가 기다려.':ready(s)?'단장님께 친구들의 약속을 전하러 수상 무대로 가자!':'헤어지기 싫어 마지막 장을 숨긴 단장님. 친구의 부탁 두 가지를 도우면 단장님께 보낼 답장을 받아.'}</p>
       <h3>★ 호수공원 · 결말 세 장을 모아 단장 만나기</h3><div>${park.map(row).join('')}</div>
@@ -256,7 +280,7 @@
         b.classList.toggle('sent',!!s.flags[id]);
       }
       q('.sjCard').innerHTML=`<b>${t.place}　·　${f?f.name+'의 부탁':t.title||'축제 마당'}</b>
-        <p>${f?s.flags[t.id]?t.name+'　'+t.meaning:t.title+'　/　'+f.role: t===park.at(-1)?(ready(s)?'편지를 열어 약속을 완성해 봐.':'단장이 마지막 장을 감춘 이유를 알아내자.'):t===park.at(-2)?'7급과 6급 한자로 단어를 완성해 봐.':'사라진 결말을 찾아 이야기를 되살려 줘.'}</p>
+        <p>${f?s.flags[t.id]?t.name+'　'+t.meaning:(SJ_FIRST.on(s)?SJ_FIRST.tale(t).title:t.title)+'　/　'+f.role: t===park.at(-1)?(ready(s)?'편지를 열어 약속을 완성해 봐.':'단장이 마지막 장을 감춘 이유를 알아내자.'):t===park.at(-2)?'7급과 6급 한자로 단어를 완성해 봐.':'사라진 결말을 찾아 이야기를 되살려 줘.'}</p>
         <div><button data-act="bus">축제 버스</button><button data-act="walk">걸어가기</button>
         ${f&&done(s,i)?`<button data-act="join">${s.sjCompanion===i+1?'동행 끝':'함께 걷기'}</button>`:''}
         ${s.flags[t.id]?'<button data-act="read">다시 읽기</button>':''}</div>`;
@@ -273,6 +297,11 @@
     });
     g.closeModal(m);
     if(act==='close')return;
+    if(act==='mode'){
+      const choice=await panel('세종시 놀이 고르기','<p>그림부터 보고 싶으면 그림 놀이를 골라.</p>',[['little','그림 놀이 · 한 걸음씩'],['classic','도전 놀이 · 예전 문제']]);
+      if(choice!=='close'&&(choice==='classic')===SJ_FIRST.on(s))SJ_FIRST.switchMode(s);
+      return browse(t);
+    }
     if(act==='ticket')return SJ_TICKET.board();
     if(act==='puzzles'){await SJ_PUZZLES.open();return browse(t)}
     if(act==='press'){await SJ_NEWS.open();return browse(t)}
@@ -281,7 +310,8 @@
       s.sjCompanion=s.sjCompanion===idx?0:idx;g.save();return browse(t);
     }
     if(act==='read'){
-      if(t.friend)await review(t);
+      if(SJ_FIRST.on(s))await SJ_FIRST.use(t,true);
+      else if(t.friend)await review(t);
       else await panel(t.name,glyphs(t)+'<p>'+t.literal+'</p><p>'+t.meaning+'</p>',[['ok','지도 보기']]);
       return browse(t);
     }

@@ -242,6 +242,7 @@
       <div><button data-rewind>다시 보기</button><button data-sj="close">닫기</button></div></header>
       <footer><div aria-live="polite"></div><nav></nav></footer></div>`,'lakeCinema');
     const text=m.querySelector('footer div'),controls=m.querySelector('nav');
+    const little=SJ_FIRST.on(),off=little?SJ_FIRST.listen(m.querySelector('header div+div'),()=>m.querySelector('footer').innerText):null;
     let phase,epoch,skip,theta=0,tilt=0,base,travel=0,rang=false;
     const now=()=>performance.now()/1000;
     function begin(value){
@@ -256,6 +257,7 @@
         text.innerHTML='<b>각주구검　刻舟求劍</b>　가위표는 배를 따라갔지만 칼은 호수 바닥에 그대로 있었어.';
         controls.innerHTML='<button data-sj="read">네 글자 살펴보기 ›</button>';
       }
+      if(little)text.textContent=['빨간 깃발 앞에서 칼이 풍덩! 배가 떠나네.','칼이 빠진 곳은 어디였지?','배만 움직였어. 칼은 빨간 깃발 앞에 있어!'][phase];
     }
     begin(0);
     const aim={scene,from:[-1,2.3,6.8],at:[-2.73,1.1,0],fov:40,follow(dt){
@@ -330,13 +332,14 @@
         if(b.hasAttribute('data-rewind')){theta=tilt=0;begin(0);return}
         if(k==='next'){theta=tilt=0;g.AU.play('water');begin(1);return}
         if(k==='1'){
+          if(little){text.textContent='빨간 깃발 앞에 풍덩! 빨간 깃발을 눌러 봐.';return}
           skip=4;text.innerHTML='<b>배만 움직였어.</b>　가위표는 지금 파란 깃발 앞에 있어. 칼을 떨어뜨린 순간은 어디였지?';return;
         }
         if(k==='0'){
           if(travel<.96){skip=4;aim.follow(0)}
           g.AU.play('learn');theta=0;tilt=0;begin(2);return;
         }
-        if(k==='read'||k==='close'){E.camLook=before;g.closeModal(m);resolve(k==='read')}
+        if(k==='read'||k==='close'){off?.();E.camLook=before;g.closeModal(m);resolve(k==='read')}
       };
     });
   }

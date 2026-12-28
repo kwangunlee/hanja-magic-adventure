@@ -422,16 +422,24 @@
       <div><button data-rewind>다시 보기</button><button data-sj="close" data-exit>닫기</button></div></header>
       <footer><div aria-live="polite"></div><nav></nav></footer></div>`,'lakeCinema');
     const frame=m.firstElementChild,caption=frame.querySelector('footer div'),nav=frame.querySelector('nav');
+    const little=SJ_FIRST.on(),a=SJ_FIRST.tale(tale);
+    const off=little?SJ_FIRST.listen(frame.querySelector('header div+div'),()=>frame.querySelector('footer').innerText):null;
     let drag,options;
     function reset(){
       Object.assign(state,{age:0,step:0,spin:0,am:3,prev:3,stamp:-1});
       options=tale.answers?.map((v,i)=>[i,v]);
       if(options){
+        if(little)options=(farm?['풀이 자랐어','당근이 저절로 났어']:['아주 넓어!','아직 작아!']).map((v,i)=>[i,v]);
         for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]]}
       }
       draw();
     }
     function draw(){
+      if(little&&isNut){
+        caption.textContent=state.am===4?'아침 네 개, 저녁 세 개! 모두 일곱 개야.':a.hook;
+        nav.innerHTML=state.am===4?'<button data-confirm>건네기</button>':'<button data-time="1">아침에 하나 더</button>';
+        return;
+      }
       if(isNut){
         caption.innerHTML='<b>원숭이</b>　“아침 세 개로는 배고파. 하나만 더 줘!”<br>그릇을 누르면 도토리 하나가 반대쪽으로 가.';
         nav.innerHTML=`<button data-time="0" ${state.am?'':'disabled'}>아침 ${state.am}개 →</button><button data-time="1" ${state.am<7?'':'disabled'}>← 저녁 ${7-state.am}개</button><button data-confirm>건네기</button>`;
@@ -439,16 +447,20 @@
       }
       if(state.step===0){
         caption.innerHTML='<b>'+(farm?'농부':'개구리')+'</b>　'+(farm?'토끼가 그루터기에 부딪혀 우연히 한 마리를 잡았어. “여기서 기다리면 내일도 잡겠지?”':'“보이지? 하늘은 우리 우물만 한 동그라미야.” 거북이가 웃었어. “잠깐 밖에 나와 볼래?”');
+        if(little)caption.textContent=a.hook;
         nav.innerHTML='<button data-sj="next">'+(farm?'가을까지 기다리기':'우물 밖으로 폴짝')+' ›</button>';
       }else if(state.step===1){
         caption.textContent=farm?'농부가 토끼만 기다린 사이, 밭은 어떻게 변했을까?':'우물을 벗어나니 하늘이 어떻게 보였어?';
+        if(little)caption.textContent=farm?'밭에 뭐가 자랐어?':'밖에서 본 하늘은 어때?';
         nav.innerHTML=options.map(([k,v])=>`<button data-sj="${k}">${v}</button>`).join('');
       }else{
         caption.innerHTML='<b>'+tale.name+'　'+tale.word+'</b>　'+tale.ending;
+        if(little)caption.textContent=a.end;
         nav.innerHTML='<button data-sj="read">네 글자 살펴보기 ›</button>';
       }
     }
     function transfer(i){
+      if(little&&(!i||state.am>=4))return;
       const next=state.am+(i?1:-1);
       if(next<0||next>7)return;
       Object.assign(state,{prev:state.am,am:next,stamp:state.age});draw();g.AU.play('click');
@@ -480,10 +492,10 @@
           }
           if(k==='next'){Object.assign(state,{step:1,age:0,spin:0});g.AU.play('leaf');draw();return}
           if(k==='0'){state.step=2;g.AU.play('learn');draw();return}
-          options=options.filter(([id])=>id!==Number(k));draw();caption.textContent=tale.hint;
+          options=options.filter(([id])=>id!==Number(k));draw();caption.textContent=little?(farm?'씨를 안 심었어. 풀만 쑥쑥!':'밖에는 넓은 하늘이 보여!'):tale.hint;
         };
       });
-    }finally{E.camLook=before;g.closeModal(m)}
+    }finally{off?.();E.camLook=before;g.closeModal(m)}
   }
   // 화면에 맞춰 수면과 시선이 만나는 자리에 실제 돌을 세운다.
   // 글자는 확대와 보조 기술을 위해 오버레이 버튼으로 두되 같은 투영점을 쓴다.

@@ -236,7 +236,67 @@
       };
     });
   }
+  // 처음에는 두 글자만. 한자·읽기 표시를 함께 주고, 문장과 간판은 나중에 다시 찾게 한다.
+  const pictures='꽃 해 도토리 눈 구름 새싹 집 신발 편지 책 달 깃발 밥 달 해 해 집 달 토끼 다리 가방 꽃 나무 해'.split(' ');
+  const picture=ch=>pictures['春夏秋冬天地入出紙字休旗朝夜晝陽近遠速通開園樹太'.indexOf(ch)];
+  async function smallQuiz(s,action,cards){
+    const F=SJ_FIRST,sign=action==='signs',name=sign?'그림 간판':'한자 탐정';
+    const marks=sign?(s.sjSigns??={}):(s.sjRecall??={});
+    const list=shuffled(cards).sort(([a],[b])=>(marks[a]||0)-(marks[b]||0)).slice(0,sign?3:2);
+    for(const [ch,read,word] of list){
+      const other=shuffled(cards.filter(v=>v[0]!==ch))[0]||levels[7].find(v=>v[0]!==ch);
+      const [sentence,why]=lives[ch],signsRow=signs[ch];
+      const opt=(x,y)=>x+'<small>'+y+'</small>';
+      const marker={};
+      const line=sign?'어느 간판일까?':sentence.replace(/\[(.)\]/,'<u>$1</u>');
+      const result=await F.ask(name,picture(ch),line,sign?signsRow[0]:opt(ch,read),sign?signsRow[1]:opt(other[0],other[1]),sign?signsRow[3]:why,[],
+        sign?ch+' · '+read:word+'의 ‘'+read+'’ 찾기',marker);
+      if(result!=='yes')return;
+      const paid=marks[ch]>0||marks[ch]===-2;
+      if(!sign&&marker.solo&&!paid){s.coins=(s.coins||0)+1;GAME_API.updateHud()}
+      marks[ch]=marker.solo?(s.day||1):paid?-2:-1;
+      GAME_API.save();
+      if(await F.page(ch+' · '+read+(!sign&&marker.solo&&!paid?' · 동전 +1':''),'<p>'+(sign?signsRow[3]:why)+'</p>',[['ok','알겠어!']])==='close')return;
+    }
+  }
+  async function littlePlay(panel){
+    const s=GAME_API.S,F=SJ_FIRST;
+    let n;
+    for(;;){
+      if(!n)n=await panel('한자 놀이터','<p>그림을 보고 두 글자씩 놀자.</p>',[7,6].map(k=>[k,k+'급 · '+count(s,k)+' / 12자']));
+      if(n==='close')return;
+      const done=book(s),notes=levels[n].filter(c=>done[c[0]]);
+      const act=await panel(n+'급 · 그림 한자','<p>'+(notes.length>=2?'오늘은 어떤 놀이를 할까?':'한 판 놀면 간판과 한자 탐정이 열려.')+'</p>',
+        [['pair','등불 켜기'],['jump','토끼 징검돌'],['peek','짝꿍 찾기'],...(notes.length>=2?[['life','한자 탐정'],['signs','그림 간판']]:[]),['notes','내 글자 '+notes.length+'개'],['back','급수 바꾸기']]);
+      if(act==='close')return;
+      if(act==='back'){n=null;continue}
+      if(act==='life'||act==='signs'){await smallQuiz(s,act,notes);continue}
+      if(act==='notes'){
+        await F.page('내 글자',notes.length?notes.map(([ch,read,w,desc])=>`<details><summary>${ch}　${read} · ${w}</summary>${desc}　${s.sjSigns?.[ch]>0?'간판 ✓':''} ${s.sjRecall?.[ch]>0?'문장 ✓':''}</details>`).join(''):'두 글자씩 모아 봐.',[['ok','돌아가기']]);continue;
+      }
+      const two=shuffled(levels[n]).sort(([a],[b])=>Number(!!done[a])-Number(!!done[b])).slice(0,2);
+      const caption=two.map(([ch,read,w])=>`<div class="skLine">${F.draw(picture(ch))}<div><b>${ch}　${read}</b><br>${w}</div></div>`).join('');
+      if(await F.page('오늘의 두 글자',caption,[['go','시작!']])!=='go')return;
+      if(act==='jump'){
+        const jump=await F.sequence('토끼 징검돌',two.map(([ch,r],i)=>['토끼',r+' · '+ch+' 돌로 폴짝!',ch,two[1-i][0]]));
+        if(jump!=='win')return;
+      }else{
+        for(const [i,[ch,read,w]] of two.entries()){
+          const [alt,r]=two[1-i];
+          SJ_SCENES.light(ch,i);
+          const match=act==='peek';
+          const v=await F.ask(match?'짝꿍 찾기':'등불 켜기',match?picture(ch):'등불',
+            match?w+'에 쓰는 글자는?':ch+' · '+read+' 등불을 켜 줘.',
+            match?ch+'<small>'+read+'</small>':F.draw(ch),match?alt+'<small>'+r+'</small>':F.draw(alt),ch+' · '+read,[],match?read:'같은 모양을 찾아 봐.');
+          if(v!=='yes')return;
+        }
+      }
+      const coins=earn(two);
+      if(await F.page(coins?'동전 +'+coins:'두 글자 성공!',caption,[['again','다른 놀이'],['close','그만하기']])==='close')return;
+    }
+  }
   async function play(panel,fromTown=false){
+    if(SJ_FIRST.on())return littlePlay(panel);
     const s=GAME_API.S;
     let n;
     while(true){
@@ -270,5 +330,8 @@
     }
   }
   const reading=h=>Object.values(levels).flat().find(row=>row[0]===h)?.[1];
-  window.SJ_STUDY={play,count,reading,trial:panel=>readSigns(panel,GAME_API.S,[levels[7][5],levels[6][11],levels[6][7]])};
+  window.SJ_STUDY={play,count,reading,trial:panel=>{
+    const cards=[levels[7][5],levels[6][11],levels[6][7]];
+    return SJ_FIRST.on()?smallQuiz(GAME_API.S,'signs',cards):readSigns(panel,GAME_API.S,cards);
+  }};
 })();

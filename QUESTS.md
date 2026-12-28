@@ -6,6 +6,36 @@
 
 ## 챕터 2 · 세종시
 
+### 처음에는 그림 놀이
+
+이전에 하던 주인공도 세종시에서는 **그림 놀이**로 시작해요. 관평동에서 불꽃골을 구한 다음 수첩의 **세종시 버스 타기**를 눌러요. 세종시에서 **탐험 지도 · 버스 → 그림 놀이 중 · 바꾸기**를 열면 예전 **도전 놀이**도 고를 수 있어요. 주인공마다 따로 기억해요. 관평동에서 정한 전투 난이도는 그대로예요.
+
+1. 공원에서 토끼밭, 우물 정원, 호수 나루를 찾아요. 장면을 보고 그림과 짧은 말로 결말을 알아내요. 원숭이 간식집은 따로 들러도 돼요.
+2. 시내 친구에게 **내가 도울게**를 눌러요. 그림을 하나씩 누르면 이야기가 달라져요. 헷갈리거나 잠깐 기다리면 누를 곳에 주황 테두리가 생겨요. 기기에 한국어 읽기 음성이 있으면 **듣기**도 눌러 봐요.
+3. 이야기를 마치면 사자성어와 뜻이 나와요. **네 글자 보기**로 한 글자씩 읽어요. **나도 해 볼래!**를 눌러 내 생활에 맞는 말 하나를 골라요. 중간에 나왔다면 같은 친구에게 **결말 이어 읽기**를 눌러요.
+4. 수상 무대에서 **같이 공연하자!**를 누르면 그림 세 장으로 첫 공연을 할 수 있어요. 전투를 원하면 **마법으로 겨루기**를 눌러요. 답장 여덟 통을 모아 약속을 완성하면 두 번째 결말이 열려요.
+5. **한자 놀이터**에서는 두 글자씩 배워요. 등불 켜기, 토끼 징검돌, 짝꿍 찾기 중 한 판을 끝내면 한자 탐정과 그림 간판이 열려요.
+6. **세종신문**에서는 짧은 사건에 제목을 골라 그림 신문을 만들어요. 성어 하나당 두 편, 모두 40편이에요. 도전 놀이에서 쓰던 원고와 신문철은 따로 남아요.
+
+[별빛 우체국](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzles)에서 할 수 있는 그림 놀이예요. 아래 주소는 체험이라 기록이 남지 않아요.
+
+| 친구 | 새 놀이 | 어떻게 놀까요? |
+|---|---|---|
+| 다온 | [그림자 찾기](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle1) | 그림자와 모양이 같은 물건을 골라요. |
+| 은재 | [잠자는 등불](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle2) | 어두운 등만 하나씩 켜요. |
+| 마루 | [둥딱 메아리](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle3) | 노란 칸을 따라 북과 종을 눌러요. |
+| 솔 | [나비의 꽃밭](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle4) | 꽃을 누르면 나비가 앉아요. |
+| 유담 | [달과 별 기차](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle5) | 되풀이되는 그림을 보고 다음 그림을 골라요. |
+| 강이 | [개구리 폴짝](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle6) | 돌이 있는 쪽으로 뛰어요. |
+| 별 | [약과 가게](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle7) | 점을 세고 꼭 맞는 약과 접시를 골라요. |
+| 누리 | [동물 우체국](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle8) | 편지를 받을 동물을 찾아요. |
+
+처음에는 1단계예요. 2단계와 3단계는 직접 고를 수 있어요. 그림 놀이와 도전 놀이는 우표, 별, 첫 성공 보상을 같이 써요. 도전 놀이에서 풀고 있던 판은 돌아가서 이어 풀 수 있어요.
+
+### 도전 놀이와 공통 진행
+
+아래는 도전 놀이의 문제와 두 놀이에 공통인 장소, 친구, 보상 안내예요. 도전 놀이를 바로 보려면 [도전 놀이 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&lesson=classic&stage=city)을 눌러요. 다른 체험 주소는 그림 놀이로 열려요.
+
 [공원 입구](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong) · [토끼밭](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=farm) · [우물 정원](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=well) · [호수 나루](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=pier) · [원숭이 간식집](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=nuts) · [한자 놀이터](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=study) · [수상 무대](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=final)
 
 위 체험 주소로 시작하면 기록을 저장하지 않아요. **체험 끝**을 누르면 일반 시작 화면으로 돌아가요. 원래 주인공으로 계속할 때는 [수정판 첫 화면](https://kwangunlee.github.io/hanja-magic-adventure-preview/)에서 하던 모험을 이어 가요.
@@ -80,7 +110,7 @@
 
 퍼즐을 풀고 **낱말 찾기**를 누르면 우표에 적힌 한자를 다른 말에서도 찾아볼 수 있어요. 바로 다음 퍼즐로 넘어가도 모은 우표와 별은 그대로예요.
 
-[우표첩 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzles) · [온실 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle4) · [우체통 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzle8)은 창을 닫으면 기록이 사라져요. 우표를 모아 두려면 일반 플레이에서 시작해요.
+[우표첩 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=puzzles) · [온실 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&lesson=classic&stage=puzzle4) · [우체통 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&lesson=classic&stage=puzzle8)은 창을 닫으면 기록이 사라져요. 우표를 모아 두려면 일반 플레이에서 시작해요.
 
 ## 메인 · 사라진 글자 잎
 

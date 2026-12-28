@@ -61,9 +61,34 @@
     const r=stats(s,sample);
     return '발행 '+r.printed+' / '+r.seen*2+'편';
   };
+  // 그림 신문은 기존 원고를 덮지 않고 별도로 모은다.
+  const pictureCount=(s,sample=false)=>known(s,sample).reduce((n,t)=>n+sum(s.sjPictureNews?.[t.id]||0),0);
+  async function pictures(s,pool,sample){
+    const F=SJ_FIRST,memo=sample?{}:(s.sjPictureNews??={});
+    const printed=()=>pool.reduce((n,t)=>n+sum(memo[t.id]||0),0);
+    let last;
+    for(;;){
+      const t=mix(pool).sort((x,y)=>score(x)-score(y))[0];
+      function score(t){return 3*sum(memo[t.id]||0)+(t===last?1:0)}
+      const a=F.tale(t),n=memo[t.id]===1?1:memo[t.id]===2?0:Math.floor(Math.random()*2);
+      const other=all.find(u=>u.name===data[t.name].compare);
+      const label=x=>x.name+'<small>'+F.tale(x).meaning+'</small>';
+      const go=await F.ask('그림 신문　'+printed()+' / '+(2*pool.length),a.pic,a.news[n],label(t),label(other),a.meaning,[['shelf','내 그림 신문']],'어울리는 말을 골라 봐.');
+      if(go==='close')return;
+      if(go==='shelf'){
+        const rows=pool.flatMap(x=>F.tale(x).news.map((line,i)=>memo[x.id]&(1<<i)?`<details><summary>${x.name} · ${line}</summary>${F.tale(x).meaning}</details>`:''));
+        if(await F.page('내 그림 신문',rows.join('')||'<p>제목을 고르면 여기에 모여.</p>',[['next','신문 만들기']])==='close')return;
+        continue;
+      }
+      memo[t.id]=(memo[t.id]||0)|(1<<n);last=t;
+      if(!sample)GAME_API.save();
+      if(await F.page('신문 완성!　'+printed()+' / '+(2*pool.length),F.ribbon(t)+'<p>'+a.news[n]+'</p>',[['next','한 편 더'],['close','그만하기']])!=='next')return;
+    }
+  }
   async function open(sample=false){
     const g=GAME_API,s=g.S,pool=known(s,sample);
     if(!pool.length)return;
+    if(SJ_FIRST.on(s))return pictures(s,pool,sample);
     const lookup=id=>all.find(x=>x.id===id);
     const save=()=>{if(!sample)g.save()};
     const m=g.modal('','snWrap');
@@ -147,5 +172,5 @@
       practice();
     });
   }
-  window.SJ_NEWS={init,stats,gloss,open};
+  window.SJ_NEWS={init,stats,gloss,open,pictureCount};
 })();

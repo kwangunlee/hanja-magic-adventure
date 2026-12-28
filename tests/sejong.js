@@ -39,7 +39,7 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     await p.goto(url+'&old');await p.waitForSelector('#bNew');
     await p.evaluate(()=>{
       const s=__game.S;
-      Object.assign(s,{area:'gp',pos:[41,-3],lv:7,time:960,day:3,coins:29,learned:['一','大','火','十','土','水','木'],deck:['一','大','火','十','土','水','木'],party:['bulssi'],diff:'normal',
+      Object.assign(s,{sjClassic:true,area:'gp',pos:[41,-3],lv:7,time:960,day:3,coins:29,learned:['一','大','火','十','土','水','木'],deck:['一','大','火','十','土','水','木'],party:['bulssi'],diff:'normal',
         name:'예슬',flags:{p_done:1,c1done:1,'tr:intro':1,fr2:1,otter_done:1,otter_photo:1},otter:{heart:27,lv:2,day:{},dd:3,trash:[]}});
       for(const e of GAME_API.PK.areas.gp.onEnter||[])s.flags['en:'+e.id]=1;
       LIFE.ensure();GAME_API.save();

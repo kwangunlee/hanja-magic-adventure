@@ -35,7 +35,7 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     };
     await page.goto(base+'&old');await page.waitForSelector('#bNew');
     await page.evaluate(()=>{
-      Object.assign(GAME_API.S,{area:'sejong',pos:[0,12],diff:'easy',day:3,name:'하늘',time:915,
+      Object.assign(GAME_API.S,{sjClassic:true,area:'sejong',pos:[0,12],diff:'easy',day:3,name:'하늘',time:915,
         coins:21,flags:{p_done:1,c1done:1,'tr:intro':1,sjWon:1,sjEncore:1},sjLead:'sjLetter3'});
       LIFE.ensure();GAME_API.save();
       for(const k of ['hanja-preview-95:p2','hanja-preview-95:p3','hanja-adventure-2','hanja-adventure-2:p2','hanja-adventure-2:p3'])localStorage.setItem(k,'untouched');
@@ -73,7 +73,7 @@ const [old,build]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     assert.equal(s.sjLead,'sjLetter3');assert.deepEqual(await others(),keep);
     console.log('단서 복원 · 초대장과 엔딩 · 동전 15개 한 번 · 본편 목표와 다른 저장 유지');
     const saved=await snapshot();
-    await page.goto(base+'&story=sejong&stage=ticket');await page.waitForSelector('[data-sj=hint]');
+    await page.goto(base+'&story=sejong&lesson=classic&stage=ticket');await page.waitForSelector('[data-sj=hint]');
     await pick('board');await pick('lens');await pick('walk');
     await page.waitForSelector('[data-sj=find]');await pick('find');await ready();
     assert.deepEqual(await snapshot(),saved);

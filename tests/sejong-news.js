@@ -26,7 +26,7 @@ const [from,to]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     await p.goto(url+'&old');await p.waitForSelector('#bNew');
     await p.evaluate(()=>{
       const s=GAME_API.S;
-      Object.assign(s,{area:'sejong',pos:[0,12],name:'별이',diff:'hard',day:3,time:1010,coins:23,learned:['一','大','火','水'],
+      Object.assign(s,{sjClassic:true,area:'sejong',pos:[0,12],name:'별이',diff:'hard',day:3,time:1010,coins:23,learned:['一','大','火','水'],
         flags:{p_done:1,c1done:1,'tr:intro':1,sjNut:1,sjStump:1,sjWell:1,sjBoat:1,sjWon:1},sjCompanion:1,
         sjStudy:{春:1,夏:1,秋:1,冬:1},sjRecall:{春:1,夏:-2},sjPuzzles:{boards:[{seed:1234,won:true}],levels:[0]}});
       SJ_LETTERS.jobs.forEach(t=>s.flags[t.id]=1);
@@ -94,9 +94,9 @@ const [from,to]=process.argv.slice(2),kind=process.env.BROWSER||'chromium';
     await pick('yes');await pick('ok');await pick('close');await pick('close');await tap('#qX');await ready();
     assert((await saved()).sjSigns[ch]>0);assert.equal((await saved()).coins,before.coins);
     const orig=await snapshot();
-    await p.goto(url+'&story=sejong&stage=press');await p.waitForSelector('.snNotes');
+    await p.goto(url+'&story=sejong&lesson=classic&stage=press');await p.waitForSelector('.snNotes');
     await press('help');await press('close');await ready();
-    await p.goto(url+'&story=sejong&stage=signs');await p.waitForSelector('.sjSign');
+    await p.goto(url+'&story=sejong&lesson=classic&stage=signs');await p.waitForSelector('.sjSign');
     await pick('no');await pick('yes');await pick('close');await ready();
     assert.deepEqual(await snapshot(),orig);assert.deepEqual(errors,[]);
     console.log(kind,'PASS 간판 재도전, 체험 격리, 세 칸과 가족판');

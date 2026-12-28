@@ -42,6 +42,7 @@
   async function travel(id){
     const en=E.ents.find(e=>e.id===label(id));
     if(!en)return;
+    if(id==='wing'){E.target={x:en.x,z:en.z,ent:en,guide:true};return}
     const [name,,where]=cast[id],g=G(),d=Math.hypot(E.hero.position.x-en.x,E.hero.position.z-en.z);
     const answer=await panel(where,line(name+' · '+cast[id][1])+'<p>이름표를 누르거나 가까이 가서 말을 걸어 봐.</p>',
       [['walk','걸어가기 · '+Math.ceil(d)+'m'],['bus','축제 버스'],['back','수첩으로']]);
@@ -63,12 +64,22 @@
       buttons.push(['light',f.sjSeatFinal?'무대 다시 보기':'윤슬 · 초대장 전달'],['host','해솔 · 본편 힌트']);
       const intro=f.sjSeatFinal?'내일은 먹구름 단장님도 관객이야!':total(f)===3?'무대 오른편 윤슬에게 가서 표의 주인을 찾아 주자.':
         f.sjSeatTrail&&!f.sjSeatWing?'한자 놀이터와 같은 쪽 벤치 옆에서 금빛 종이학을 찾아봐.':'맨 앞줄에 이름 없는 표가 한 장 있어. 누굴 위한 걸까? 세 주민을 원하는 순서로 만나 봐.';
-      const go=await panel('단서 수첩 · '+record(G().S),line(intro)+progress(f),buttons,'sjClues');
+      let go;
+      if(SJ_FIRST.on()&&!f.sjSeatFinal){
+        const next=clues.find(([,key])=>!f[key]);
+        const [id,text]=next?(next[0]==='lens'&&f.sjSeatTrail?['wing','종이학 따라가기']:[next[0],cast[next[0]][0]+' 만나기']):['light','윤슬에게 표 주기'];
+        go=await SJ_FIRST.page('빈자리의 주인 · 단서 '+total(f)+'/3',`<div class="skLine">${SJ_FIRST.draw('편지')}${next?'이 표는 누구 걸까? 한 명씩 만나 보자.':'단서를 다 찾았어! 무대로 가자.'}</div>`,[[id,text],['close','직접 찾기']]);
+      }else go=await panel('단서 수첩 · '+record(G().S),line(intro)+progress(f),buttons,'sjClues');
       if(go==='close')return;
       if(!await travel(go))return;
     }
   }
   async function librarian(f){
+    if(SJ_FIRST.on()){
+      if(await SJ_FIRST.ask('한결 · 사라진 글자','편지','친구를 뜻하는 글자 友를 찾아 줘.',SJ_FIRST.draw('友')+'벗 우',SJ_FIRST.draw('手')+'손 수','友 모양을 찾아 봐.')!=='yes')return;
+      reward('sjSeatFriend',3);
+      return panel('동전 +3','<p>친구를 부르는 편지였어!</p>',[pick,leave]);
+    }
     let text='“빗물에 한 글자가 번졌어. 초대장을 쓴 아이들이 이 자리에 친구를 부르고 싶댔어.”';
     for(;;){
       const word=await panel('한결 · 번진 초대장',line(text)+
@@ -83,6 +94,11 @@
     return panel('한결 · 동전 +3',line('“友는 벗 우, 친구라는 뜻이야. 이름이 없어도 이 편지를 받은 사람은 우리 친구라는 걸 알겠어!”')+progress(f),[pick,leave]);
   }
   async function postman(f){
+    if(SJ_FIRST.on()){
+      if(await SJ_FIRST.sequence('바람 · 도장 찍기',[['토끼','토끼 도장을 찍자.','토끼','배'],['배','이번엔 배 도장!','배','개구리'],['개구리','마지막은 개구리!','개구리','토끼']],[],true)!=='win')return;
+      reward('sjSeatStamp',3);
+      return panel('동전 +3','<p>이야기 셋을 들려준 친구의 표야!</p>',[pick,leave]);
+    }
     const stamps=['토끼','개구리','나룻배'],marks=SJ_PLAY.mix(stamps.slice());
     let order=[],why='왼쪽부터 차례로 소인을 찍어 줘.';
     for(;;){
@@ -105,6 +121,9 @@
   }
   async function finish(f){
     if(total(f)<3)return panel('윤슬 · 불이 꺼진 뒤',line('“매일 마지막 박수가 끝나면 혼자 남는 분이 있어. 관객석을 바라보면서 말이야. 이 표가 그분 것인지 확인해 줄래?”')+progress(f),[pick,leave]);
+    if(SJ_FIRST.on()){
+      if(await SJ_FIRST.ask('윤슬 · 맨 앞줄의 손님','구름','무대에서 세 이야기를 들려준 친구는?','먹구름 단장','우물 속 개구리','먹구름 모자를 쓴 분이야.')!=='yes')return;
+    }else{
     let question='“초대장을 다 맞췄네! 맨 앞줄에 누구 이름을 적을까?”';
     for(;;){
       const who=await panel('윤슬 · 빈자리의 주인',line(question)+progress(f),
@@ -113,6 +132,7 @@
       if(who==='boss')break;
       question=who==='frog'?'개구리도 무대에 올랐지. 그런데 토끼와 뱃사람 이야기까지 들려준 건 누구였지?':
         '해솔은 관객에게 표를 나눠 줬어. 무대에 올라 이야기를 들려준 분을 다시 찾아봐.';
+    }
     }
     reward('sjSeatFinal',6);
     const old=E.camLook;
@@ -129,13 +149,16 @@
     let v;
     if(id==='host'){
       v=await panel('해솔 · 맨 앞줄의 빈자리',line(f.sjSeatFinal?'“오늘은 단장님이 맨 앞줄에서 제일 먼저 박수를 치셨어!”':
-        '“내일 공연 표가 딱 한 장 남았어. 이름이 번져서 주인을 못 찾겠어. 사진사와 사서, 집배원이 도와줄 거야.”')+progress(f),[pick,['hint','본편 힌트'],leave],'sjClues');
+        SJ_FIRST.on()?'“어라? 표에 이름이 없어! 주인을 찾아 주자.”':'“내일 공연 표가 딱 한 장 남았어. 이름이 번져서 주인을 못 찾겠어. 사진사와 사서, 집배원이 도와줄 거야.”')+progress(f),[pick,['hint','본편 힌트'],leave],'sjClues');
       if(v==='hint')v=await panel('해솔의 귀띔',line(hint(f)),[pick,leave]);
     }else if(s&&f[s[1]]){
       const again={lens:'벤치 옆 종이학 기억나? 날개에 ‘무대 위에 서는 사람’이라고 쓰여 있었지.',book:'友는 벗 우, 右는 오른 우. 같은 소리라도 초대장에는 친구라는 뜻이 어울려.',mail:'토끼, 나룻배, 개구리! 세 이야기를 모두 아는 분을 초대한 거야.'};
       v=await panel(cast[id][0]+' · '+s[2],line(again[id])+note(hint(f)),[pick,leave]);
     }else if(id==='lens'){
-      v=await panel('나래 · 사진 속 종이학',line('“표를 물고 날던 종이학이 벤치 옆에 내려앉았어. 사진 한쪽에 한자 놀이터 간판이 보였고, 거기 앉은 사람은 책을 읽지 않았어.”')+
+      if(SJ_FIRST.on()){
+        v=await SJ_FIRST.page('나래 · 금빛 종이학','<p>벤치에 종이학이 앉았어. 같이 찾으러 가자!</p>',[['wing','종이학 따라가기'],pick]);
+        if(v==='wing'){f.sjSeatTrail=1;G().save();return travel('wing')}
+      }else v=await panel('나래 · 사진 속 종이학',line('“표를 물고 날던 종이학이 벤치 옆에 내려앉았어. 사진 한쪽에 한자 놀이터 간판이 보였고, 거기 앉은 사람은 책을 읽지 않았어.”')+
         note('버스 앞 벤치 두 개 중 어느 쪽일까? 금빛 종이학을 찾아 눌러 봐.'),[['find','종이학 찾기'],pick]);
       if(v==='find'&&!f.sjSeatTrail){f.sjSeatTrail=1;G().save()}
     }else if(id==='wing'){

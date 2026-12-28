@@ -91,27 +91,9 @@
     g.userData.walk=true;
     return g;
   };
-  // 어항: 잡은 물고기가 헤엄친다
-  P.aquarium = (o = {}) => {
-    const g = new T.Group(); put(g, BOX(2.6, 0.7, 0.9, '#8a6a4a'), [0, 0.35, 0]);
-    const glass = new T.Mesh(new T.BoxGeometry(2.5, 1.0, 0.8), new T.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, depthWrite: false })); glass.position.y = 1.22; g.add(glass);
-    const water = new T.Mesh(new T.BoxGeometry(2.42, 0.86, 0.72), new T.MeshStandardMaterial({ color: '#5ab8e8', transparent: true, opacity: 0.28, roughness: 0.1, depthWrite: false })); water.position.y = 1.17; g.add(water);
-    for (let i = 0; i < 14; i++) put(g, SPH(0.07, ['#e8d8b0', '#c8b890', '#f4ecd8'][i % 3]), [-1.1 + i * 0.17, 0.78, (i % 3 - 1) * 0.2], [1, 0.6, 1]);
-    [-0.9, 0.7].forEach(x => { for (let i = 0; i < 3; i++) put(g, CONE(0.06, 0.5 + i * 0.1, '#3a9a5a'), [x + i * 0.08, 1.0 + i * 0.04, -0.15], 1, [0, 0, (i - 1) * 0.2]); });
-    const fish = (o.fish || []).slice(-8).map((id, i) => { const f = M.build('fish_' + id, { plain: true }); if (f.userData.blob) f.userData.blob.visible = false; f.scale.setScalar(0.75 * ((window.LIFE_DATA.FISH[id] || {}).rare === 3 ? 1.25 : 1)); g.add(f); return { f, ph: i * 1.7 + 0.3, sp: 0.5 + (i % 3) * 0.15 }; });
-    g.userData.anim = t => fish.forEach(q => { const a = t * q.sp + q.ph; q.f.position.set(Math.sin(a) * 0.8, 0.88 + Math.sin(a * 1.7) * 0.14, Math.cos(a * 0.8) * 0.14); q.f.rotation.y = Math.cos(a) > 0 ? Math.PI / 2 : -Math.PI / 2; M.tick(q.f, t, true, { dt: 0.016 }); });
-    g.userData.box = [2.6, 0.9]; return g;
-  };
-  // 곤충 채집통: 잡은 곤충이 산다
-  P.bugbox = (o = {}) => {
-    const g = new T.Group(); put(g, BOX(2.2, 0.6, 0.9, '#a8805a'), [0, 0.3, 0]);
-    const glass = new T.Mesh(new T.BoxGeometry(2.1, 0.9, 0.8), new T.MeshStandardMaterial({ color: '#e8fff0', transparent: true, opacity: 0.2, roughness: 0.05, depthWrite: false })); glass.position.y = 1.06; g.add(glass);
-    put(g, BOX(2.06, 0.16, 0.76, '#6a4a2a', { roughness: 1 }), [0, 0.68, 0]); put(g, CYL(0.04, 0.05, 0.9, '#8a5a3a'), [0.3, 0.95, 0], 1, [0, 0, 1.0]); for (let i = 0; i < 5; i++) put(g, SPH(0.12, '#5aa84a'), [-0.7 + i * 0.32, 0.8, (i % 2 - 0.5) * 0.3], [1, 0.4, 1]);
-    put(g, SBOX(2.14, 0.04, 0.84, '#4cc26a'), [0, 1.52, 0]);
-    const bugs = (o.bugs || []).slice(-8).map((id, i) => { const b = M.build('bug_' + id, { plain: true }); if (b.userData.blob) b.userData.blob.visible = false; b.scale.setScalar(0.9); g.add(b); return { b, ph: i * 1.3, fly: !!b.userData.flap }; });
-    g.userData.anim = t => bugs.forEach(q => { const a = t * 0.6 + q.ph; q.b.position.set(Math.sin(a) * 0.75, q.fly ? 0.9 + Math.sin(a * 2.3) * 0.15 : 0.77, Math.cos(a * 1.3) * 0.22); q.b.rotation.y = a + Math.PI / 2; M.tick(q.b, t, true, { dt: 0.016 }); });
-    g.userData.box = [2.2, 0.9]; return g;
-  };
+  // 거실과 관찰 화면에서 같은 개체를 사용한다.
+  P.aquarium = (o = {}) => HABITATS.furniture('fish', o.fish || [], o.cm);
+  P.bugbox = (o = {}) => HABITATS.furniture('bug', o.bugs || []);
   // 장식 인형
   P.plushie = (o = {}) => { const g = new T.Group(); if (o.base) put(g, CYL(0.32, 0.36, 0.1, '#fff6e2'), [0, 0.05, 0]); const m = TOYS.doll(o.id || 'butdol'); if (m.userData.blob) m.userData.blob.visible = false; m.scale.setScalar(o.s || 0.4); m.position.y = (o.y || 0) + (o.base ? 0.1 : 0); m.rotation.y = o.rot || 0; g.add(m); m.rotation.x = -0.15; g.userData.walk = true; return g; };
   // 오락실
@@ -262,7 +244,7 @@
       L.push(['hwindow', -10, -10.2, 0], ['hwindow', 0, -10.2, 0], ['hwindow', 10, -10.2, 0], ['hdoorIn', 0, 9.4, 0]);
       // 거실
       L.push(['rug', -11.5, 3.5, 0, { col: '#f2a07a', w: 2.6, d: 1.9 }], ['tv', -14.3, 3.5, 0], ['sofa', -8.6, 3.5, 0], ['ctable', -11.4, 3.5, 0], ['plant', -14.2, 8.8, 0], ['plant', -1.8, 8.9, 0, { pot: '#7a9ad0' }]);
-      L.push(['aquarium', -3.4, -2.25, 0, { fish: (S.home || {}).fish || [] }], ['bugbox', 3.3, -2.25, 0, { bugs: (S.home || {}).bugs || [] }]);
+      L.push(['aquarium', -3.4, -2.25, 0, { fish: S.home?.fish || [], cm: S.home?.fishCm }], ['bugbox', 3.3, -2.25, 0, { bugs: (S.home || {}).bugs || [] }]);
       L.push(['frame', -12.5, -2.85, 0, { text: '우리 가족' }]);
       L.push(['hlamp', -7.5, 3.6, 0, { power: 1.5 }], ['hlamp', 10.5, 3.6, 0, { col: '#ffe0b0' }], ['hlamp', -10, -6.6, 0, { power: 1.0 }]);
       // 부엌

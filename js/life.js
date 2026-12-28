@@ -292,17 +292,12 @@
   function homeOnly() { const g = G(); if (g.S.area !== 'home') { g.banner('집에서만 할 수 있어요', '5단지 우리 집에 가요', 1400); return false; } return true; }
   async function tankMenu(kind) {
     const g = G(), s = ensure(); if (!homeOnly()) return;
-    const isF = kind === 'fish', store = isF ? s.home.fish : s.home.bugs, inBag = s.bag.filter(i => i.k === kind), DATA = isF ? D().FISH : D().BUGS;
-    if (AUTO) { if (inBag.length) { s.bag = s.bag.filter(i => { if (i.k !== kind) return true; store.push(i.id); return false; }); s.flags[isF ? 'tank_fish' : 'box_bug'] = 1; g.save(); g.refreshArea(); } return; }
-    const counts = {}; store.forEach(id => counts[id] = (counts[id] || 0) + 1);
-    const m = g.modal(`<div class="mcard" role="dialog" aria-label="${isF ? '어항' : '곤충 채집통'}" style="width:min(620px,calc(100vw - 24px))"><button class="btn sm mclose" type="button" data-x>닫기</button><h2>${isF ? '거실 어항' : '곤충 채집통'} <small>${store.length}마리</small></h2>
-      <div class="igrid">${Object.keys(counts).length ? Object.entries(counts).map(([id, n]) => `<div class="icell"><img src="${isF ? PLAY.fishIcon(id) : g.EN.icon('bug_'+id)}" alt=""><b>${DATA[id].name}</b><small>× ${n}</small></div>`).join('') : `<p class="note">아직 텅 비었어요.</p>`}</div>
-      <p class="note">가방 속 ${isF ? '물고기' : '곤충'}: ${inBag.length}마리</p>
-      <div class="row" style="justify-content:center">${inBag.length ? `<button class="btn red" type="button" data-put>가방에서 모두 넣기</button>` : ''}</div></div>`);
-    await new Promise(res => {
-      m.querySelector('[data-x]').onclick = () => { g.AU.play('click'); g.closeModal(m); res(); };
-      const p = m.querySelector('[data-put]'); if (p) p.onclick = () => { s.bag = s.bag.filter(i => { if (i.k !== kind) return true; store.push(i.id); return false; }); s.flags[isF ? 'tank_fish' : 'box_bug'] = 1; g.AU.play('level'); g.save(); g.closeModal(m); res(); g.refreshArea(); g.banner(isF ? '어항에 넣었어요!' : '채집통에 넣었어요!', isF ? '물고기들이 신나게 헤엄쳐요' : '곤충들이 꼬물꼬물', 1500); };
-    });
+    if (g.E.camLook || document.querySelector('.habitatView')) return;
+    const wasFrozen = g.E.frozen;
+    freeze(true);
+    g.E.stick = null;
+    try { await HABITATS.open(g, s, kind, AUTO); }
+    finally { freeze(wasFrozen); }
   }
   async function decoMenu() {
     const g = G(), s = ensure(); if (!homeOnly()) return;

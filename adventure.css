@@ -2208,3 +2208,40 @@ body:has(.plushQuiz) #rotate{display:none}
  #ov.sjWing .sjDuel p{margin:4px auto;line-height:1.29}
  #ov.sjWing .sjDuel h2{margin-bottom:9px}
 }
+
+/* 관평동 거실의 어항과 채집통 */
+body:has(#ov.observing) :is(#hud,.banner,.tiptoast){visibility:hidden}
+#ov.observing{padding:0;background:transparent}
+#ov>.habitatView{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden;touch-action:none;color:#fff;--accent:#baffea;--shade:#05252be0}
+#ov>.habitatView.vivarium{--accent:#f5efa6;--shade:#151c10e6}
+.habitatView section{height:100%;position:relative;isolation:isolate;background:linear-gradient(180deg,#001215a6,transparent 23%,transparent 71%,#031218cf 100%);box-shadow:inset 0 0 40px #00100d75,inset 0 0 0 3px #dff9f955}
+.habitatView header,.habitatView footer{display:flex;align-items:center;position:absolute;left:max(env(safe-area-inset-left),2vw);right:max(env(safe-area-inset-right),2vw);gap:8px;pointer-events:none;text-shadow:0 1px 6px #061611}
+.habitatView header{top:max(env(safe-area-inset-top),2.8vh)}
+.habitatView header>div{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.habitatView h2,.habitatView p{margin:0;color:inherit}
+.habitatView h2{font-size:clamp(18px,4.7vh,32px);letter-spacing:-.03em}
+.habitatView small,.habitatView footer span{font-size:clamp(13px,2.6vh,17px);color:var(--accent);text-shadow:0 1px 3px #000,0 0 5px #000}
+.habitatView button{font:inherit;font-size:clamp(14px,3vh,18px);cursor:pointer;pointer-events:auto;color:#fff;background:var(--shade);padding:7px 15px;border-radius:15px;border:1px solid #f2ffff5c;min-height:44px;min-width:44px;box-shadow:0 2px 9px #0004;line-height:1.25;word-break:keep-all}
+.habitatView button:active,.habitatView button:is([data-put],[data-all]){background:var(--accent);color:#103329;border-color:#fff9}
+.habField{position:absolute;inset:0;z-index:-1;cursor:grab}
+.habField:active{cursor:grabbing}
+.habitatView footer{bottom:max(2.8vh,env(safe-area-inset-bottom));flex-direction:column}
+.habRow,.habNote{display:flex;gap:8px;align-items:center;justify-content:center;max-width:100%}
+.habRow button{min-width:clamp(84px,13vw,160px)}
+.habRow [data-step]{font:28px/1 Arial;min-width:44px;padding:0}
+.habNote{gap:18px;max-width:min(100%,720px);padding:10px 16px;border-radius:18px;background:var(--shade);border:1px solid #fff6;font-size:clamp(14px,2.8vh,18px);word-break:keep-all;line-height:1.45}
+.habNote button{flex-shrink:0}
+.habNote strong{color:var(--accent);font-size:1.22em}
+@media(max-width:780px),(max-height:430px){
+  .habitatView header,.habRow,.habitatView footer{gap:5px}
+  .habitatView header>div{gap:4px;flex-direction:column}
+  .habitatView button{padding:5px 9px;font-size:14px}
+  .habNote{padding:5px 10px;gap:8px}
+  .habNote strong{font-size:16px}
+}
+@media(max-height:375px){
+  .habitatView footer span{display:none}
+  .habitatView header{top:max(6px,env(safe-area-inset-top))}
+  .habitatView footer{bottom:max(6px,env(safe-area-inset-bottom))}
+  .habRow button{min-width:60px}
+}

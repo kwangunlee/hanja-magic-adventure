@@ -11,10 +11,11 @@
     return jobs.filter(j=>!s.flags[j.id]).sort((a,b)=>d(a)-d(b))[0];
   };
   const aliases='library center office fountain park museum garden greenhouse theatre plaza bridge hall school pavilion history press'.split(' ');
-  const trial=key=>jobs.find(j=>aliases[j.i]===key||key==='mission'+(j.i+1));
+  const trial=key=>SJ_TICKET.trial(key)||jobs.find(j=>aliases[j.i]===key||key==='mission'+(j.i+1));
   let panel,glyphs,pause,guide,park;
   function init(api){
     ({panel,glyphs,pause,guide,park}=api);
+    SJ_TICKET.init(api);
     postButton.onclick=()=>pause(letter);
     SPOT_FN.sjCity=en=>pause(()=>encounter(jobs.find(j=>j.id===en.id)));
   }
@@ -241,6 +242,7 @@
         ${pin(park[0],'★',[0,0])}<i style="${xy([E.hero.position.x,E.hero.position.z])}" title="내 위치"></i>
       </div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL · 게임용 각색</a></div>
       <div class="sjItinerary"><div class="sjCard"></div><div class="sjStops">
+      ${SJ_TICKET.row(s)}
       <p class="sjWhy">${s.flags.sjEncore?'무대에 다시 오면 단장의 오늘의 문제가 기다려.':ready(s)?'단장님께 친구들의 약속을 전하러 수상 무대로 가자!':'헤어지기 싫어 마지막 장을 숨긴 단장님. 친구의 부탁 두 가지를 도우면 단장님께 보낼 답장을 받아.'}</p>
       <h3>★ 호수공원 · 결말 세 장을 모아 단장 만나기</h3><div>${park.map(row).join('')}</div>
       <h3>도시의 친구들 · 누구부터 만나도 좋아!</h3><div>${jobs.map(row).join('')}</div>
@@ -271,6 +273,7 @@
     });
     g.closeModal(m);
     if(act==='close')return;
+    if(act==='ticket')return SJ_TICKET.board();
     if(act==='puzzles'){await SJ_PUZZLES.open();return browse(t)}
     if(act==='press'){await SJ_NEWS.open();return browse(t)}
     if(act==='join'){

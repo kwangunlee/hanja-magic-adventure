@@ -2,6 +2,22 @@
 
 `codex/adventure-95`는 원격 main의 `ecfd2df`에서 분리하고 기존 캐릭터·수달이·호환성 작업을 병합했다. 가족이 쓰는 main과 원본 GitHub Pages에는 적용하지 않았다. 수정판은 [별도 GitHub Pages](https://kwangunlee.github.io/hanja-magic-adventure-preview/)를 쓴다. Claude 아티팩트와의 동기화도 하지 않았다.
 
+## 세종시 주민과 맨 앞줄의 빈자리
+
+작업 브랜치 `codex/adventure-95`의 `0cbc3b4`와 별도 프리뷰 `gh-pages`의 `9e64629`에서 시작했다. 가족판과 main을 건드리지 않는다. 배포 대상은 `python3 dev/standalone.py`로 만든 HTML 한 개다. SHA-256은 `0978cefacced2822f4d8d9a17053b7aaddbb57f900d1deef2fc78452cddd00d4`다.
+
+- 세종시에서만 기존 친구와 별도로 160명을 배치했다. 97명은 산책로와 이응다리 등을 오간다. 사건 장소 16곳에는 각각 주민 세 명이 있다. 공놀이, 춤 연습, 사진 촬영, 벤치에서 독서, 꽃과 풍선을 들고 걷기, 인사 등이 있다. `js/sejong-residents.js`는 `js/sejong-city-art.js`에서 표시한 보행로를 검사한다. 길을 막는 충돌체를 추가하지 않았다. 카메라 안의 가까운 주민만 모양 다섯 개에 나누어 그린다. 한 번에 최대 14명 또는 24명이다. 이름표와 미션 소품은 별도다.
+- 이름표가 있는 다섯 명에게 직접 말을 걸거나 탐험 지도에서 주민의 부탁을 누른다. 해솔은 본편 진행에 따라 힌트를 준다. 나래와 종이학 찾기, 한결과 友 구별, 바람과 소인 순서를 자유롭게 해결하고 윤슬에게 초대장을 전달한다. 단장이 웃고 다리 끝에 의자가 남는다. 이전에 본편을 다 끝냈어도 시작할 수 있다.
+- `js/sejong-ticket.js`에서 현재 칸의 flags에 sjSeatTrail, sjSeatWing, sjSeatFriend, sjSeatStamp, sjSeatFinal만 필요할 때 쓴다. 세 단서는 각각 동전 3개, 마지막은 6개를 한 번씩 준다. 본편 sjLead, 8명 친구와 성어 20개, 아이템 칸에 의존하지 않는다. `js/sejong-city.js`에서 지도와 체험을 연결했다. `js/sejong.js`에서는 단장 표정과 연출 중 간판을 조정했다. `index.html`에 새 스크립트 두 개를 추가하고 `adventure.css`에 단서 수첩 스타일을 추가했다.
+- [세종시 바로 체험](https://kwangunlee.github.io/hanja-magic-adventure-preview/?story=sejong&stage=ticket)은 저장하지 않는다. 기존 진행은 브라우저와 기기를 그대로 쓰고 [일반 프리뷰](https://kwangunlee.github.io/hanja-magic-adventure-preview/)에서 이어 간다.
+
+### 검사 기록
+
+- `node tests/sejong-walkers.js 수정판.html`에서 0.1초 간격으로 45초를 검사했다. 최초 두 군데에서 행인이 겹쳐 보행 구간을 조정했다. 최종 검사에서 겹침, 진입 금지 구역, 사건 중심부 진입은 모두 0건이었다. 출발 위치와 지정된 게임 조건을 기준으로 한다.
+- `node tests/sejong-residents.js 이전.html 수정판.html`을 Chromium과 WebKit에서 실행했다. 집배원부터 진행, 오답과 되돌리기, 중단과 저장 복원, 재방문 중복 보상 방지, 걷기와 축제 버스, 체험 격리와 기존 목표 유지를 검사했다. Chromium에서 sejong-city와 sejong-news, WebKit에서 sejong-trial을 검사했다. lint, players, side-quests와 full-playthrough도 실행했다. 진행 자동화에서는 렌더링을 생략한 별도 테스트용 사본을 사용했다.
+- 비교 촬영은 같은 좌표에서 호수공원, 도서관, 산책로, 이응다리 등 11개 구도를 확인했다. WebKit에서 667×375, 844×390, 896×414로 창 크기와 연출을 보고, 완성 HTML 원본으로도 WebGL에서 해솔 이름표 터치와 직접 체험 진입을 검사했다. 아이패드 실기기 성능과 실제 아이들의 저장은 검사하지 않았다.
+
+
 ## 세종시 교육 콘텐츠 재검토 · 누리의 세종신문과 거리의 간판
 
 작업 브랜치 `codex/adventure-95`의 `333a180`과 별도 프리뷰 `gh-pages`의 `11e8bcf`에서 시작했다. main과 가족판은 그대로 둔다. `python3 dev/standalone.py 출력경로`로 만든 프리뷰 HTML의 SHA-256은 `a2b89ce8bbc107f260b901004bd4c37069566e380dba8c9391b73e40a89764e3`이다.

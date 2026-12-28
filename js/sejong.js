@@ -134,7 +134,7 @@
       const h=E.hero.position;
       for(const {badge,t} of lamps){
         const dist=Math.hypot(t.at[0]-h.x,t.at[1]-h.z);
-        badge.visible=dist>2.65 && dist<16;
+        badge.visible=!E.camLook?.ticket&&dist>2.65 && dist<16;
       }
       if(A.reduce)t=1;
       papers.forEach((paper,i)=>{
@@ -144,7 +144,7 @@
       rabbit(t);frog(t);
       boat.position.set(-6+1.7*Math.sin(t*.48),.06+.08*Math.sin(t*1.9),-8.72);
       boat.rotation.z=.06*Math.sin(t*1.5);boat.rotation.y=.14*Math.cos(t*.48);
-      M.setMood(boss,s.flags.sjEncore?'happy':s.flags.sjWon?'normal':'sad');
+      M.setMood(boss,s.flags.sjEncore||s.flags.sjSeatFinal?'happy':s.flags.sjWon?'normal':'sad');
       boss.position.y=.84+.14*Math.sin(t*1.65);boss.rotation.y=.28*Math.sin(t);
       wave.forEach((o,i)=>{o.position.y=.33+.058*Math.sin(t*2+i);o.rotation.z=.11*Math.sin(t+i)});
     };

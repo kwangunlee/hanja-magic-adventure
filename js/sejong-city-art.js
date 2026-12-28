@@ -22,7 +22,7 @@
     area.water[0].pts=[[-18,-11.7],[18,-11.7]];
     area.roads.push(...D.ways);
     area.scatter=['#496538','#848838','#ae5429'].map((col,k)=>({type:'tree',col,solid:false,pts:D.trees.filter((p,i)=>i%3===k)}));
-    area.paths.push(...walkways.map((pts,i)=>({pts,w:3.65,y:.031+i*.0006,col:i%2?'#ceac81':'#e3c8a0'})));
+    area.paths.push(...walkways.map((pts,i)=>({pts,cityWalk:true,w:3.65,y:.031+i*.0006,col:i%2?'#ceac81':'#e3c8a0'})));
     for(const j of jobs){
       const [x,z]=j.at;
       area.spots.push({id:j.id,x,z,r:2.64,free:false,type:'sjCity',label:j.friend.name+' · '+j.title});

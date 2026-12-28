@@ -1961,3 +1961,16 @@ body:has(#ov.psAir) :is(#hud,.banner,.tiptoast){visibility:hidden}
  .psWon{overflow:auto}
  .psWon .psFinish{font-size:.9em}
 }
+
+/* 맨 앞줄의 빈자리 · 단서 수첩 */
+.sjStops .sjCase{display:flex;width:100%;gap:6px;align-items:center;justify-content:space-between;margin:9px 0 0;background:#623431;color:#fff5e6;word-break:keep-all}
+.sjCase span{color:#ffdc8b;flex:none}
+.sjEvidence{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.sjEvidence>div{border:1px dashed #9f8052;border-radius:6px;color:#806243;background:#f0e6d1;line-height:1.3;padding:6px 4px;font-size:.95em}
+.sjEvidence b{font-weight:400;display:block;color:#704831}
+.sjEvidence .found{background:#d8ebd4;border:1px solid #578963;color:#12473e}
+.sjImprint{display:flex;justify-content:center;align-items:center;gap:6px}
+.sjImprint b{font-weight:400;min-width:3.9em;border:2px solid #b44530;color:#983621;background:#fff9eb;padding:7px;border-radius:7px}
+.sjPaper.sjClues footer{gap:7px}
+.sjPaper.sjClues footer button{font-family:Jua,SJSerif,sans-serif;padding:6px 10px}
+.sjPaper.sjTorn footer button{font-family:SJSerif,serif;font-size:32px;line-height:1.2}

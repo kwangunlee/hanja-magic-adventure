@@ -3,11 +3,47 @@
   const T=THREE,M=MODELS,{put,mat,geo,batchDollParts:batch}=M;
   const {clamp,ease}=PLAY;
   const difficulties=[
-    {title:'천천히',interval:1.18,stay:1.72,max:2},
-    {title:'보통',interval:.94,stay:1.23,max:2},
-    {title:'도전',interval:.68,stay:.97,max:3}
+    {title:'천천히',interval:1.18,stay:1.72,max:2,between:[2,5]},
+    {title:'보통',interval:.94,stay:1.23,max:2,between:[2,4]},
+    {title:'도전',interval:.68,stay:.97,max:3,between:[1,3]}
   ];
   const duration=25, dailyMax=6;
+
+  // 한 마리씩 몇 번 나온 뒤 두 마리가 같은 프레임에 올라온다.
+  // 빈자리가 부족하면 추첨을 반복하지 않고 둘 다 나올 수 있을 때까지 기다린다.
+  function rhythm(level,lap=1){
+    // 만점 다음 판은 조금 더 빠르게. 오래 이어 가도 아이가 반응할 시간은 남긴다.
+    const boost=1-Math.pow(.71,lap-1);
+    const range=(a,b)=>a+(b-a)*Math.random();
+    const roll=(a,b)=>Math.floor(range(a,b+1));
+    let singles=roll(2,3),crown=roll(4,6),previous=[],quick=false;
+    return (holes,run)=>{
+      const pair=singles===0, n=pair?2:1;
+      const up=holes.filter(h=>h.up);
+      if(up.length+n>level.max)return null;
+      const pool=holes.filter(h=>!h.up&&!previous.includes(h.i));
+      const pace=(1-.20*run/duration)*(1-.27*boost);
+      const stay=level.stay*(1-.16*run/duration)*(1-.17*boost);
+      const batch=[];
+      const royalFree=!up.some(h=>h.royal);
+      for(let j=0;j<n;j++){
+        const [hole]=pool.splice(roll(0,pool.length-1),1);
+        const royal=--crown<=0&&royalFree;
+        if(royal)crown=roll(4,6);
+        // 함께 올라오면 한 손으로도 두 번 누를 여유를 둔다.
+        const seconds=pair?stay*range(1,1.12)+.12+j*.19:stay*range(.82,1.16);
+        batch.push({hole,royal,seconds:seconds+(royal?.12:0)});
+      }
+      previous=batch.map(b=>b.hole.i);
+      singles=pair?roll(...level.between):singles-1;
+      // 짧은 간격을 연달아 내지 않고, 두 마리를 친 뒤에는 한 박자 쉰다.
+      const fast=!pair&&!quick&&Math.random()<.36;
+      const gap=pair?range(1.38,1.78):fast?range(.5,.74):range(.9,1.38);
+      quick=fast;
+      return {batch,delay:level.interval*gap*pace};
+    };
+  }
+
   const slots=Array.from({length:9},(_,i)=>({x:(i%3-1)*2.86,z:(Math.floor(i/3)-1)*2.04+.26}));
   const oval=(p,c,x,y,z,w,h=w,d=w)=>put(p,new T.Mesh(geo('mole-egg',()=>new T.SphereGeometry(1,14,10)),mat(c)),[x,y,z],[w,h,d]);
   const box=(p,c,x,y,z,w,h,d)=>put(p,M.BOX(w,h,d,c),[x,y,z]);
@@ -233,8 +269,11 @@
     }
     const card=document.createElement('aside');card.className='burrowCard';card.hidden=true;
     page.append(card);
-    let mode='ready',speed=0,run=0,left=duration,next=0,last=-1,count=0,hammerAge=1,whack;
-    let points=0,hits=0,chain=0,longest=0,shown=0,clock=0;
+    let mode='ready',speed=0,run=0,left=duration,next=0,wave,count=0,hammerAge=1,whack;
+    let points=0,hits=0,shown=0,chain=0,longest=0,clock=0;
+    // 난이도별 연속 도전은 이 기계에서 노는 동안만 유지한다.
+    const laps=difficulties.map(()=>1);
+    let finishedSpeed=-1,perfect=false;
     const best=demo?{}:{...g.S.moles?.best};
     const guide=document.createElement('span');
     guide.className='burrowGuide';
@@ -256,7 +295,11 @@
       pick.textContent=difficulties[speed].title+'  ›';
       pick.setAttribute('aria-label','난이도 바꾸기 · '+difficulties[speed].title);
       if(mode==='ready')message('두더지를 톡! 왕관은 2배 · 최고 '+(best[speed]||0)+'점','시작');
-      else if(mode==='result')message('최고 '+(best[speed]||0)+'점 · 난이도를 바꿀 수 있어요','다시 하기');
+      else if(mode==='result'){
+        const same=finishedSpeed===speed;
+        const hint=!same?difficulties[speed].title:perfect?'조금 더 빨라져요':'모두 잡으면 다음 판!';
+        message('최고 '+(best[speed]||0)+'점 · '+hint,laps[speed]+'판 '+(same&&!perfect?'재도전':'시작'));
+      }
     }
     function rise(h,royal,seconds){
       Object.assign(h,{royal,age:0,seconds,hit:false,out:0,up:true});
@@ -322,23 +365,22 @@
       spray(h,value);hud();runningHint();
     }
     function runningHint(){
-      message(hits+'마리'+(chain>1?' · '+chain+'연속!':'')+(hits<5?' · 5마리 도전':' · 다섯 번 연속이면 +10점'),'멈춤');
+      const combo=chain>1?' · '+chain+'연속!':'';
+      message(laps[speed]+'판 · '+hits+'/'+shown+'마리'+combo+' · 모두 잡으면 다음 판!','멈춤');
     }
     function spawn(){
-      const up=holes.filter(h=>h.up);
-      const level=difficulties[speed];
-      if(up.length>=level.max)return;
-      const pool=holes.filter(h=>!h.up&&h.i!==last);
-      const h=pool[Math.floor(Math.random()*pool.length)];
-      const royal=(++shown%5===0);
-      last=h.i;
-      rise(h,royal,level.stay*(1-.19*run/duration)+(royal?.12:0));
-      next=level.interval*(.94+.14*Math.random())*(1-.23*run/duration);
+      const group=wave(holes,run);
+      if(!group)return;
+      for(const {hole,royal,seconds} of group.batch)rise(hole,royal,seconds);
+      shown+=group.batch.length;
+      runningHint();
+      next=group.delay;
     }
     function start(){
       clear();state('countdown');
-      points=hits=chain=longest=run=shown=0;left=duration;next=0;last=-1;
-      count=2.2;hud();message('두더지가 올라오면 눌러요!','멈춤');
+      points=hits=shown=chain=longest=run=0;left=duration;next=0;
+      wave=rhythm(difficulties[speed],laps[speed]);
+      count=2.2;hud();message(laps[speed]+'판 · 모두 잡으면 다음 판!','멈춤');
       g.AU.play('click');
     }
     function pause(){
@@ -348,6 +390,10 @@
     }
     function end(){
       clear();state('result');
+      const lap=laps[speed];
+      finishedSpeed=speed;
+      perfect=shown>0&&hits===shown;
+      if(perfect)laps[speed]++;
       const record=points>(best[speed]||0);
       best[speed]=Math.max(points,best[speed]||0);
       let note='무료 체험 · 기록은 저장되지 않아요';
@@ -361,10 +407,10 @@
         note=coins?'동전 +'+coins+'개 · 오늘 '+(dailyMax-used-coins)+'개 더 가능':
           used>=dailyMax?'오늘 동전은 다 모았어요!':'5마리부터 동전을 받아요';
       }
-      card.innerHTML=`<small>${difficulties[speed].title} · ${record?'새 기록!':'놀이 끝'}</small><b>${points}점</b>
-        <span>${hits}마리 · 최고 ${longest}연속</span><strong>${note}</strong>`;
+      card.innerHTML=`<small>${difficulties[speed].title} · ${lap}판 ${perfect?'만점!':record?'새 기록!':'끝'}</small><b>${points}점</b>
+        <span>${hits}/${shown}마리 · 최고 ${longest}연속</span><strong>${note}</strong>`;
       card.hidden=false;pace();
-      g.AU.play(record?'level':'click');
+      g.AU.play(perfect||record?'level':'click');
     }
     function action(){
       if(mode==='ready'||mode==='result')start();
@@ -410,7 +456,8 @@
           run+=dt;left=Math.max(0,duration-run);hud();
           if(left<=0){end();return;}
           next-=dt;
-          if(next<=0&&left>.5)spawn();
+          // 마지막 두 마리도 모두 칠 수 있도록 종료 직전에는 새 두더지를 내지 않는다.
+          if(next<=0&&left>Math.min(1.36,difficulties[speed].stay+.08))spawn();
         }
         for(const h of holes)animate(h,dt);
         if(hammerAge<.28){

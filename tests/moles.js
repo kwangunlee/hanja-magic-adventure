@@ -45,13 +45,27 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const clock=()=>p.locator('.burrow [data-time]').textContent();
     const paused=await clock();await p.waitForTimeout(1300);
     assert.equal(await clock(),paused);
-    await tap('[data-b]');await state('playing');
     await p.evaluate(()=>{
       // 같은 구멍을 연달아 눌러도 한 번만 득점해야 한다.
-      window.doubleHits=0;
+      // 직전 두더지를 바로 잡아도 같은 프레임에 다른 두 구멍에서 올라와야 한다.
+      window.doubleHits=window.pairs=window.badPair=0;
+      const watch=new MutationObserver(records=>{
+        const fresh=records.filter(r=>r.target.dataset.up).map(r=>r.target);
+        if(fresh.length<2)return;
+        window.pairs++;
+        const score=()=>Number.parseInt(document.querySelector('[data-score]').textContent);
+        if(new Set(fresh).size!==2||fresh.filter(b=>b.dataset.up==='gold').length>1)window.badPair++;
+        for(const b of fresh){
+          const before=score();
+          b.click();
+          if(score()-before<(b.dataset.up==='gold'?20:10))window.badPair++;
+          const after=score();b.click();if(after!==score())window.doubleHits++;
+        }
+      });
+      watch.observe(document.querySelector('.burrowHits'),{subtree:true,attributes:true,attributeFilter:['data-up']});
       const id=setInterval(()=>{
         const card=document.querySelector('.burrow canvas');
-        if(!card||card.dataset.state==='result'){clearInterval(id);return;}
+        if(!card||card.dataset.state==='result'){watch.disconnect();clearInterval(id);return;}
         const b=document.querySelector('.moleSlot[data-up="normal"],.moleSlot[data-up="gold"]');
         if(!b)return;
         b.click();
@@ -60,13 +74,29 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
         if(score!==document.querySelector('[data-score]').textContent)window.doubleHits++;
       },80);
     });
+    await tap('[data-b]');await state('playing');
     await state('result');
     assert.equal(await p.evaluate(()=>window.doubleHits),0);
+    assert.equal(await p.evaluate(()=>window.badPair),0);
+    const pairs=await p.evaluate(()=>window.pairs);
+    assert.ok(pairs>=2,'두 마리 동시 등장 '+pairs+'번');
+    console.log('같은 프레임 두 마리 등장과 양쪽 득점',pairs,'번');
     const snapshot=await saved();
     assert.ok(snapshot.moles.best[0]>=150);
     assert.equal(snapshot.coins,4);assert.equal(snapshot.moles.paid,3);
     assert.deepEqual(snapshot.bag,[{k:'fish',id:'pirami',cm:12}]);
-    await tap('[data-speed]');await tap('[data-b]');await state('playing');
+    const action=()=>p.locator('.burrow [data-b]').innerText();
+    assert.equal(await action(),'2판 시작');
+    assert.match(await p.locator('.burrowCard').innerText(),/1판 만점/);
+    await tap('[data-speed]');assert.equal(await action(),'1판 시작');
+    await tap('[data-speed]');await tap('[data-speed]');
+    assert.equal(await action(),'2판 시작');
+    await tap('[data-b]');await state('playing');
+    assert.match(await p.locator('.burrow .playPrompt').innerText(),/^2판/);
+    // 놓친 판은 다음 판으로 건너뛰지 않고 같은 판을 다시 할 수 있다.
+    await state('result');assert.equal(await action(),'2판 재도전');
+    assert.deepEqual((await saved()).moles,snapshot.moles);
+    await tap('[data-b]');await state('playing');
     await p.keyboard.press('Escape');
     await p.waitForFunction(()=>!ENGINE.E.playingMini&&!ENGINE.E.frozen);
     assert.deepEqual((await saved()).moles,snapshot.moles);

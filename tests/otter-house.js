@@ -51,7 +51,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     for(const x of [260,730,490]){await p.waitForTimeout(200);await hit(x,367)}
     await state('cheer');
     await tap('[data-b]');await state('hide');await state('choose');
-    // 세 조개 중 하나만 정답이다. 오답이면 같은 자리에 다시 도전한다.
+    const title=()=>p.locator('.otterVisit header span').innerText();
+    assert.equal(await title(),'1단계 · 2번 섞기');
+    // 틀리면 같은 경로를 다시 보여 준다. 바로 다른 조개를 열 수 없다.
     const find=async()=>{
       let count=0;
       for(const x of [260,500,740]){
@@ -59,11 +61,23 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
         await p.waitForFunction(()=>['retry','found'].includes(document.querySelector('.otterVisit canvas').dataset.state));
         count++;
         if(await p.locator('.otterVisit [data-state="found"]').count())break;
-        await state('choose');
+        await state('hide');await state('choose');
       }
       await state('found');return count;
     };
-    await find();await tap('[data-b]');await state('choose');await find();
+    const attempts=await find();
+    const next=attempts===1?'2단계 · 3번 섞기':'1단계 · 2번 섞기';
+    await tap('[data-b]');await state('choose');
+    assert.equal(await title(),next);
+    await tap('[data-b]');
+    const meaning=await title();
+    assert.match(meaning,/^힌트 · [가-힣]+ [가-힣]$/);
+    await tap('[data-b]');
+    const answer=await title();
+    assert.ok(answer.endsWith(meaning.slice(5)));
+    assert.match(answer,/^[水山木月日土火]/);
+    await find();assert.equal(await title(),answer);
+    assert.equal(await p.locator('.otterVisit [data-b]').innerText(),'한 번 더');
     await quit();
     const record=await saved();
     assert.equal(record.otter.heart,88);assert.equal(record.otter.day.play,1);

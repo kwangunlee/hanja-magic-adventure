@@ -76,9 +76,18 @@
         const play=setup({g,c,cv,stage,find,btn,finish,message,hold,listen,point});
         const quit=()=>{if(!out.disabled)finish(cancel)};
         // 느린 장치에서도 손을 떼기 전에 들어온 취소를 보상보다 먼저 처리한다.
+        // 터치에서는 touchstart를 취소한 뒤 닫아야 손을 뗄 때 아래 미니맵이 눌리지 않는다.
         listen(out,'pointerdown',e=>{
-          if(e.button===0&&!out.disabled){e.preventDefault();quit()}
+          if(e.button!==0||out.disabled)return;
+          e.preventDefault();
+          if(e.pointerType!=='touch'){quit();return}
+          // 포인터만 보내는 기기도 다음 놀이 프레임(보상)보다 먼저 취소한다.
+          cancelAnimationFrame(raf);
+          raf=requestAnimationFrame(quit);
         });
+        out.addEventListener('touchstart',e=>{
+          if(!out.disabled){e.preventDefault();quit()}
+        },{passive:false,signal:controller.signal});
         out.onclick=quit;
         const key=e=>{
           if(e.code==='Escape'){e.preventDefault();quit();return}

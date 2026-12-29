@@ -73,6 +73,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     await enter();await play();
     assert.match(await p.locator('.burrow .playPrompt').innerText(),new RegExp(snapshot.moles.best[0]+'점'));
     await tap('[data-x]');
+    await p.waitForFunction(()=>!ENGINE.E.playingMini&&!ENGINE.E.frozen&&document.querySelector("#ov").hidden);
     assert.deepEqual(await p.evaluate(k=>[localStorage.getItem(k),localStorage.getItem(k+':p3')],key),['다른 주인공','세 번째 칸']);
     assert.deepEqual(errors,[]);
     console.log('PASS 기계 터치·정지·재개·중복 득점 방지·동전·재도전 중단·기록 복원·가방·세 칸',snapshot.moles);

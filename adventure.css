@@ -2296,3 +2296,33 @@ body:has(#ov.observing) :is(#hud,.banner,.tiptoast){visibility:hidden}
  .burrow button:not(.moleSlot){min-height:0;padding:.32em .63em}
 }
 .burrowGuide{position:absolute;right:12%;top:24%;max-width:23%;font-size:.97em;pointer-events:none;text-align:center;word-break:keep-all;line-height:1.3;border-radius:.86em;padding:.58em .9em;background:#163544ed;color:#fff3b7;box-shadow:0 2px 0 #ae522e;border:2px solid #ffde8a}
+
+/* 수달이가 놀러 온 날 */
+#ov>.playOverlay:has(.otterVisit){background:#112d30;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden;grid-template:1fr/1fr}
+.playStage.otterVisit{width:min(100%,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 1.85),1440px);font-size:clamp(13px,min(3.55dvh,2.35vw),27px);aspect-ratio:1000/540;background:#103e43;overflow:hidden;box-shadow:0 0 50px #061d25}
+.otterVisit canvas{width:100%;height:100%}
+.otterVisit :is(header,footer){position:absolute;display:flex;flex-flow:row nowrap;align-items:center;gap:.6em;height:14%;min-height:0;padding:0 3%;background:linear-gradient(#194847fa,#10383dfa);box-shadow:0 0 0 3px #efc384,0 6px 12px #3314254f}
+.otterVisit footer{bottom:0;height:16%}
+.otterVisit header span,.otterVisit .playPrompt{flex:1 1 auto;line-height:1.2;min-height:0;text-align:center;order:0}
+.otterVisit header span{font-size:1.22em}
+.otterVisit button,.otterVisit .playAction{min-width:4em;padding:.32em .8em;font-size:1.04em;min-height:min(44px,11.6vh)}
+.otterVisit [data-water]{background:#b0f4e5;box-shadow:0 3px 0 #1d6b63,inset 0 -4px 0 #65c9c9}
+.guestHearts{position:absolute;inset:0;pointer-events:none}
+.guestHearts i{position:absolute;top:45%;font:normal 2.2em sans-serif;opacity:0;color:#ff5067;text-shadow:0 2px 0 white,0 3px 3px #78351b70;animation:guestLove 1.3s ease-out}
+@keyframes guestLove{0%{opacity:0;transform:scale(.3)}25%{opacity:1}100%{opacity:0;transform:translateY(-220%) scale(1.4)}}
+@media(max-aspect-ratio:13/10){
+ .otterVisit :is(header,footer){gap:.24em;padding:0 1.3%}
+ .otterVisit button,.otterVisit .playAction{padding:.1em .48em;min-height:82%;min-width:3em;font-size:.91em}
+ .otterVisit .playPrompt{font-size:.93em}
+ .otterVisit header span{font-size:1em}
+}
+@media(max-width:580px) and (max-aspect-ratio:1/1){
+ .playStage.otterVisit{aspect-ratio:auto;overflow:visible;font-size:clamp(14px,4vw,18px)}
+ .otterVisit canvas{height:auto;aspect-ratio:1000/540}
+ .otterVisit :is(header,footer){position:static;gap:.25em;padding:.5em;height:auto;box-shadow:none}
+ .otterVisit header{border-bottom:2px solid #efc384}
+ .otterVisit footer{border-top:2px solid #efc384;flex-wrap:wrap;justify-content:center}
+ .otterVisit .playPrompt{order:-1;flex-basis:100%;min-height:2em;font-size:1.08em}
+ .otterVisit button,.otterVisit .playAction{min-height:44px;font-size:1.02em;padding:.4em .76em}
+ .otterVisit header strong{font-size:1em}
+}

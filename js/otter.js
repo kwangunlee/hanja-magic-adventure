@@ -249,8 +249,8 @@
   function reedModel() { const g = new T.Group(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28, r = 0.35 + (i % 3) * 0.12; put(g, CONE(0.05, 0.9 + (i % 4) * 0.2, '#7a9a4a', null, 5), [Math.cos(a) * r, 0.45, Math.sin(a) * r], 1, [Math.sin(a) * 0.15, 0, Math.cos(a) * 0.15]); } sparkle(g, 1.3, '#d8f0ff'); return g; }
 
   function buildHome(s, E) {
-    homeTub = new T.Group(); put(homeTub, CYL(0.85, 0.75, 0.42, '#6ab0e0', { roughness: 0.4 }), [0, 0.21, 0]); put(homeTub, CYL(0.76, 0.76, 0.02, '#bfe8ff', { roughness: 0.1, transparent: true, opacity: 0.85 }), [0, 0.4, 0]); homeTub.position.set(-4.6, 0, 7.6); s.add(homeTub);
-    homeOt = W().otterModel(); homeOt.position.set(-4.6, 0.32, 7.6); homeOt.userData.h = 0.55; s.add(homeOt);
+    const place = OTTER_HOUSE.build(s);
+    homeTub = place.tub; homeOt = place.otter;
     E.ents.push({ kind: 'otterhome', id: 'otterhome', x: -4.6, z: 7.6, r: 2.0, obj: homeTub });
     setTimeout(() => { const g = G(); if (!g || g.E.area.id !== 'home' || !window.FAM) return; const by = id => g.E.ents.find(e => e.id === id);
       [['mom', '어머나, 수달이 손님이 왔네!'], ['sib', '우와! 수달이다!! 나랑 놀자!'], ['dad', '수달은 귀한 손님이란다. 아침엔 꼭 관평천에 데려다주렴.'], ['baby', '다아! 다아!']].forEach(([id, line], i) => setTimeout(() => { const en = by(id); if (en) window.FAM.barkAt(en, line); }, i * 1400)); }, 1200);
@@ -286,13 +286,11 @@
     gain(12); await showLevels(); g.save(); g.refreshArea();
   }
   async function homeMenu() {
-    const g = G(), td = today();
+    const td = today();
     const v = await choose('수달이가 대야에서 첨벙첨벙 놀고 있어요. 밤에 침대에서 자면 옆에서 자요.', [{ t: '같이 놀기', v: 1, c: 'gold' }]);
     if (v === 'greet') { await greet({obj:homeOt}); await showLevels(); return; }
     if (v !== 1) return;
-    homeRoll = 3.5; window.FAM && window.FAM.barkAt({ obj: homeOt }, '첨벙첨벙!');
-    await g.run([['narr', pick(['수달이가 대야에서 데굴데굴 구르며 물을 튀겨요!', '수달이가 조약돌을 가지고 저글링을 해요. 수달은 돌멩이 놀이를 좋아한대요!', '동생이 “나도! 나도!” 하며 박수를 쳐요.'])]]);
-    if (!td.play) { td.play = 1; gain(2); }
+    if (await OTTER_HOUSE.play() && !td.play) { td.play = 1; gain(2); await showLevels(); }
   }
   async function morning() {
     const g = G(), S = g.S, o = st(); o.home = false; o.follow = false;
@@ -303,16 +301,14 @@
   }
 
   // ---------- 매 장면 ----------
-  let lastDay = 0, homeRoll = 0, pendingMorning = false;
+  let lastDay = 0, pendingMorning = false;
   function tick(dt, t) {
     const g = G(); if (!g || AUTO || !g.E.hero) return; const S = g.S, o = st(), E = g.E, h = E.hero.position;
     if (lastDay && S.day !== lastDay && S.area === 'home' && o.home) pendingMorning = true;
     lastDay = S.day;
     if (pendingMorning && !g.depth && !E.frozen) { pendingMorning = false; morning(); }
     E.ents.forEach(en => { const sp = en.obj && en.obj.userData && en.obj.userData.spark; if (sp && /ottergift|babyotter|otrash/.test(en.kind)) { sp.position.y = (en.kind === 'babyotter' ? 1.3 : en.kind === 'otrash' ? 1.05 : 0.65) + Math.sin(t * 3 + en.x) * 0.1; sp.rotation.y = t * 2; } });
-    if (homeOt) { const u = homeOt.userData; u.paws.forEach(p => p.visible = homeRoll > 0); if (homeRoll > 0) { homeRoll -= dt; u.b.rotation.z = Math.sin(t * 3) * 1.4; } else { u.b.rotation.z = 0; u.b.rotation.x = -0.2 + Math.sin(t * 1.3) * 0.1; homeOt.rotation.y += dt * 0.4; } homeOt.position.y = 0.3 + Math.sin(t * 2) * 0.03; u.tail.rotation.y = Math.sin(t * 4) * 0.3;
-      if (u.tip) M.otterArt.animate(u, homeRoll > 0 ? 'roll' : 'tub', dt, t);
-    }
+    if (homeOt) OTTER_HOUSE.tick(homeOt, homeTub, dt, t, h);
     if (g.E.area.id !== 'gp') return;
     const en = otterEn();
     // 아기 수달: 밤에만 부스럭 / 찾은 뒤에는 따라온다

@@ -205,16 +205,20 @@
   }
 
   // 한 번에 한 곳만 안내한다. 도착 전에는 기존 조이스틱·멈춤으로 중단할 수 있다.
-  function guide(req) {
+  function guide(req, baby = false) {
     const g = G(), E = g.E;
     if (E.area?.id !== 'gp' || E.frozen || g.depth || window.ENGINE.mode !== 'explore') return;
     const h = E.hero.position, dist = e => Math.hypot(e.x-h.x, e.z-h.z);
-    const target = E.ents.filter(e => !req ? e.kind === 'otrash' :
+    if (baby && g.S.time >= 300 && g.S.time < 1140) {
+      g.banner('아기 수달은 밤에 나와요', '저녁 7시부터 새벽 5시 전까지 이 버튼을 눌러 봐요.', 2400);
+      return;
+    }
+    const target = E.ents.filter(e => baby ? e.kind === 'babyotter' && !e.hidden : !req ? e.kind === 'otrash' :
       req.left ? e.kind === 'trash' && e.req === req : e.kind === 'npc' && e.id === req.giver)
       .sort((a,b) => dist(a)-dist(b))[0];
     if (!target) return;
     document.getElementById('quest').open = false;
-    const label = target.kind === 'npc' ? '보고' : req ? '쓰레기' : '윗물';
+    const label = baby ? '갈대숲' : target.kind === 'npc' ? '보고' : req ? '쓰레기' : '윗물';
     E.target = {x:target.x, z:target.z, ent:target, guide:true, label};
     g.AU.play('click');
   }
@@ -223,18 +227,20 @@
     box.replaceChildren();
     if (S.area !== 'gp' || S.night) return;
     const tasks = (S.town?.reqs || []).filter(activeCleanup);
-    function add(req, label) {
+    function add(req, label, baby = false) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.giver = req ? req.giver : 'otter';
       btn.textContent = label;
-      btn.onclick = () => guide(req);
+      btn.onclick = () => guide(req, baby);
       box.appendChild(btn);
     }
     for (const r of tasks) {
       const prefix = tasks.length > 1 ? (r.giver === 'guard' ? '경비 · ' : '지킴이 · ') : '';
       add(r, r.left ? `${prefix}쓰레기 찾기 ${5-r.left}/5` : `${nameOf(r.giver)}께 가기`);
     }
+    if (S.flags.otter_m1 && !S.flags.baby_found && !S.flags.otter_m1_done)
+      add(null, '아기 수달 찾기', true);
     if (S.flags.otter_m2 && !S.flags.otter_m2_clean && G().E.ents.some(e => e.kind === 'otrash'))
       add(null, `윗물 쓰레기 찾기 ${S.otter.trash.length}/6`);
   }

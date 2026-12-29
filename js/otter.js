@@ -182,10 +182,10 @@
     if (!f.otter_m1) {
       await g.run([['say', 'sudal', '저기… 부탁이 하나 있어.', 'sad'], ['say', 'sudal', '우리 아기가 어젯밤부터 안 보여. 아직 헤엄을 잘 못 치는데…'], ['say', 'sudal', '밤이 되면 물가 갈대숲 어딘가에서 부스럭 소리가 날 거야. 찾아 줄 수 있니?']]);
       const v = await g.ask('<p class="reqcard"><b>수달이의 부탁</b>밤에 갈대숲에서 아기 수달 찾기</p>', [{ t: '내가 찾아 줄게!', v: 1, c: 'red' }, { t: '조금 이따가', v: 0 }]);
-      if (v) { S.flags.otter_m1 = 1; o.baby = Math.floor(Math.random() * 3); g.save(); await g.run([['say', 'sudal', '고마워! 밤에, 부스럭 소리를 잘 들어 봐.']]); g.refreshArea(); }
+      if (v) { S.flags.otter_m1 = 1; o.baby = Math.floor(Math.random() * 3); g.save(); await g.run([['say', 'sudal', '고마워! 저녁 7시가 되면 왼쪽 위에 있는 ‘아기 수달 찾기’를 눌러 봐.']]); g.refreshArea(); }
       return;
     }
-    if (!f.otter_m1_done) { await g.run([['say', 'sudal', f.baby_found ? '아가야! 이리 와!' : '아기는 밤에 갈대숲 어딘가에 숨어 있을 거야. 부스럭 소리를 잘 들어 봐!']]); return; }
+    if (!f.otter_m1_done) { await g.run([['say', 'sudal', f.baby_found ? '아가야! 이리 와!' : '관평천 갈대숲에 숨어 있어. 저녁 7시부터 새벽 5시 전까지 ‘아기 수달 찾기’를 눌러 봐!']]); return; }
     if (!f.otter_m2) {
       await g.run([['say', 'sudal', '아기를 찾아 줘서 다시 한번 고마워!', 'happy'], ['say', 'sudal', '그런데 요즘 윗물에 쓰레기가 자꾸 떠내려와. 물이 더러워지면 물고기들이 떠나 버려.'], ['say', 'sudal', '관평천 윗물의 쓰레기 여섯 개를 같이 주워 줄래? 왼쪽 위 ‘윗물 쓰레기 찾기’를 누르고 하늘색 고리를 찾아봐!']]);
       const v = await g.ask('<p class="reqcard"><b>수달이의 부탁</b>관평천 윗물 쓰레기 6개 줍기</p>', [{ t: '좋아, 깨끗하게!', v: 1, c: 'red' }, { t: '조금 이따가', v: 0 }]);
@@ -346,7 +346,7 @@
   const quests = [
     { id: 'h_gift', title: '히든 미션 · 수달이의 선물', giver: '수달', req: 'fr3', steps: [{ t: '수달이가 자주 오르는 바위 근처 물가를 살펴보자', done: 'otter_gift', at: { gp: [98.6, -1.5] } }] },
     { id: 'h_word', title: '히든 미션 · 물의 말', giver: '하천 지킴이', req: 'fr4_told', steps: [{ t: '수달이 앞에서 물 수(水) 자를 써 주자', done: 'otter_talk' }] },
-    { id: 'o_baby', title: '수달이의 부탁 · 아기 수달', giver: '수달이', req: 'otter_m1', steps: [{ t: '밤에 갈대숲에서 부스럭 소리를 찾자', done: 'baby_found' }, { t: '아기 수달을 수달이에게 데려다주자', done: 'otter_m1_done' }] },
+    { id: 'o_baby', title: '수달이의 부탁 · 아기 수달', giver: '수달이', req: 'otter_m1', steps: [{ t: '저녁 7시~새벽 5시 · ‘아기 수달 찾기’를 누르자', done: 'baby_found' }, { t: '아기 수달을 수달이에게 데려다주자', done: 'otter_m1_done' }] },
     { id: 'o_clean', title: '수달이의 부탁 · 맑은 윗물', giver: '수달이', req: 'otter_m2', steps: [{ t: '관평천 윗물의 하늘색 고리에서 쓰레기 6개를 줍자', done: 'otter_m2_clean', at: { gp: [80, 62] } }, { t: '수달이에게 알려 주자', done: 'otter_m2_done' }] },
     { id: 'o_gold', title: '수달이의 부탁 · 황금 잉어', giver: '수달이', req: 'otter_m3', steps: [{ t: '황금 잉어를 낚아 수달이에게 보여 주자', done: 'otter_m3_done' }] },
     { id: 'h_home', title: '히든 미션 · 수달이와 하룻밤', giver: '수달이', req: 'fr5_told', steps: [{ t: '수달이에게 “같이 가자” 하고 우리 집에 가자', done: 'otter_visit', at: { gp: [36.5, 18.6] } }, { t: '수달이와 함께 밤에 잠을 자자', done: 'otter_night', at: { home: [-11.9, -6.4] } }] }

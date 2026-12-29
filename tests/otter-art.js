@@ -31,7 +31,7 @@ for (const fps of [20,60,120]) {
       hidden ||= en.hidden && !en.obj.visible;
     }
     assert.ok(hidden);
-    assert.ok(frames*dt >= (flee?4.5:2.2) && frames*dt <= (flee?4.5:3.4)+dt+.001);
+    assert.ok(frames*dt >= (flee?2.8:2.2) && frames*dt <= (flee?2.8:3.4)+dt+.001);
     tick(dt,frames*dt+dt);
     assert.equal(en.w.st,'look');
     assert.ok(!en.hidden && en.obj.visible && !en.w.under);

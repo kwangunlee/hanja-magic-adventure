@@ -85,7 +85,10 @@
   // ---------- 수달 메뉴 ----------
   function nextHint() {
     const S = G().S, o = st(), f = S.flags;
-    if (o.lv < 2) return '하루 한 번 인사하고 사진을 찍어 봐요. 놀라도 하트는 그대로예요.';
+    if (!f.got_camera && !f.otter_done) return '멀리서 살짝 인사해요. 하천 지킴이 선생님께 관찰 카메라를 빌려요.';
+    if (!f.otter_photo) return '사진을 찍은 뒤부터 인사하면 하트 점수를 받아요.';
+    if (!f.otter_done) return '찍은 사진을 하천 지킴이 선생님께 보여 드려요.';
+    if (o.lv < 2) return '사진을 찍어도 친해져요. 놀라도 하트는 그대로예요.';
     if (!f.fr2_told) return '하천 지킴이 선생님께 가 보세요. 수달이에 대해 알려 주실 거예요.';
     if (o.lv < 4) return '관평천 물고기를 하루 두 마리까지 줄 수 있어요. 사람 음식은 절대 안 돼요!';
     if (!f.fr4_told) return '하천 지킴이 선생님이 비밀을 알려 주신대요.';
@@ -93,21 +96,44 @@
     if (o.lv < 5) return '수달이의 부탁을 들어주면 더 친해져요.';
     return '수달이와 같이 다닐 수 있어요. 집에 하룻밤 놀러 가도 돼요!';
   }
+  const greeting = { t: '인사하기', v: 'greet', c: 'red' };
+  // 인사는 언제나 가능하다. 게임 속 하루에 한 번만 친밀도 점수를 준다.
+  function greetingHint() {
+    const o = st();
+    if (!G().S.flags.otter_photo || o.heart >= 100) return '';
+    return today().greet ? '오늘 인사 보상은 받았어요. 또 인사해도 좋아요!' :
+      '오늘 첫 인사로 친밀도 +' + Math.min(5, 100 - o.heart) + '점';
+  }
+  async function choose(hint, opts) {
+    const g = G(), E = g.E, wasFrozen = E.frozen;
+    E.frozen = true;
+    E.target = E.stick = null;
+    E.vx = E.vz = 0;
+    const bonus = greetingHint();
+    try {
+      return await g.ask(`<h2>수달이 <span>${hearts()}</span></h2>
+        <p class="note">${esc(hint)}</p>${bonus ? '<p class="greetBonus">' + bonus + '</p>' : ''}`,
+        [greeting, ...opts, { t: '그만', v: 0 }], 'otterMeet');
+    } finally { E.frozen = wasFrozen || g.depth > 0; }
+  }
   async function menu(en) {
-    const g = G(), S = g.S, o = st(), td = today(), f = S.flags;
+    const g = G(), S = g.S, o = st(), f = S.flags;
     if (AUTO) return W().photo(en);
-    const opts = [{ t: '📷 사진 찍기', v: 'photo' }];
-    const doll=S.bag?.find(it=>BAG_ACTIONS.canGiftOtter(S,it));
-    if(doll)opts.push({t:'수달이 인형 선물하기 ♥',v:'plush',c:'gold'});
-    if (!td.greet) opts.push({ t: '👋 인사하기', v: 'greet' });
-    if (o.lv >= 2 && f.fr2_told) opts.push({ t: '🐟 물고기 주기', v: 'feed' });
-    if (o.lv >= 4 && f.fr4_told && !f.otter_talk) opts.push({ t: '水 물 수 자 써 주기', v: 'word', c: 'gold' });
-    if (f.otter_talk) opts.push({ t: '💬 이야기하기', v: 'talk', c: 'gold' });
-    if (f.otter_talk && o.lv >= 5) opts.push(o.follow ? { t: '🌊 여기서 기다려', v: 'stay' } : { t: '🏠 같이 가자', v: 'come', c: 'red' });
-    opts.push({ t: '그만', v: 0 });
-    const progress = o.lv < 5 ? '다음 하트까지 ' + (LV[o.lv+1] - o.heart) + '점 · ' : '';
-    const v = await g.ask(`<p style="font-size:24px"><b>${name()}</b> <span style="color:#ff5a7a">${hearts()}</span></p><p class="note">${progress}${esc(nextHint())}</p>`, opts);
+    const opts = [];
+    if (f.got_camera || f.otter_done) opts.push({ t: '사진 찍기', v: 'photo' });
+    else opts.push({ t: '살펴보기', v: 'observe' });
+    const doll = f.otter_done && S.bag?.find(it => BAG_ACTIONS.canGiftOtter(S,it));
+    if (doll) opts.push({t:'수달이 인형 선물하기 ♥',v:'plush',c:'gold'});
+    if (f.otter_done) {
+      if (o.lv >= 2 && f.fr2_told) opts.push({ t: '물고기 주기', v: 'feed' });
+      if (o.lv >= 4 && f.fr4_told && !f.otter_talk) opts.push({ t: '水 물 수 자 써 주기', v: 'word', c: 'gold' });
+      if (f.otter_talk) opts.push({ t: '이야기하기', v: 'talk', c: 'gold' });
+      if (f.otter_talk && o.lv >= 5) opts.push(o.follow ? { t: '여기서 기다려', v: 'stay' } : { t: '같이 가자', v: 'come', c: 'red' });
+    }
+    const progress = f.otter_photo && o.lv < 5 ? '다음 하트까지 ' + (LV[o.lv+1] - o.heart) + '점 · ' : '';
+    const v = await choose(progress + nextHint(), opts);
     if (v === 'photo') { await W().photo(en); }
+    else if (v === 'observe') await g.run([['focus', en.x, en.z], ['narr', W().WILD.otter.desc], ['focus']]);
     else if(v==='plush')await BAG_ACTIONS.offerOtter(S,doll);
     else if (v === 'greet') await greet(en);
     else if (v === 'feed') await feed(en);
@@ -119,13 +145,16 @@
   }
   function stay(en) { const o = st(); o.follow = false; if (!en) return; const w = en.w, wl = W(), sv = wl.sOf(en.x, en.z); w.s = wl.surfaceS(sv); w.lat=0;w.rock=null;w.forceEat=false; const p = wl.at(w.s, 0); en.x = p.x; en.z = p.z; w.st = 'look'; w.t = 2; w.look = 2; w.under = false; w.y = -0.07; wl.spawnWake(en.x, en.z, 1.4); }
   async function greet(en) {
-    const g = G(), td = today(); td.greet = 1; const w = en.w;
-    if (w.st === 'swim' || w.st === 'look') { w.st = 'look'; w.t = 2.4; w.look = 2.4; }
+    const g = G(), td = today(), w = en.w;
+    if (w && (w.st === 'swim' || w.st === 'look')) { w.st = 'look'; w.t = 2.4; w.look = 2.4; }
     window.FAM && window.FAM.barkAt(en, pick(['끼익!', '꾸르륵~', '킁킁!', '끽끽!']));
     en.obj.userData.greeting=2.2;
-    W().spawnWake(en.x,en.z,1.2);
+    if (w) W().spawnWake(en.x,en.z,1.2);
     g.AU.play('leaf');
-    gain(5);
+    if (g.S.flags.otter_photo && !td.greet) {
+      td.greet = 1;
+      gain(5);
+    }
   }
   async function feed(en) {
     const g = G(), S = g.S, td = today(), L = window.LIFE_DATA;
@@ -258,7 +287,8 @@
   }
   async function homeMenu() {
     const g = G(), td = today();
-    const v = await g.ask(`<p style="font-size:22px"><b>수달이</b> <span style="color:#ff5a7a">${hearts()}</span></p><p class="note">수달이가 물놀이 대야에서 첨벙첨벙 놀고 있어요. 밤에 침대에서 자면 수달이도 옆에서 자요.</p>`, [{ t: '같이 놀기', v: 1, c: 'red' }, { t: '그만', v: 0 }]);
+    const v = await choose('수달이가 대야에서 첨벙첨벙 놀고 있어요. 밤에 침대에서 자면 옆에서 자요.', [{ t: '같이 놀기', v: 1, c: 'gold' }]);
+    if (v === 'greet') { await greet({obj:homeOt}); await showLevels(); return; }
     if (v !== 1) return;
     homeRoll = 3.5; window.FAM && window.FAM.barkAt({ obj: homeOt }, '첨벙첨벙!');
     await g.run([['narr', pick(['수달이가 대야에서 데굴데굴 구르며 물을 튀겨요!', '수달이가 조약돌을 가지고 저글링을 해요. 수달은 돌멩이 놀이를 좋아한대요!', '동생이 “나도! 나도!” 하며 박수를 쳐요.'])]]);

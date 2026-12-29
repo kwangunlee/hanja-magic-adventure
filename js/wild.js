@@ -543,8 +543,9 @@
 
   // ---------- 머리 위 표시: 두리번(👀)과 놀람 정도 ----------
   function tagTick(E) {
+    if (typeof document === 'undefined') return;
     const ot = A.find(a => a.id === 'otter'); const g = G();
-    const show = E.area===area && ot && !ot.hidden && ot.obj.visible && Math.hypot(E.hero.position.x - ot.x, E.hero.position.z - ot.z) < 18 && !g.depth && !E.camLook && g.S.flags.got_camera;
+    const show = E.area===area && ot && !ot.hidden && ot.obj.visible && Math.hypot(E.hero.position.x - ot.x, E.hero.position.z - ot.z) < 18 && !g.depth && !E.camLook;
     if (!show) { if (tagEl) tagEl.hidden = true; return; }
     if (!tagEl) {
       tagEl = document.createElement('div'); tagEl.className = 'wtag';
@@ -569,8 +570,8 @@
     tagEl.hidden = false;
     const activity = w.alarm>.45?'잠깐 멈춰요':w.safeTime>0?'안심했어요':looking ? '두리번' : w.st === 'eat' ? '냠냠' : w.st === 'roll' ? '데굴데굴' : w.st === 'hunt' ? '물고기 사냥' : w.st==='carry'?'돌 옮기기':'';
     const button=tagEl.querySelector('.we');
-    button.disabled=!g.S.flags.otter_done || E.frozen || Math.hypot(E.hero.position.x-ot.x,E.hero.position.z-ot.z)>ot.r;
-    const label=[window.OTTER?.hearts(),activity].filter(Boolean).join('  ');
+    button.disabled=E.frozen || Math.hypot(E.hero.position.x-ot.x,E.hero.position.z-ot.z)>ot.r;
+    const label=[window.OTTER?.hearts() || '수달이',activity].filter(Boolean).join('  ');
     if(button.textContent!==label)button.textContent=label;
     tagEl.classList.toggle('look', w.alarm>.45); const b = tagEl.querySelector('b'); b.style.width = Math.round(Math.min(1, w.alarm) * 100) + '%'; tagEl.querySelector('i').style.opacity = w.alarm > 0.05 ? 1 : 0;
   }
@@ -580,7 +581,7 @@
   async function interactAnimal(en) {
     const g = G(), S = g.S, info = WILD[en.id], w = ensure();
     if (!w.seen[en.id]) { w.seen[en.id] = 1; g.save(); }
-    if (en.id === 'otter' && window.OTTER && S.flags.otter_done) return window.OTTER.menu(en);
+    if (en.id === 'otter' && window.OTTER && (!AUTO || S.flags.otter_done)) return window.OTTER.menu(en);
     if (!S.flags.got_camera) {
       const c = info.name.charCodeAt(info.name.length - 1), bat = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0;
       const sc = [['focus', en.x, en.z], ['narr', `${info.name}${bat ? '이에요' : '예요'}! ${info.desc}`]];
@@ -813,7 +814,7 @@
     { t: '지킴이 선생님께 사진을 보여 드리자', done: 'otter_done', at: { gp: [81, -24] } }] }];
 
   window.ENT_FN = Object.assign(window.ENT_FN || {}, { animal: interactAnimal, track: interactTrack });
-  window.ENT_LABEL = Object.assign(window.ENT_LABEL || {}, { animal: en => en.id==='otter' && G().S.flags.otter_done ? '수달이 만나기' : `${WILD[en.id].name} ${G().S.flags.got_camera ? '사진 찍기' : '살펴보기'}`, track: () => '발자국 살펴보기' });
+  window.ENT_LABEL = Object.assign(window.ENT_LABEL || {}, { animal: en => en.id==='otter' && window.OTTER ? '수달이 만나기' : `${WILD[en.id].name} ${G().S.flags.got_camera ? '사진 찍기' : '살펴보기'}`, track: () => '발자국 살펴보기' });
 
   function hook() { const E = window.ENGINE && window.ENGINE.E; if (!E || !E.ticks) return; if (!E.ticks.includes(tick)) E.ticks.push(tick); if (!E.sceneHooks.includes(onScene)) E.sceneHooks.push(onScene); }
   hook(); setInterval(hook, 1000);

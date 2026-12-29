@@ -2245,3 +2245,16 @@ body:has(#ov.observing) :is(#hud,.banner,.tiptoast){visibility:hidden}
   .habitatView footer{bottom:max(6px,env(safe-area-inset-bottom))}
   .habRow button{min-width:60px}
 }
+
+/* 수달이는 첫 만남과 같은 날의 재방문에도 인사를 받는다. */
+#ov .otterMeet{width:min(650px,calc(100vw - 30px));text-align:center;word-break:keep-all}
+.otterMeet h2{margin:0 0 8px;font-size:24px}
+.otterMeet h2 span{color:#cd3351;letter-spacing:2px}
+.otterMeet p{margin:5px 0}
+.otterMeet .greetBonus{color:#076254;font-size:16px}
+.otterMeet .btn{min-height:44px;touch-action:manipulation}
+@media(max-height:420px),(max-width:680px){
+  #ov .otterMeet{padding:10px 14px 15px}
+  .otterMeet .row{gap:7px;margin-top:10px}
+  .otterMeet .btn{font-size:16px;padding:6px 12px}
+}

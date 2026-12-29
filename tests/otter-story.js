@@ -8,7 +8,7 @@ const OUT = 'OT/'; require('fs').mkdirSync(OUT, { recursive: true });
   await p.goto('' + (process.env.GAME_URL || 'http://127.0.0.1:8765') + '/index.html?autotest&lowgfx'); await p.waitForTimeout(2500);
   await p.click('#bNew'); await p.fill('#nm', '하람'); await p.click('#newForm button[type=submit]');
   await p.waitForFunction(() => window.__game.S.flags.p_done && !window.__game.depth && window.ENGINE.mode === 'explore', null, { timeout: 60000 });
-  await p.evaluate(() => { const S = window.__game.S; Object.assign(S.flags, { home_visit: 1, got_bag: 1 }); S.area = 'gp'; S.pos = [79, -22]; S.time = 10 * 60; S.weather = { k: 'clear', until: 1e9 }; S.saved = Date.now() + 1e6; localStorage.setItem('hanja-adventure-2', JSON.stringify(S)); });
+  await p.evaluate(() => { const S = window.__game.S; Object.assign(S.flags, { home_visit: 1, got_bag: 1 }); S.area = 'gp'; S.pos = [79, -22]; S.time = 10 * 60; S.weather = { k: 'clear', until: 1e9 }; S.saved = Date.now() + 1e6; localStorage.setItem(window.ADVENTURE_PREVIEW ? 'hanja-preview-95' : 'hanja-adventure-2', JSON.stringify(S)); });
   await p.goto('' + (process.env.GAME_URL || 'http://127.0.0.1:8765') + '/index.html?nopost'); await p.waitForTimeout(2500); await p.click('#bCont'); await p.waitForTimeout(3000);
   const through = async (max = 40) => { for (let i = 0; i < max; i++) { const ov = await p.$('#ov:not([hidden]) [data-i]'); if (ov) { await ov.click(); await p.waitForTimeout(350); continue; } if (await p.evaluate(() => !document.getElementById('dlg').hidden)) { await p.mouse.click(500, 470); await p.waitForTimeout(300); continue; } if (!(await p.evaluate(() => window.__game.depth))) break; await p.waitForTimeout(300); } };
   const info = async tag => console.log(tag, JSON.stringify(await p.evaluate(() => { const E = window.ENGINE.E, S = window.__game.S; const r = E.ents.find(e => e.id === 'ranger'); return { flags: ['otter_meet', 'got_camera', 'otter_tracks', 'otter_photo', 'otter_done'].filter(f => S.flags[f]), tracks: E.ents.filter(e => e.kind === 'track').length, ranger: r && [r.x, r.z], rangerBlocked: r ? E.boxes.some(b => r.x > b.x0 && r.x < b.x1 && r.z > b.z0 && r.z < b.z1) : null, animals: window.WILD.list().map(a => a.id + ':' + (a.hidden ? 'hid' : a.w.st) + '@' + a.x.toFixed(0) + ',' + a.z.toFixed(0)).join(' '), quest: document.getElementById('qText') ? document.getElementById('qText').textContent : '' }; })));
@@ -36,6 +36,7 @@ const OUT = 'OT/'; require('fs').mkdirSync(OUT, { recursive: true });
   await info('resurfaced');
   // 사진 찍기
   await p.evaluate(() => { const G = window.__game, E = window.ENGINE.E, o = window.WILD.list().find(a => a.id === 'otter'); o.w.t = 12; E.hero.position.set(o.x - 4, 0, o.z + 1); G.interact(o); });
+  await p.getByRole('button',{name:'사진 찍기',exact:true}).click();
   await p.waitForSelector('.vfind', { timeout: 8000 }); await p.waitForTimeout(2500); await p.screenshot({ path: OUT + '5-viewfinder.png' });
   for (let i = 0; i < 3; i++) { if (!(await p.$('#vfS'))) break; await p.click('#vfS'); await p.waitForTimeout(1300); }
   await p.waitForTimeout(800); await p.screenshot({ path: OUT + '6-polaroid.png' }); await through(); await p.waitForTimeout(500);

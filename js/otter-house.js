@@ -217,20 +217,34 @@
 
   // 조개를 덮을 때 빛깔과 글자가 사라진다. 위치를 놓친 아이만 뜻과 글자를 차례로 볼 수 있다.
   const words=[['水','물 수'],['山','메 산'],['木','나무 목'],['月','달 월'],['日','날 일'],['土','흙 토'],['火','불 화']];
-  // 각 배열은 왼쪽·가운데·오른쪽 조개의 다음 자리. 바로 전 움직임을 그대로 되돌리지 않는다.
-  const exchanges=[[1,0,2],[0,2,1],[1,2,0],[2,0,1]];
-  const tempos=[1.02,.88,.73,.61];
-  function shuffle(level,answer){
-    const path=[[0,1,2]];
-    for(let turn=0;turn<level+2;turn++){
-      const from=path[turn],previous=path[turn-1];
-      const choices=exchanges.filter(move=>{
-        if(turn===0&&level===0&&move[answer]===answer)return false;
-        return !previous||from.some((slot,i)=>move[slot]!==previous[i]);
+  const stages=[
+    {size:4,turns:4,beat:.84},
+    {size:4,turns:5,beat:.72},
+    {size:5,turns:6,beat:.64},
+    {size:5,turns:8,beat:.57}
+  ];
+  // 이웃한 두 쌍이 동시에 바뀌거나, 나란한 세 개가 한 칸씩 돌아간다.
+  // 배열은 각 조개의 도착 자리다. 두 자리 건너갈 때는 위로 띄운다.
+  const exchanges={
+    4:[[1,0,3,2],[1,2,0,3],[2,0,1,3],[0,2,3,1],[0,3,1,2]],
+    5:[[1,0,3,2,4],[1,0,2,4,3],[0,2,1,4,3],
+       [1,2,0,3,4],[2,0,1,3,4],[0,2,3,1,4],[0,3,1,2,4],[0,1,3,4,2],[0,1,4,2,3]]
+  };
+  function shuffle({size,turns},answer){
+    const path=[Array.from({length:size},(_,i)=>i)];
+    let idle=0,paired=false;
+    for(let turn=0;turn<turns;turn++){
+      const from=path[turn],previous=path[turn-1],slot=from[answer];
+      const choices=exchanges[size].filter(move=>{
+        // 돌이 든 조개는 첫 번째부터 움직이고 연속으로 쉬지 않는다.
+        if(move[slot]===slot&&(!turn||previous[answer]===slot||idle>=Math.floor(turns/3)))return false;
+        if(!paired&&turn===turns-1&&move.some((v,i)=>Math.abs(v-i)===2))return false;
+        return !previous||from.some((v,i)=>move[v]!==previous[i]);
       });
       const step=choices[Math.floor(Math.random()*choices.length)];
-      const to=from.map(slot=>step[slot]);
-      path.push(to);
+      if(step[slot]===slot)idle++;
+      if(step.every((v,i)=>Math.abs(v-i)<2))paired=true;
+      path.push(from.map(v=>step[v]));
     }
     return path;
   }
@@ -248,7 +262,7 @@
       c.fillText(ch,72,78);
     }),transparent:true,depthWrite:false}));
     const pearl=new T.Color('#ffd3a1');
-    const cups=['#f48775','#84cfc8','#c09ae7'].map((col,i)=>{
+    const cups=['#f48775','#84cfc8','#c09ae7','#efb743','#88b4fb'].map((col,i)=>{
       const shell=group(p,0,0,0),shade=shadow(p,0,-.044,0,.95,.62);
       const paint=material(col),color=paint.color.clone();
       ball(shell,paint,0,.027,0,.346,.121,.263);
@@ -263,19 +277,26 @@
       return {shell,letter,shade,jewel,paint,color};
     });
     p.visible=false;
-    let answer,selected,chars,path,tempo,showHint;
-    const x=i=>(i-1)*.88;
+    let answer,selected,chars,path,tempo,showHint,size,scale;
+    const x=i=>(i-(size-1)/2)*.88;
     function start(level,replay){
       p.visible=true;selected=-1;showHint=false;
+      const stage=stages[level];
+      size=stage.size;
+      scale=size===4?.86:.71;
+      p.scale.setScalar(scale);
       if(!replay){
-        answer=Math.floor(Math.random()*3);
-        path=shuffle(level,answer);
+        answer=Math.floor(Math.random()*size);
+        path=shuffle(stage,answer);
         // 매번 글자와 색의 조합도 바뀐다.
         const deck=words.map((_,i)=>i);
-        chars=cups.map(()=>deck.splice(Math.floor(Math.random()*deck.length),1)[0]);
-        cups.forEach(({letter},i)=>{letter.material=labels[chars[i]]});
+        chars=Array.from({length:size},()=>deck.splice(Math.floor(Math.random()*deck.length),1)[0]);
+        cups.forEach(({letter,shell,shade},i)=>{
+          shell.visible=shade.visible=i<size;
+          if(i<size)letter.material=labels[chars[i]];
+        });
       }
-      tempo=tempos[level]*(replay?1.25:1);
+      tempo=stage.beat*(replay?1.35:1);
       stone.position.x=x(answer);
       draw(0,0);
     }
@@ -284,13 +305,14 @@
       const turn=Math.min(path.length-2,Math.floor(progress));
       const from=path[turn],to=path[turn+1];
       const f=clamp((progress-turn)/.94),eased=.5-.5*cos(pi*f);
-      // 가운데 조개를 놓고 양 끝이 가로지르면 세 개가 포개지므로 양옆 교환 또는 세 자리 회전만 쓴다.
+      // 같은 순간에 교차하는 두 쌍도 각각 위아래로 비껴간다.
       const flying=from.findIndex((slot,i)=>Math.abs(to[i]-slot)===2);
       const reveal=showHint||selected>=0;
       const closed=reveal?0:clamp((age-1.06)/.49);
       stone.visible=age<1.66||selected===answer;
       if(selected===answer)stone.position.x=x(to[answer]);
       cups.forEach(({shell,shade,letter,jewel,paint,color},i)=>{
+        if(i>=size)return;
         const shift=to[i]-from[i];
         const arc=shift?sin(pi*f):0;
         // 두 조개가 교차할 때는 한 조개만 높이 띄우고, 회전 때는 가장 멀리 가는 조개가 위로 지나간다.
@@ -310,10 +332,14 @@
     }
     function select(slot){selected=path[path.length-1].indexOf(slot);return selected===answer}
     function slotAt(px,py){
-      return [0,1,2].findIndex(i=>{
-        const [cx,cy]=a.project(a.vec(x(i),.22,p.position.z+.12));
-        return Math.hypot((px-cx)/104,(py-cy)/82)<1;
-      });
+      // 실제 렌더링 위치 중 가장 가까운 조개로 판정한다. 작은 화면에서도 세로로 넉넉하게 받는다.
+      let nearest=-1,distance=1;
+      for(let i=0;i<size;i++){
+        const [cx,cy]=a.project(a.vec(x(i)*scale,p.position.y+.16*scale,p.position.z+.12*scale));
+        const d=Math.hypot((px-cx)/(120*scale),(py-cy)/75);
+        if(d<distance){nearest=i;distance=d}
+      }
+      return nearest;
     }
     return {p,start,draw,select,slotAt,reveal:()=>{showHint=true},hint:()=>words[chars[answer]],letter:()=>words[chars[selected]]};
   }
@@ -371,7 +397,7 @@
         say('이번엔 내 차례!','수달이가 따라 해요');
       }
     }
-    const stageName=()=> (level+1)+'단계 · '+(level+2)+'번 섞기';
+    const stageName=()=> (level+1)+'단계 · '+stages[level].turns+'번 섞기';
     function hideStone(replay=false){
       clear();hints=0;replayed=replay;
       game.start(level,replay);shuffleAt=clock;state('hide');g.AU.play('click');
@@ -390,7 +416,7 @@
       if(game.select(slot)){
         const [ch,word]=game.hint();
         const stars=hints?'★':replayed?'★★':'★★★';
-        const last=level===tempos.length-1;
+        const last=level===stages.length-1;
         const perfect=!hints&&!replayed;
         state('found');love();u.greeting=2.2;g.AU.play('learn');
         const feedback=perfect?(last?'마지막 단계 성공!':'한 번에 찾았다!'):'한 번에 찾으면 별 세 개!';
@@ -423,6 +449,11 @@
       tapWater(p.x/scale,p.z/scale);
     }
     hold(cv,touch,()=>{drag=false});
+    listen(window,'keydown',e=>{
+      if(mode!=='choose'||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+      const digit=/^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+      if(digit&&Number(digit[1])<=stages[level].size)pick(Number(digit[1])-1);
+    });
     listen(cv,'pointermove',e=>{
       if(clock-lastPat<.32||!drag||nap>=3||mode!=='nap'||!e.isPrimary)return;
       const [x,y]=point(e),[hx,hy]=a.project(u.head.getWorldPosition(a.vec()));
@@ -439,7 +470,9 @@
         if((code==='Enter'||code==='Space')&&[btn,petButton,waterButton].includes(focus)){focus.click();return}
         const i=code==='ArrowLeft'?0:code==='ArrowRight'?2:1;
         if(game.p.visible){
-          if(mode==='found')hideStone();else pick(i);
+          if(mode==='found'){hideStone();return}
+          const last=stages[level].size-1;
+          pick(i===0?0:i===2?last:Math.round(last/2));
         }else if(code==='Space'||code==='Enter')mode==='nap'&&nap>=3?wake():pat();
         else tapWater(i-1,.67);
       },

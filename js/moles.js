@@ -3,9 +3,9 @@
   const T=THREE,M=MODELS,{put,mat,geo,batchDollParts:batch}=M;
   const {clamp,ease}=PLAY;
   const difficulties=[
-    {title:'천천히',interval:1.18,stay:1.72,max:2,between:[2,5]},
-    {title:'보통',interval:.94,stay:1.23,max:2,between:[2,4]},
-    {title:'도전',interval:.68,stay:.97,max:3,between:[1,3]}
+    {title:'천천히',interval:1.18,stay:1.72,minStay:1.06,max:2,between:[2,5]},
+    {title:'보통',interval:.94,stay:1.23,minStay:.83,max:2,between:[2,4]},
+    {title:'도전',interval:.68,stay:.97,minStay:.67,max:3,between:[1,3]}
   ];
   const duration=25, dailyMax=6;
 
@@ -17,6 +17,7 @@
     const range=(a,b)=>a+(b-a)*Math.random();
     const roll=(a,b)=>Math.floor(range(a,b+1));
     let singles=roll(2,3),crown=roll(4,6),previous=[],quick=false;
+    let untilBrief=roll(1,2);
     return (holes,run)=>{
       const pair=singles===0, n=pair?2:1;
       const up=holes.filter(h=>h.up);
@@ -26,18 +27,26 @@
       const stay=level.stay*(1-.16*run/duration)*(1-.17*boost);
       const batch=[];
       const royalFree=!up.some(h=>h.royal);
+      let brief=false;
       for(let j=0;j<n;j++){
         const [hole]=pool.splice(roll(0,pool.length-1),1);
         const royal=--crown<=0&&royalFree;
         if(royal)crown=roll(4,6);
-        // 함께 올라오면 한 손으로도 두 번 누를 여유를 둔다.
-        const seconds=pair?stay*range(1,1.12)+.12+j*.19:stay*range(.82,1.16);
-        batch.push({hole,royal,seconds:seconds+(royal?.12:0)});
+        // 일반 두더지 사이에 짧게 나오는 한 마리를 섞되 첫 등장과 왕관은 보호한다.
+        if(!pair&&!royal){
+          brief=untilBrief===0;
+          untilBrief=brief?roll(1,3):untilBrief-1;
+        }
+        // 쌍은 한 손으로도 두 번 칠 수 있게 늦게 내려가는 쪽을 둔다.
+        const seconds=pair?stay*range(.94,1.10)+.12+j*.19:
+          stay*(brief?range(.62,.76):range(.82,1.12));
+        const floor=level.minStay+(pair?.18+j*.15:0);
+        batch.push({hole,royal,seconds:Math.max(floor,seconds)+(royal?.12:0)});
       }
       previous=batch.map(b=>b.hole.i);
       singles=pair?roll(...level.between):singles-1;
       // 짧은 간격을 연달아 내지 않고, 두 마리를 친 뒤에는 한 박자 쉰다.
-      const fast=!pair&&!quick&&Math.random()<.36;
+      const fast=!pair&&!brief&&!quick&&Math.random()<.36;
       const gap=pair?range(1.38,1.78):fast?range(.5,.74):range(.9,1.38);
       quick=fast;
       return {batch,delay:level.interval*gap*pace};

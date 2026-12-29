@@ -52,12 +52,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     await state('cheer');
     await tap('[data-b]');await state('hide');await state('choose');
     const title=()=>p.locator('.otterVisit header span').innerText();
-    assert.equal(await title(),'1단계 · 2번 섞기');
+    assert.equal(await title(),'1단계 · 4번 섞기');
     // 틀리면 같은 경로를 다시 보여 준다. 바로 다른 조개를 열 수 없다.
     const find=async()=>{
       let count=0;
-      for(const x of [260,500,740]){
-        await hit(x,369);
+      for(const x of [205,402,598,795]){
+        await hit(x,384);
         await p.waitForFunction(()=>['retry','found'].includes(document.querySelector('.otterVisit canvas').dataset.state));
         count++;
         if(await p.locator('.otterVisit [data-state="found"]').count())break;
@@ -66,7 +66,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
       await state('found');return count;
     };
     const attempts=await find();
-    const next=attempts===1?'2단계 · 3번 섞기':'1단계 · 2번 섞기';
+    const next=attempts===1?'2단계 · 5번 섞기':'1단계 · 4번 섞기';
     await tap('[data-b]');await state('choose');
     assert.equal(await title(),next);
     await tap('[data-b]');

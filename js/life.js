@@ -174,9 +174,10 @@
   }
   // 한 파일 수정판의 체험 링크는 보상·결제·저장 경로를 호출하지 않는다.
   async function demo(kind){
-    if(!window.ADVENTURE_PREVIEW || !['fish','claw','bugs'].includes(kind) || !document.querySelector('#ov').hidden)return;
+    if(!window.ADVENTURE_PREVIEW || !['fish','claw','bugs','mole'].includes(kind) || !document.querySelector('#ov').hidden)return;
     const params=new URLSearchParams(location.search);
     const start=(keys,key)=>Math.max(0,keys.indexOf(params.get(key)));
+    if(kind==='mole')return MOLES.open(true);
     if(kind==='bugs'){
       for(let i=start(PLAY.beetles,'bug');;i++){
         const id=PLAY.beetles[i%PLAY.beetles.length];

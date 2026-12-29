@@ -109,6 +109,7 @@
     g.userData.anim = t => { claw.position.x = Math.sin(t * 0.7 + (o.ph || 0)) * 0.5; claw.position.z = Math.cos(t * 0.5 + (o.ph || 0)) * 0.4; };
     g.userData.box = [1.7, 1.5]; g.userData.tall = 3.0; return g;
   };
+  P.molecab = () => MOLES.cabinet();
   P.arcadecab = (o = {}) => { const g = new T.Group(), c = o.col || '#3fa8ff'; put(g, BOX(1.0, 1.8, 0.9, c), [0, 0.9, 0]); put(g, SBOX(0.8, 0.6, 0.04, '#1d1a22'), [0, 1.35, 0.46], 1, [-0.2, 0, 0]); put(g, SBOX(0.7, 0.5, 0.02, '#7cf0ff', { emissive: o.scr || '#7cf0ff', emissiveIntensity: 0.9 }), [0, 1.35, 0.48], 1, [-0.2, 0, 0]); put(g, BOX(0.9, 0.12, 0.4, '#1d1a22'), [0, 0.95, 0.55]); put(g, SPH(0.06, '#ff3b3b'), [-0.2, 1.04, 0.6]); put(g, SPH(0.06, '#ffd23f'), [0.15, 1.04, 0.6]); texMesh(g, 1.0, 0.25, textTex(o.label || 'GAME', { w: 256, h: 64, size: 40, font: 'Jua, sans-serif', weight: 400, color: '#ffffff', bg: c }), [0, 1.85, 0.465], 0.4); g.userData.box = [1.0, 0.9]; g.userData.tall = 2.2; return g; };
   P.neonfloor = (o = {}) => { const g = new T.Group(); const cols = ['#3a2a6a', '#2a3a6a', '#4a2a5a']; for (let x = 0; x < (o.nx || 10); x++) for (let z = 0; z < (o.nz || 7); z++) { const m = new T.Mesh(M.geo('tile2', () => new T.PlaneGeometry(1.96, 1.96)), mat(cols[(x + z) % 3], { roughness: 0.4, metalness: 0.2 })); m.rotation.x = -Math.PI / 2; m.position.set(-(o.nx || 10) + 1 + x * 2, 0.015, -(o.nz || 7) + 1 + z * 2); m.receiveShadow = true; g.add(m); } const glow = []; for (let i = 0; i < 6; i++) { const s2 = new T.Mesh(M.geo('tile2', () => new T.PlaneGeometry(1.96, 1.96)), new T.MeshBasicMaterial({ color: ['#ff5a8a', '#3fa8ff', '#ffd23f'][i % 3], transparent: true, opacity: 0.35, toneMapped: false })); s2.rotation.x = -Math.PI / 2; s2.position.set(-8 + i * 3, 0.02, -2 + (i % 2) * 4); g.add(s2); glow.push(s2); } g.userData.anim = t => glow.forEach((s2, i) => { s2.material.opacity = 0.2 + 0.25 * (0.5 + 0.5 * Math.sin(t * 3 + i)); }); g.userData.walk = true; return g; };
   P.neonsign = (o = {}) => { const g = new T.Group(); const l = W.label3d(o.text || '캐치팡팡', { wd: o.wd || 5, ht: o.ht || 1.1, bg: '#2a1a40', color: '#ffd23f' }); l.position.set(0, o.y || 2.4, 0.18); g.add(l); g.userData.walk = true; return g; };
@@ -290,7 +291,7 @@
       for(const [id,x] of [['forest',-7.9],['polar',4.25],['star',6.9]]){
         const mc=MACHINES[id];L.push(['clawm',x,-5.4,0,{col:mc.col,label:mc.name,set:mc.set,ph:1.1}]);
       }
-      L.push(['arcadecab', 8.8, -5.6, 0, { col: '#ff7a3a', label: '두더지', scr: '#ffd23f' }], ['coinbox', -8.6, -1.5, Math.PI / 2], ['plant', 8.8, 5.6, 0, { pot: '#ff5a8a' }]);
+      L.push(['molecab', 8.8, -5.25, 0], ['coinbox', -8.6, -1.5, Math.PI / 2], ['plant', 8.8, 5.6, 0, { pot: '#ff5a8a' }]);
       return L;
     },
     npcs: [{ id: 'owner', model: 'arcade', x: 6.0, z: 1.2, rot: -0.6, talk: [{ s: 'owner_talk' }] }],
@@ -300,6 +301,7 @@
       { id: 'm1', type: 'claw', machine: 'm1', x: -5, z: -3.9, r: 1.5, free: false, label: '친구 인형 뽑기 (동전 2)' },
       { id: 'm2', type: 'claw', machine: 'm2', x: -1.6, z: -3.9, r: 1.5, free: false, label: '친구 인형 뽑기 2 (동전 2)' },
       { id: 'm3', type: 'claw', machine: 'm3', x: 1.8, z: -3.9, r: 1.5, free: false, label: '먹방울 인형 뽑기 (동전 3)' },
+      { id: 'moles', type: 'moles', x: 8.8, z: -3.72, r: 1.56, free: false, label: '두더지 잡기 · 무료' },
       { id: 'star', type: 'claw', machine: 'star', x: 6.9, z: -3.9, r: 1.5, free: false, label: '★ 별빛 인형뽑기' }
     ],
     onEnter: [{ id: 'arcade_first', s: 'arcade_first' }]
@@ -378,7 +380,7 @@
     arcade_first: [
       ['flag', 'arcade_visit'],
       ['say', 'owner', '어서 와! 여기는 캐치팡팡 오락실이야. 인형뽑기 성공하면 동전 두 개, 먹방울 기계는 세 개야!', 'happy'],
-      ['say', 'owner', '손잡이나 화면을 끌어서 집게를 옮겨 봐. 위에서 보면 앞뒤 거리도 보여. 실패하면 동전은 그대로야!'],
+      ['say', 'owner', '손잡이나 화면을 끌어서 집게를 옮겨 봐. 위에서 보면 앞뒤 거리도 보여. 실패하면 동전은 그대로야! 오른쪽 끝 두더지 잡기는 무료야.'],
       ['say', 'butdol', '인형을 세 번 뽑으면 오른쪽 금빛 기계에서 희귀 인형에 도전할 수 있대!', 'happy']
     ],
     owner_talk: [['say', 'owner', '{ownerline}']]
@@ -388,7 +390,7 @@
     momline: S => S.energy < 60 ? '얼굴이 피곤해 보이네. 소파에서 좀 쉬었다 가렴.' : S.flags.done ? `우리 ${S.name} 덕분에 동네가 다 밝아졌대. 엄마는 네가 정말 자랑스러워.` : S.flags.c4done ? '요즘 동네 간판 글씨가 하나씩 돌아온대. 혹시 너희가 한 일이니?' : S.flags.c2done ? '관평천에 물이 다시 흐른대! 동네 사람들이 다들 좋아하더라.' : S.flags.c1done ? '빵집 화덕에 불이 다시 붙었대. 이따 빵 사 올까?' : pick(['다치지 말고 조심히 다녀오렴.', '배고프면 언제든 들어와.', '붓돌이도 밥을 먹니?']),
     dadline: S => { const n = ((S.home || {}).fish || []).length; return !S.flags.caught_fish ? '느낌표가 뜨면 꾹 눌러 봐. 줄이 팽팽해지면 잠깐 놓아 줘.' : n === 0 ? '물고기를 잡았구나! 거실 어항 앞에서 넣어 주렴.' : n < 4 ? `어항에 물고기가 ${n}마리! 조금 더 북적북적하면 좋겠다.` : `어항에 물고기가 ${n}마리나 있네. 아빠 어릴 때보다 낚시를 더 잘하는구나!`; },
     babyline: S => pick(['까꿍!', '붓돌이 또 말해 봐!', '아빠, 물고기!', '나도 갈래, 나도!', '헤헤, 인형 좋아!', S.name + ' 최고!']),
-    ownerline: S => starPass(S).passes ? '별빛권이 '+starPass(S).passes+'장 있어! 오른쪽 금빛 기계에서 수달이, 너구리, 다람쥐를 뽑아 봐.' : (S.coins || 0) < 2 ? '동전이 모자라는구나. 반짝이 잎을 모으거나 먹물 괴물을 물리치고 와!' : pick(['위에서 보면 집게랑 인형의 중심을 맞추기 좋아.', '먹방울 인형은 동전 세 개지만 엄청 귀엽단다.', '오늘 운이 좋아 보이는데?'])
+    ownerline: S => starPass(S).passes ? '별빛권이 '+starPass(S).passes+'장 있어! 오른쪽 금빛 기계에서 수달이, 너구리, 다람쥐를 뽑아 봐.' : (S.coins || 0) < 2 ? '오른쪽 끝에서 두더지 잡기를 해 봐! 다섯 마리부터 동전을 받을 수 있어.' : pick(['위에서 보면 집게랑 인형의 중심을 맞추기 좋아.', '먹방울 인형은 동전 세 개지만 엄청 귀엽단다.', '오늘 운이 좋아 보이는데?'])
   };
 
   // ---------- 곁가지 이야기 ----------

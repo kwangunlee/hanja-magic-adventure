@@ -64,7 +64,7 @@
   let slot = 1; if (!sejongTest && !drill && !nightTest && !bakeryTest) try { slot = Math.min(SLOTS, Math.max(1, +(localStorage.getItem(BASEKEY + ':cur') || 1) || 1)); } catch (e) { }
   const keyOf = n => n === 1 ? BASEKEY : BASEKEY + ':p' + n, docOf = n => n === 1 ? 'save2' : 'save2_p' + n;
   let KEY = keyOf(slot), dbApi = null, userId = null;
-  const fresh = () => ({ v: 2, ver: VERSION, name: '하람', diff: 'easy', bgm: true, sfx: true, voice: false, flags: {}, learned: [], party: [], lv: 1, xp: 0, gifts: [], met: [], foes: [], diary: [], deck: [], area: 'gp', pos: null, saved: 0, best: 0, packs: [], rides: [], ride: null, bag: [], coins: 0, energy: 100, inkBoost: 0, caught: {}, home: { fish: [], bugs: [], plush: [], slots: {}, wall: 'cream', floor: 'oak' }, time: 540, day: 1, fam: {}, cond: {}, today: {}, aiChat: true });
+  const fresh = () => ({ v: 2, ver: VERSION, name: '하람', diff: 'easy', travelPace: 'quick', bgm: true, sfx: true, voice: false, flags: {}, learned: [], party: [], lv: 1, xp: 0, gifts: [], met: [], foes: [], diary: [], deck: [], area: 'gp', pos: null, saved: 0, best: 0, packs: [], rides: [], ride: null, bag: [], coins: 0, energy: 100, inkBoost: 0, caught: {}, home: { fish: [], bugs: [], plush: [], slots: {}, wall: 'cream', floor: 'oak' }, time: 540, day: 1, fam: {}, cond: {}, today: {}, aiChat: true });
   let S = fresh(), dbDoc = null;
   const pendingWrites = new Map();
   function readSlot(n) { try { return migrate(JSON.parse(localStorage.getItem(keyOf(n)) || 'null')); } catch (e) { return null; } }
@@ -686,21 +686,25 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
   }
   async function clearObstacle(en, r) {
     const ob = en.data, o = en.obj, kind = ob.kind;
-    const sc = EN.worldToScreen(en.x, 1.5, en.z);
-    if (r && r.from) await glyphFly(ob.need, r.from, sc);
-    if (kind === 'hole') { AU.play('buff'); FX.sparkle(sc.x, sc.y, '#cfe8ff'); E.shrink = true; banner('작아졌다!', '20초 동안 작은 구멍을 지날 수 있어요', 1500); clearTimeout(clearObstacle.t); clearObstacle.t = setTimeout(() => { E.shrink = false; }, 20000); return; }
+    if (!E.ents.includes(en)) return;
+    const point = EN.interactionPoint(en), sc = EN.worldToScreen(point.x, 1.5, point.z);
+    const scene = E.scene, frozen = E.frozen;
     depth++; E.frozen = true;
-    if (kind === 'thorn') { AU.play('fire'); FX.fire(sc.x, sc.y, 1.4); }
-    if (kind === 'firewall') { AU.play('water'); FX.water(sc.x, sc.y, 1.5); }
-    if (kind === 'gap') { AU.play('buff'); (ob.need === '木' ? FX.leaves : FX.rocks)(sc.x, sc.y, 1.3); }
-    if (kind === 'boulder') { AU.play('hit'); FX.rocks(sc.x, sc.y + 40, 1); await EN.tween(0.8, k => { o.position.x = en.x + k * 4; o.rotation.z = -k * 3; o.position.y = -k * 1.5; }); }
-    if (kind === 'fog') { AU.play('wind'); FX.wind([sc.x - 80, sc.x, sc.x + 80], sc.y); }
-    if (kind === 'dark') { AU.play('crit'); FX.rays(sc.x, sc.y); flash('#fff8d0', 400); }
-    if (kind === 'gate') { AU.play('shield'); await EN.tween(0.9, k => { o.position.y = k * 4; }); }
-    if (kind === 'elevator') { AU.play('level'); FX.sparkle(sc.x, sc.y, '#bfe6ff', 30); S.flags.elev = 1; }
-    if (kind !== 'boulder' && kind !== 'gate') await EN.tween(0.5, k => { o.scale.setScalar(Math.max(0.01, 1 - k)); });
-    S.flags['ob:' + ob.id] = 1; EN.removeEnt(en);
-    depth--; E.frozen = false; save();
+    try {
+      if (r && r.from) await glyphFly(ob.need, r.from, sc);
+      if (scene !== E.scene) return;
+      if (kind === 'hole') { AU.play('buff'); FX.sparkle(sc.x, sc.y, '#cfe8ff'); E.shrink = true; banner('작아졌다!', '20초 동안 작은 구멍을 지날 수 있어요', 1500); clearTimeout(clearObstacle.t); clearObstacle.t = setTimeout(() => { E.shrink = false; }, 20000); return; }
+      if (PASSAGE.handles(kind)) await PASSAGE.open(en, point);
+      else {
+        if (kind === 'elevator') { AU.play('level'); FX.sparkle(sc.x, sc.y, '#bfe6ff', 30); S.flags.elev = 1; }
+        await EN.tween(.5, k => { o.scale.setScalar(Math.max(.01, 1 - k)); });
+      }
+      if (scene !== E.scene || !E.ents.includes(en)) return;
+      S.flags['ob:' + ob.id] = 1; EN.removeEnt(en); save();
+    } finally {
+      depth--;
+      if (scene === E.scene) E.frozen = frozen;
+    }
     if (kind === 'gap') await banner(ob.need === '木' ? '덩굴 다리가 생겼다!' : '흙길이 생겼다!', '', 1200);
     if (kind === 'elevator') await run([['narr', '엘리베이터가 위이잉 움직이기 시작했어요! 탑 앞에 구름봉으로 가는 웅덩이가 열렸어요.'], ['refresh']]);
     updateQuest();
@@ -736,7 +740,7 @@ ${spellInfo(opt.preview)}<div class="padw" style="width:${size + 8}px;height:${s
       }else if(at&&at[0]>0){
         const before=E.ents.filter(e=>e.kind==='obstacle'&&e.x<at[0]&&!S.flags['ob:'+e.id]).sort((a,b)=>a.x-b.x)[0];
         if(before){
-          const task={boulder:'바위를 밀자',gap:'길을 잇자',gate:'문을 열자',firewall:'불길을 끄자',dark:'어둠을 걷자',fog:'안개를 걷자',thorn:'가시를 치우자'};
+          const task={boulder:'바위를 깨자',gap:'길을 잇자',gate:'문을 열자',firewall:'불길을 끄자',dark:'어둠을 걷자',fog:'안개를 걷자',thorn:'가시를 치우자'};
           at=[before.x,before.z];txt=before.data.need+' · '+(task[before.data.kind]||'앞길을 열자');
         }else if(S.area==='fire')txt='동굴에서 火 잎을 되찾자';
         else if(S.area==='castle')txt='성 안에서 묵왕을 만나자';
@@ -1429,6 +1433,10 @@ ${window.LeafBook.strip(S)}
     const m = modal(`<div class="mcard" role="dialog" aria-label="설정" style="width:min(560px,100%)"><button class="btn sm mclose" type="button" id="stX">닫기</button><h2>설정</h2>
 <label class="field"><span>주인공 이름</span><input type="text" id="setName" maxlength="8" value="${esc(S.name)}" autocomplete="off"></label>
 <div class="field"><span>난이도</span><div class="seg">${[['easy', '쉬움', '따라 쓰기 · 힌트 많이'], ['normal', '보통', '따라 쓰기'], ['hard', '어려움', '안 보고 쓰기']].map(([v, t, s]) => `<label><input type="radio" name="sdf" id="sdf-${v}" value="${v}" ${S.diff === v ? 'checked' : ''}><span>${t}<small>${s}</small></span></label>`).join('')}</div></div>
+<div class="field"><span>이동 속도</span><div class="seg" role="radiogroup" aria-label="이동 속도">
+<label><input type="radio" name="travelPace" value="classic" ${S.travelPace==='classic'?'checked':''}><span>기존<small>천천히 가속해요</small></span></label>
+<label><input type="radio" name="travelPace" value="quick" ${S.travelPace!=='classic'?'checked':''}><span>빠르게<small>금방 달려요</small></span></label>
+</div></div>
 <div class="field"><span>이야기</span><div class="seg"><label><input type="checkbox" id="sRead" ${S.autoLines!==false?'checked':''}><span>자동 넘김<small>언제든 화면을 눌러 넘길 수 있어요</small></span></label></div></div>
 <div class="field"><span>소리</span><div class="seg"><label><input type="checkbox" id="sBgm" ${S.bgm ? 'checked' : ''}><span>배경 음악</span></label><label><input type="checkbox" id="sSfx" ${S.sfx ? 'checked' : ''}><span>효과음</span></label>${tts ? `<label><input type="checkbox" id="sVoice" ${S.voice ? 'checked' : ''}><span>대사 읽어 주기</span></label>` : ''}</div></div>
 <div class="field"><span>붓 색 <small style="font-family:Jua;color:#8a6a3a">반짝이 잎 ${leafTotal()}개</small></span><div class="seg brushes">${BRUSHES.map(b => { const ok = leafTotal() >= b.need; return `<label${ok ? '' : ' class="lock"'}><input type="radio" name="sbr" value="${b.id}" ${(S.brush || 'ink') === b.id ? 'checked' : ''} ${ok ? '' : 'disabled'}><span><b style="color:${b.col}">筆</b> ${b.name}<small>${ok ? '사용 가능' : '잎 ' + b.need + '개'}</small></span></label>`; }).join('')}</div></div>
@@ -1436,8 +1444,10 @@ ${window.claude && window.claude.use ? `<div class="field"><span>대화</span><d
 <div class="field"><span>그래픽</span><div class="seg"><label><input type="checkbox" id="sLow" ${EN.lowGfx ? 'checked' : ''}><span>그래픽 낮춤<small>느린 태블릿용 · 그림자 끄기 (다시 불러옴)</small></span></label></div></div>
 <div class="row" style="justify-content:space-between"><button class="btn sm" type="button" id="stTitle">처음 화면으로</button><button class="btn sm gold" type="button" id="stPlayers">플레이어 바꾸기</button><button class="btn red" type="button" id="stOk">확인</button></div>
 <p class="note">버전 ${VERSION} · 콘텐츠 ${esc(PK.packs.join(', '))}</p></div>`);
-    $('#sLow', m).onchange = e => { try { localStorage.setItem('hanja-gfx', e.target.checked ? 'low' : 'high'); } catch (er) { } save(); setTimeout(() => location.reload(), 200); };
-    const apply = () => { S.autoLines=$('#sRead',m).checked; if ($('#sAi', m)) S.aiChat = $('#sAi', m).checked; const br = $('input[name=sbr]:checked', m); if (br) { S.brush = br.value; applyBrush(); } const nm = $('#setName', m).value.trim(); if (nm) S.name = nm.slice(0, 8); S.diff = ($('input[name=sdf]:checked', m) || {}).value || S.diff; S.bgm = $('#sBgm', m).checked; S.sfx = $('#sSfx', m).checked; if ($('#sVoice', m)) S.voice = $('#sVoice', m).checked; AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx); if (!S.voice) hush(); save(); updateQuest(); };
+    // 그래픽 설정으로 창을 다시 불러오는 경우에도 이동 속도를 함께 저장한다.
+    const setPace = () => { S.travelPace = $('input[name=travelPace]:checked', m).value; };
+    $('#sLow', m).onchange = e => { setPace(); try { localStorage.setItem('hanja-gfx', e.target.checked ? 'low' : 'high'); } catch (er) { } save(); setTimeout(() => location.reload(), 200); };
+    const apply = () => { setPace(); S.autoLines=$('#sRead',m).checked; if ($('#sAi', m)) S.aiChat = $('#sAi', m).checked; const br = $('input[name=sbr]:checked', m); if (br) { S.brush = br.value; applyBrush(); } const nm = $('#setName', m).value.trim(); if (nm) S.name = nm.slice(0, 8); S.diff = ($('input[name=sdf]:checked', m) || {}).value || S.diff; S.bgm = $('#sBgm', m).checked; S.sfx = $('#sSfx', m).checked; if ($('#sVoice', m)) S.voice = $('#sVoice', m).checked; AU.setOn('bgm', S.bgm); AU.setOn('sfx', S.sfx); if (!S.voice) hush(); save(); updateQuest(); };
     $('#stX', m).onclick = () => { apply(); AU.play('click'); closeModal(m); };
     $('#stOk', m).onclick = () => { apply(); AU.play('click'); closeModal(m); };
     if(sejongTest){

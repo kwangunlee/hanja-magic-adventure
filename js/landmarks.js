@@ -140,8 +140,8 @@
     shape(r,loop,light,cx,2.05,cz,1.29);
     block(dark,0,2.05,0,1.49,1.49,.14,Math.PI/4);
   }
-  function ruins(r,id,[dark,mid,gem,light]){
-    const rng=WORLD.rng(71);
+  function ruins(r,area,[dark,mid,gem,light]){
+    const id=area.id,gap=area.obstacles?.find(o=>o.kind==='gap'),rng=WORLD.rng(71);
     for(let i=-5;i<=5;i++){
       const x=i*8;
       if(['fire','mountain','castle'].includes(id)){
@@ -168,6 +168,7 @@
       if(id==='forest'||id==='river'){
         for(let j=0;j<7;j++){
           const px=x+rng()*8-4,z=-10+rng()*2;
+          if(gap&&Math.abs(px-gap.x)<2.48)continue;
           for(let k=-1;k<=1;k++)shape(r,point,mid,px+k*.28,.54,z,.26,1.09,.29,-k*.63);
           for(let k=-2;k<=2;k++)shape(r,sphere,k%2?light:gem,px+.21*k,1.29-.058*k*k,z,.14,.3,.14,-k*.4);
           if(id==='forest'){
@@ -180,6 +181,7 @@
         const px=x+n*1.6-3;
         for(const k of [-1,1]){
           const pz=(id==='river'?6:0)+k*(1.95+rng()*.42);
+          if(gap&&Math.abs(px-gap.x)<2.4)continue;
           if(id==='river'||id==='forest'||id==='sky')shape(r,point,gem,px,.036,pz,.15,.03,.32).rotation.y=k*1.09;
           else {
             shape(r,cube,dark,px,.02,pz,1.4,.055,.41);
@@ -214,7 +216,7 @@
     const style=styles[a.id];if(!style)return;
     const garden=a.id==='grove',done=s.flags['c'+style[4]+'done'];
     const palette=done?[style[0],style[1],'#ffda74','#fff8e1']:style;
-    const terrain=M.batchDollParts(scene,'trail-'+a.id+!!done,r=>garden?forestFloor(r):ruins(r,a.id,palette));
+    const terrain=M.batchDollParts(scene,'trail-'+a.id+!!done,r=>garden?forestFloor(r):ruins(r,a,palette));
     if(!garden){
       const glyph={fire:'火',river:'水',forest:'木',mountain:'山',sky:'風',castle:'光'}[a.id];
       const crest=WORLD.sprite(glyph,{font:'"Noto Serif KR",serif',weight:900,size:177,stroke:11,strokeColor:palette[0],color:palette[3],s:1.84});

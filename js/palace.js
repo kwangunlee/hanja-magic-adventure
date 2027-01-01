@@ -85,20 +85,30 @@
     glowAt(scene,pos,'#ff9b3e',4.75);
   }
   function door(span){
-    const g=new T.Group();
-    M.batchDollParts(g,'castle-gate-'+span,h=>{
-      for(let i=-Math.floor(span-1);i<=span-1;i++){
-        block(h,navy,.5*i,1.67,0,.116,3.34,.12);
-        shape(h,gem,gold,.5*i,.45,0,.116,.23,.116);
-      }
-      for(const y of [.16,2.85,3.31]){
-        block(h,red,0,y,0,span,.25,.37);block(h,gold,0,y+.105,0,span,.052,.396);
-      }
-      for(const x of [-span*.5+.24,-2.24,2.24,span*.5-.24]){
-        block(h,navy,x,1.86,0,.54,3.72,.63);
-        for(const y of [.24,.63,2.67,3.56])block(h,gold,x,y,0,.67,.12,.72);
-        shape(h,gem,'#ef638c',x,4.07,0,.29,.49,.29);
-      }
+    const g=new T.Group(),wings=[],lock=new T.Group();
+    // 자물쇠와 좌우 문짝을 따로 묶어 門을 쓰면 양쪽으로 열리게 한다.
+    for(const side of [-1,1]){
+      const wing=new T.Group();
+      g.add(wing);wings.push(wing);
+      M.batchDollParts(wing,'castle-wing-'+span+'-'+side,h=>{
+        for(let i=0;i<span;i++){
+          const x=side*(.25+i*.5);
+          block(h,navy,x,1.67,0,.116,3.34,.12);
+          shape(h,gem,gold,x,.45,0,.116,.23,.116);
+        }
+        for(const y of [.16,2.85,3.31]){
+          block(h,red,side*span/4,y,0,span/2,.25,.37);
+          block(h,gold,side*span/4,y+.105,0,span/2,.052,.396);
+        }
+        for(const x of [side*2.24,side*(span*.5-.24)]){
+          block(h,navy,x,1.86,0,.54,3.72,.63);
+          for(const y of [.24,.63,2.67,3.56])block(h,gold,x,y,0,.67,.12,.72);
+          shape(h,gem,'#ef638c',x,4.07,0,.29,.49,.29);
+        }
+      });
+    }
+    g.add(lock);
+    M.batchDollParts(lock,'castle-seal',h=>{
       for(const side of [-1,1]){
         for(const k of [-1,1])for(let i=1;i<=6;i++){
           const x=k*(.36+i*.26),y=1.96+.054*i*i*.53;
@@ -112,8 +122,15 @@
     for(const k of [-1,1]){
       const l=WORLD.label3d('門',{wd:1.02,ht:1.02,w:256,h:256,bg:'#a2354f',color:'#fff6c4',font:'"Noto Serif KR",serif',weight:900,size:212});
       l.material.emissiveMap=l.material.map;l.material.emissive.setHex(0x786552);
-      l.position.set(0,1.94,k*.508);l.rotation.y=k<0?Math.PI:0;g.add(l);
+      l.position.set(0,1.94,k*.508);l.rotation.y=k<0?Math.PI:0;lock.add(l);
     }
+    g.userData.unlock=k=>{
+      const t=Math.min(1,k/.42),u=Math.max(0,(k-.24)/.76);
+      lock.rotation.y=t*Math.PI;
+      lock.scale.setScalar(1-t*t);
+      lock.position.y=3*t*t;
+      wings.forEach((wing,i)=>{wing.position.x=(i?1:-1)*u*u*(3-2*u)*(span/2+1);});
+    };
     g.userData.box=[span,.9];return g;
   }
   // 달문 안쪽 먼 산과 별. 기존 무작위 장식이 달을 가리지 않게 문 뒤에 겹쳐 놓는다.

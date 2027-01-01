@@ -29,7 +29,10 @@
   const val = (f, S) => typeof f === 'function' ? f(S) : f;
   const UT = { value: 0 };
   // 초당 이동 거리와 가속·제동 응답률. 입력 기기나 화면 주사율에 관계없이 같은 속도를 쓴다.
-  const RUN_SPEED = 5.6;
+  // 발걸음만 바꾼다. 탈것과 대화, 전투 및 시간의 흐름은 그대로다.
+  const CLASSIC_PACE = { delay: 1, ramp: .6, speed: 5.6, brake: 19 };
+  const QUICK_PACE = { delay: .15, ramp: .35, speed: 6.4, brake: 22 };
+  const smoothStep = n => n * n * (3 - 2 * n);
   const RIDE_MOTION = {
     kick:  { speed: 6.6, accel: 8,   brake: 16, turn: 11 },
     skate: { speed: 7.6, accel: 4.3, brake: 9,  turn: 8 },
@@ -180,6 +183,11 @@
     }
     return g;
   }
+  // 골짜기와 완성된 다리 위에는 풀이나 조약돌을 놓지 않는다. 잎과 곤충의 저장 좌표는 유지한다.
+  function overGap(area, x) {
+    return area.group === 'glwol' && area.obstacles?.some(ob => ob.kind === 'gap' && Math.abs(x - ob.x) <= 1.7);
+  }
+
   // 풀밭에 흩어진 풀포기 (길과 물은 피한다)
   function tufts(s, area, th, blocked) {
     if (th.tufts === false) return;
@@ -246,6 +254,7 @@
   }
   // 같은 그룹을 여러 번 그릴 때 InstancedMesh로 묶는다
   function instanceGroup(scene, proto, list) {
+    if (E.area.group === 'glwol') list = list.filter(p => !overGap(E.area, p.x));
     proto.updateMatrixWorld(true);
     const meshes = []; proto.traverse(o => { if (o.isMesh) meshes.push(o); });
     const tmp = new T.Object3D(), m = new T.Matrix4();
@@ -443,7 +452,25 @@
 
   // ---------- 탐험 ----------
   const E = { ticks: [], sceneHooks: [], decorMats: [], sunOff: [16, 30, 12], scene: null, area: null, hero: null, party: [], ents: [], cols: [], boxes: [], water: [], bridges: [], polys: [], decor: [], obbGrid: {}, tall: [], tick: [], trail: [], target: null, keys: {}, frozen: false, onEncounter: null, onTrigger: null, focus: null, marker: null, mini: null, shrink: false, speed: 3.5, walkTime: 0, running: false };
-  const walk = WALK.create(E, inPoly);
+  // 글월나라의 장애물은 길의 폭 전체에 걸쳐 있다. 원본 좌표는 퀘스트와 저장을 위해 그대로 둔다.
+  const wallZ = (box, z) => Math.max(box.z0, Math.min(box.z1, z));
+  function interactionPoint(en, from = E.hero?.position) {
+    const box = en.wall;
+    if (!box || !from) return en;
+    return { x: Math.max(box.x0, Math.min(box.x1, from.x)), z: wallZ(box, from.z) };
+  }
+  const walk = WALK.create(E, inPoly), steerPath = walk.steer;
+  walk.steer = (pos, goal, dt) => {
+    const en = goal.ent;
+    if (!en?.wall) return steerPath(pos, goal, dt);
+    // 양쪽 어느 길가에서 눌러도 같은 쪽으로 접근한다. 마법은 원래 엔티티에 적용한다.
+    const side = goal.approach ??= { ent: { x: en.x, r: en.r }, guide: goal.guide };
+    side.ent.z = goal.z = wallZ(en.wall, pos.z);
+    side.route = goal.route;
+    const move = steerPath(pos, side, dt);
+    goal.route = side.route;
+    return move;
+  };
   const keyMap = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   addEventListener('keydown', e => { if (keyMap[e.code] && mode === 'explore' && !E.frozen && !e.target.closest?.('input,textarea')) { E.keys[keyMap[e.code]] = 1; E.target = null; e.preventDefault(); } });
   addEventListener('keyup', e => { if (keyMap[e.code]) E.keys[keyMap[e.code]] = 0; });
@@ -481,7 +508,12 @@
     obj.userData.col = (solid && !obj.userData.walk) ? addCollider(x, z, obj.userData, rot) : null;
     if (obj.userData.col) obj.userData.col.kind=kind;
     if (obj.userData.windowMats) E.decorMats.push(...obj.userData.windowMats);
-    if (obj.userData.tall) E.tall.push(obj);
+    // 길을 가로지르는 소품은 회전한 뒤의 실제 크기로 시야를 검사한다.
+    if (E.area.group === 'glwol' && (obj.userData.box || kind === 'cloud' || kind === 'island')) {
+      const bounds = new T.Box3().setFromObject(obj);
+      if (bounds.max.y > 1) obj.userData.coverBox = bounds.expandByScalar(.18);
+    }
+    if (obj.userData.tall || obj.userData.coverBox) E.tall.push(obj);
     if (obj.userData.spin || obj.userData.bob || obj.userData.flicker || obj.userData.orbit || obj.userData.anim) E.tick.push(obj);
     return obj;
   }
@@ -518,7 +550,7 @@
         const a = (i % 2 ? 1 : -1) * (1.05 + (j % 12) * Math.PI / 6);
         const r = 1.45 + Math.floor(j / 12) * 1.2;
         const px = x + r * Math.sin(a), pz = z + r * Math.cos(a);
-        if (walk.blocked(px, pz) || points.some(([u,v]) => Math.hypot(px-u, pz-v) < 1.15)) continue;
+        if (walk.blocked(px, pz) || (E.area.group === 'glwol' && !walk.clear(x, z, px, pz)) || points.some(([u,v]) => Math.hypot(px-u, pz-v) < 1.15)) continue;
         point = [px, pz]; break;
       }
       points.push(point);
@@ -624,7 +656,7 @@
     });
     // 가장자리 언덕과 나무로 둘러싸기
     if (area.edge !== false) { const r = W.rng(99), list = []; for (let i = 0; i < 70; i++) { const t = i / 70, side = i % 4; const x = side < 2 ? -area.w / 2 + t * area.w * 1.0 : (side === 2 ? -area.w / 2 - 2 : area.w / 2 + 2); const z = side === 0 ? -area.d / 2 - 2 : side === 1 ? area.d / 2 + 2 : -area.d / 2 + ((i * 37) % 70) / 70 * area.d; list.push({ x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 3, ry: r() * 6, s: 1.3 + r() * 0.8 }); } instanceGroup(s, W.build(th.edgeTree || 'tree', { col: th.edgeCol }), list); }
-    tufts(s, area, th, blocked);
+    tufts(s, area, th, area.group === 'glwol' ? (x, z) => overGap(area, x) || blocked(x, z) : blocked);
     // 모으는 반짝이 잎
     E.leaves = [];
     {
@@ -659,7 +691,31 @@
     (area.npcs || []).forEach(n => { if (n.req && !reqOk(n.req, S)) return; if (n.hide && reqOk(n.hide, S)) return; const m = M.build(val(n.model, S) || n.id); m.position.set(n.x, 0, n.z); m.rotation.y = n.rot || 0; if (n.scale) m.scale.multiplyScalar(n.scale); s.add(m); if (!n.ai && !n.roam) addCollider(n.x, n.z, { r: 0.55 }); const first = (n.talk || []).find(x => reqOk(x.req, S)); let bang = null; if (first && first.q) { bang = W.sprite('!', { color: '#ffffff', strokeColor: '#d6302f', stroke: 26, size: 190, s: 1.0, font: 'Jua, sans-serif', weight: 400 }); bang.position.set(n.x, (m.userData.h || 1.7) * m.scale.y + 1.0, n.z); s.add(bang); } E.ents.push({ kind: 'npc', id: n.id, x: n.x, z: n.z, obj: m, data: n, r: 2.4, bang }); });
     (area.steles || []).forEach(st => { if (st.req && !reqOk(st.req, S)) return; const found = (S.learned || []).includes(st.ch); const o = place('stele', st.x, st.z, st.rot || 0, { ch: st.ch, found }); E.ents.push({ kind: 'stele', id: 'st:' + st.ch, x: st.x, z: st.z, obj: o, data: st, r: 2.4, found }); });
     (area.dirs || []).forEach(d => { const lit = !!flags['dir:' + d.ch]; const o = place('dirstone', d.x, d.z, d.rot || 0, { ch: d.ch, col: d.col, lit }); E.ents.push({ kind: 'dir', id: 'dir:' + d.ch, x: d.x, z: d.z, obj: o, data: d, r: 2.6, lit }); });
-    (area.obstacles || []).forEach(ob => { if (flags['ob:' + ob.id]) return; if (ob.req && !reqOk(ob.req, S)) return; const o = place(ob.kind, ob.x, ob.z, ob.rot || 0, ob.opts); if(o.userData.col){o.userData.col.gate=true;o.userData.col.hole=ob.kind==='hole'} E.ents.push({ kind: 'obstacle', id: ob.id, x: ob.x, z: ob.z, obj: o, data: ob, r: ob.reach || 3.2 }); });
+    (area.obstacles || []).forEach(ob => {
+      if (flags['ob:' + ob.id] || (ob.req && !reqOk(ob.req, S))) return;
+      const opts = ob.kind === 'gap' ? { ...ob.opts, need: ob.need } : ob.opts;
+      const o = place(ob.kind, ob.x, ob.z, ob.rot || 0, opts), col = o.userData.col;
+      if (col) { col.gate = true; col.hole = ob.kind === 'hole'; }
+      const en = { kind: 'obstacle', id: ob.id, x: ob.x, z: ob.z, obj: o, data: ob, r: ob.reach || 3.2 };
+      if (area.group === 'glwol' && col?.z1 > col?.z0) {
+        en.wall = col;
+        const cover = o.userData.coverBox;
+        // 바위 그림자처럼 바닥에 붙은 넓은 장식은 시야를 가리는 벽에 포함하지 않는다.
+        if (cover) {
+          cover.min.x = Math.max(cover.min.x, col.x0 - .28);
+          cover.max.x = Math.min(cover.max.x, col.x1 + .28);
+        }
+        const top = cover?.max.y || .45;
+        en.tapBox = new T.Box3(new T.Vector3(col.x0 - .12, 0, col.z0), new T.Vector3(col.x1 + .12, top, col.z1));
+        // 예전 저장의 잎 좌표를 옮기지 않고, 장애물을 치우면 그 자리에 드러낸다.
+        for (const leaf of E.leaves) {
+          if (leaf.x < col.x0 || leaf.x > col.x1 || leaf.z < col.z0 || leaf.z > col.z1) continue;
+          leaf.cover = en;
+          leaf.obj.visible = false;
+        }
+      }
+      E.ents.push(en);
+    });
     (area.portals || []).forEach(p => { if (p.req && !reqOk(p.req, S)) return; const o = place('portal', p.x, p.z, 0, { label: p.label, col: p.col }, false); E.ents.push({ kind: 'portal', id: p.id, x: p.x, z: p.z, obj: o, data: p, r: 2.2 }); });
     (area.foes || []).forEach(f => { if (f.req && !reqOk(f.req, S)) return; if (f.once && flags['foe:' + f.id]) return; const m = M.build(f.set[0]); m.position.set(f.x, 0, f.z); m.rotation.y = Math.PI; s.add(m); E.ents.push({ kind: 'foe', id: f.id, x: f.x, z: f.z, home: [f.x, f.z], obj: m, data: f, r: 1.3, t: Math.random() * 5, dir: Math.random() * 6 }); });
     (area.triggers || []).forEach(t => { if (t.once && flags['tr:' + t.id]) return; E.ents.push({ kind: 'trigger', id: t.id, x: t.x, z: t.z, r: t.r || 3, data: t }); });
@@ -698,7 +754,19 @@
     const rect = canvas.getBoundingClientRect();
     ndc.set((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2); ray.setFromCamera(ndc, cam);
     let best = null, bd = 1e9;
-    for (const en of E.ents) { if (!en.obj || en.hidden || en.kind === 'foe' || en.kind === 'trigger') continue; const p = new T.Vector3(en.x, 1+groundY(en.z), en.z); if(en.data?.type==='trace'&&!en.obj.visible)continue; const d = ray.ray.distanceToPoint(p); if (d < 1.6 && d < bd) { bd = d; best = en; } }
+    for (const en of E.ents) {
+      if (!en.obj || en.hidden || en.kind === 'foe' || en.kind === 'trigger') continue;
+      if (en.tapBox) {
+        // 얕은 골짜기는 바닥, 높은 성문은 윗부분까지 누를 수 있다.
+        if (ray.ray.intersectsBox(en.tapBox) && (!best?.wall || Math.abs(E.hero.position.x - en.x) < Math.abs(E.hero.position.x - best.x))) {
+          best = en; bd = 0;
+        }
+        continue;
+      }
+      if (en.data?.type === 'trace' && !en.obj.visible) continue;
+      const p = new T.Vector3(en.x, 1 + groundY(en.z), en.z), d = ray.ray.distanceToPoint(p);
+      if (d < 1.6 && d < bd) { bd = d; best = en; }
+    }
     // 이야기 간판은 바닥의 상호작용 위치보다 높다. 간판을 직접 누른 경우 그 장소로 안내한다.
     for(const en of E.ents)if(en.tapLabel?.visible&&ray.ray.origin.distanceTo(en.tapLabel.position)<40){
       en.tapLabel.updateWorldMatrix(true,false);
@@ -717,7 +785,10 @@
     // 실내 현관은 별도 obj가 없는 바닥 지점이다. 탭한 경우에만 걸어가서 나간다.
     const exit=E.exitSpot;
     if(exit&&hit&&Math.abs(hit.x-exit.x)<=1.32&&Math.abs(hit.z-exit.z)<=.94)best=exit;
-    if (best) E.target = { x: best.x, z: best.z, ent: best };
+    if (best) {
+      const at = interactionPoint(best);
+      E.target = { x: at.x, z: at.z, ent: best };
+    }
     else if (hit) E.target = { x: hit.x, z: hit.z };
     if (E.target) { E.tapRing.position.set(E.target.x, 0.05+groundY(E.target.z), E.target.z); E.tapRing.rotation.x=-Math.PI/2+Math.atan(E.area.slope||0); E.tapRing.material.opacity = 0.9; E.tapRing.scale.setScalar(1); }
   }
@@ -726,7 +797,19 @@
     const h = E.hero.position, exit=E.exitSpot;
     // 현관 매트에서는 지나가는 가족이 행동 버튼을 가로채지 않도록 한다.
     if(exit&&!exit.hidden&&Math.abs(h.x-exit.x)<=1.32&&Math.hypot(h.x-exit.x,h.z-exit.z)<exit.r)return exit;
-    let best = null, bd = 1e9; for (const en of E.ents) { if (en.kind === 'foe' || en.kind === 'trigger' || en.hidden) continue; const d = Math.hypot(h.x - en.x, h.z - en.z); if (d < en.r && d < bd) { bd = d; best = en; } } return best; }
+    let best = null, bd = Infinity, bug = null;
+    for (const en of E.ents) {
+      if (en.kind === 'foe' || en.kind === 'trigger' || en.hidden) continue;
+      // 중앙에서의 기존 시전 거리는 유지하고 봉인을 따라 옆으로도 같은 거리를 적용한다.
+      const d = Math.hypot(h.x - en.x, h.z - (en.wall ? wallZ(en.wall, h.z) : en.z));
+      if (!(d < en.r)) continue;
+      // 길을 열거나 대화하는 중에 지나가는 곤충이 행동 버튼을 가로채지 않는다.
+      if (E.area.group === 'glwol' && en.kind === 'bug') {
+        if (!bug || d < bug.distance) bug = { en, distance: d };
+      } else if (d < bd) { bd = d; best = en; }
+    }
+    return best || bug?.en || null;
+  }
 
 
   // 옆에 서면 눈이 먼저 따라가고 고개가 뒤따른다. 등 뒤를 지날 때는 정면으로 돌아온다.
@@ -787,18 +870,23 @@
     if (E.heroPose && wantMove0 && E.onStand) E.onStand();
     const wantMove = wantMove0 && !E.heroPose;
     if (E.rideObj) E.rideObj.visible = !!ride;
-    // 약하게 밀면 계속 걸을 수 있다. 멈추거나 야생동물에게 다가가면 다시 걷기부터 시작한다.
+    // 끝까지 밀지 않아도 자연스럽게 달린다. 약한 밀기와 좁은 실내는 원래처럼 걷는다.
     const mount = RIDE_MOTION[ride], power = stick ? stick.power : 1;
-    const canRun = wantMove && !mount && !E.sneak && !E.shrink && power >= 0.8;
-    E.walkTime = canRun ? Math.min(1.6, E.walkTime + dt) : 0;
-    const ramp = canRun && E.keys.run ? 1 : Math.max(0, (E.walkTime - 1) / 0.6);
-    E.running = ramp > 0;
-    const pace = E.speed + (RUN_SPEED - E.speed) * ramp * ramp * (3 - 2 * ramp);
+    const quick = E.S?.travelPace !== 'classic' && !E.area.indoor && !mount && !E.shrink && !E.sneak;
+    const profile = quick ? QUICK_PACE : CLASSIC_PACE;
+    const intent = quick
+      ? smoothStep(Math.max(0, Math.min(1, (power - .55) / .2)))
+      : (power >= .8 ? 1 : 0);
+    const canRun = wantMove && !mount && !E.sneak && !E.shrink && intent > 0;
+    E.walkTime = canRun ? Math.min(profile.delay + profile.ramp, E.walkTime + dt) : 0;
+    const ramp = canRun && E.keys.run ? 1 : Math.max(0, (E.walkTime - profile.delay) / profile.ramp);
+    const pace = E.speed + (profile.speed - E.speed) * smoothStep(ramp) * intent;
+    E.running = ramp > 0 && (!quick || power * pace > E.speed);
     const top = power * (E.shrink ? 0.7 : 1) * (mount ? mount.speed : pace);
     const tvx = wantMove ? mx / L * top : 0, tvz = wantMove ? mz / L * top : 0;
     // 반대로 꺾을 때도 먼저 제동해 좁은 골목에서 관성으로 지나치지 않게 한다.
     const braking = !wantMove || E.vx * mx + E.vz * mz < 0;
-    const response = braking ? (mount?.brake ?? 19) : (mount?.accel ?? 12);
+    const response = braking ? (mount?.brake ?? profile.brake) : (mount?.accel ?? 12);
     const blend = E.frozen || E.heroPose ? 1 : 1 - Math.exp(-dt * response);
     E.vx += (tvx - E.vx) * blend; E.vz += (tvz - E.vz) * blend;
     if(steering?.len!=null&&dt>0){
@@ -847,7 +935,7 @@
     const stepN = Math.floor((h.userData.gait || 0) / Math.PI);
     if (moving && stepN !== E.stepN) { E.stepN = stepN; if (E.running || ride || (stepN % 2 === 0)) puff(h.position.x - Math.sin(h.rotation.y) * 0.35, h.position.z - Math.cos(h.rotation.y) * 0.35, ride ? '#e9e2d4' : '#f4ecdc', ride || E.running ? 0.9 : 0.55); }
     // 잎 모으기
-    for (let i = E.leaves.length - 1; i >= 0; i--) { const lf = E.leaves[i]; lf.obj.rotation.y = t * 2 + lf.ph; lf.obj.position.y = groundY(lf.z)+0.9 + Math.sin(t * 2.5 + lf.ph) * 0.15; if (Math.hypot(lf.x - h.position.x, lf.z - h.position.z) < 1.3) { E.scene.remove(lf.obj); E.leaves.splice(i, 1); puff(lf.x, lf.z, '#ffe58a'); if (E.onLeaf) E.onLeaf(lf); } }
+    for (let i = E.leaves.length - 1; i >= 0; i--) { const lf = E.leaves[i]; if (lf.cover) continue; lf.obj.rotation.y = t * 2 + lf.ph; lf.obj.position.y = groundY(lf.z)+0.9 + Math.sin(t * 2.5 + lf.ph) * 0.15; if (Math.hypot(lf.x - h.position.x, lf.z - h.position.z) < 1.3) { E.scene.remove(lf.obj); E.leaves.splice(i, 1); puff(lf.x, lf.z, '#ffe58a'); if (E.onLeaf) E.onLeaf(lf); } }
     for (let i = E.puffs.length - 1; i >= 0; i--) { const p = E.puffs[i]; p.t += dt; const k = p.t / 0.55; if (k >= 1) { E.scene.remove(p.m); E.puffs.splice(i, 1); continue; } p.m.scale.setScalar((0.25 + k * 0.6) * (p.m.userData.sz || 1)); p.m.position.y = groundY(p.m.position.z)+0.15 + k * 0.4; p.m.material.opacity = 0.55 * (1 - k); }
     h.scale.setScalar(E.shrink ? 0.45 : 1);
     // 따라오는 친구들
@@ -862,6 +950,7 @@
       M.tick(m,t,mv&&fsp>.3,{dt,speed:fsp/E.speed,turn:ft,...watch});
     });
   }
+  const coverRay = new T.Ray(), coverHit = new T.Vector3();
   function updateExplore(dt, t, motionTime=dt) {
     const h = E.hero; if (!h) return;
     if (E.onTick) { try { E.onTick(dt, t); } catch (e) { console.warn(e); } }
@@ -916,7 +1005,9 @@
     const opening = E.area.id === 'gp' && E.frozen && E.S.flags['tr:intro'] && !E.S.flags.p_done;
     const fx = opening ? h.position.x+1.05 : E.focus ? E.focus.x : h.position.x;
     // 집 앞에서는 시선을 처마 쪽으로 조금 올려 작은 화면에도 집 이름과 현관이 함께 들어온다.
-    const v=view, follow=1-Math.exp(-dt*3.6),rotateRate=1-Math.exp(-dt*14);
+    // 좌우로 긴 글월나라에서 달리는 중에도 세로 화면 안에 주인공과 앞길이 함께 보인다.
+    const narrow = E.area.group === 'glwol' && cam.aspect < .82;
+    const v=view, follow=1-Math.exp(-dt*(narrow ? 10 : 3.6)),rotateRate=1-Math.exp(-dt*14);
     const locked=opening||E.focus;
     // 360도를 여러 번 돌아도 가장 짧은 쪽으로 복귀한다.
     const diff=(locked?0:v.yaw)-v.angle;
@@ -926,7 +1017,9 @@
     const porch=E.house&&!locked?Math.max(0,Math.min(1,(9-Math.hypot(h.position.x-E.house.position.x,h.position.z-E.house.position.z-5))/4))*Math.max(0,Math.cos(v.angle))*Math.min(1,v.distance):0;
     const fz = E.focus&&!opening ? E.focus.z : h.position.z-porch*2.15;
     const tilt=Math.atan2(CAM_Y-.9,CAM_Z)+v.tilt;
-    const radius=Math.hypot(CAM_Y-.9,CAM_Z)*v.distance;
+    // 세로 화면에서 지나치게 멀어지면 실제로 달려도 느리게 보인다.
+    const framing = narrow && !locked ? Math.min(1.9, Math.max(1, .75 / cam.aspect)) : 1;
+    const radius=Math.hypot(CAM_Y-.9,CAM_Z)*v.distance*framing;
     const range = opening ? Math.max(7, 10 / cam.aspect) : E.focus?.near ? CAM_Z*.78 : radius*Math.cos(tilt);
     const height = opening ? 3.15 : E.focus?.near ? CAM_Y*.78 : .9+radius*Math.sin(tilt);
     if (opening) {
@@ -950,27 +1043,44 @@
     for(const e of E.ents)if(e.kind==='ride')e.tag.quaternion.copy(cam.quaternion);
     if (E.decor.length) squashDecor(h.position.x, h.position.z);
     const sight=sightline(h.position.x,h.position.z);
+    if (E.area.group === 'glwol') {
+      coverRay.origin.copy(h.position).y += .78;
+      coverRay.direction.subVectors(cam.position, coverRay.origin).normalize();
+    }
     for(const b of E.tall){
       const x=b.position.x-h.position.x,z=b.position.z-h.position.z;
       const dz=x*sight.sin+z*sight.cos,dx=Math.abs(x*sight.cos-z*sight.sin);
       const [w,d]=b.userData.boxView||b.userData.box||[5,5],c=Math.abs(sight.cos),s=Math.abs(sight.sin);
-      const hide=dz>(b.userData.entry?-1.84:0)&&dz<sight.reach(b.userData.tall||6)+(w*s+d*c)/2&&dx<(w*c+d*s)/2+1.5;
+      const bounds = b.userData.coverBox;
+      const hide = bounds
+        ? !!coverRay.intersectBox(bounds, coverHit) && coverHit.distanceToSquared(coverRay.origin) < cam.position.distanceToSquared(coverRay.origin)
+        : dz>(b.userData.entry?-1.84:0)&&dz<sight.reach(b.userData.tall||6)+(w*s+d*c)/2&&dx<(w*c+d*s)/2+1.5;
       if(b.userData.hid===hide)continue;
       b.userData.hid=hide;
       b.traverse(o=>{
         if(!o.isMesh||o.userData.foot||o.userData.keepVisible)return;
-        if(!o.userData.originalMat)o.userData.originalMat=o.material;
+        if(!o.userData.originalMat) {
+          o.userData.originalMat=o.material;
+          if(bounds)o.userData.originalShadow=o.castShadow;
+        }
         if(hide&&!o.userData.fadedMat){
           o.userData.fadedMat=o.material.clone();
           o.userData.fadedMat.transparent=true;
-          o.userData.fadedMat.opacity=b.name==='willow'?.052:.24;
+          o.userData.fadedMat.opacity=bounds?Math.min(.12,o.material.opacity):b.name==='willow'?.052:.24;
+          if (bounds) o.userData.fadedMat.depthWrite=false;
         }
         o.material=hide?o.userData.fadedMat:o.userData.originalMat;
-        o.castShadow=!hide;
+        o.castShadow=!hide && (!bounds || o.userData.originalShadow);
       });
     }
     // 목표 화살표
-    if (E.mark) { const near = E.target?.guide || Math.hypot(E.mark[0] - h.position.x, E.mark[1] - h.position.z) < 4; E.marker.visible = !near && !E.frozen; E.marker.position.y = groundY(E.mark[1])+3.6 + Math.sin(t * 3) * 0.25; }
+    if (E.mark) {
+      // 가장자리에 이미 도착했다면 길 한가운데까지 더 걸으라는 표시를 남기지 않는다.
+      if (E.marker.userData.wall) E.mark[1] = E.marker.position.z = wallZ(E.marker.userData.wall, h.position.z);
+      const near = E.target?.guide || Math.hypot(E.mark[0] - h.position.x, E.mark[1] - h.position.z) < 4;
+      E.marker.visible = !near && !E.frozen;
+      E.marker.position.y = groundY(E.mark[1]) + 3.6 + Math.sin(t * 3) * 0.25;
+    }
     if (E.tapRing.material.opacity > 0) { E.tapRing.material.opacity = Math.max(0, E.tapRing.material.opacity - dt * 1.5); E.tapRing.scale.multiplyScalar(1 + dt * 0.8); }
     showRoute(t);
     drawMini();
@@ -1003,9 +1113,25 @@
   function removeEnt(en) {
     if (!en) return;
     if (en.obj) { E.scene.remove(en.obj); const c = en.obj.userData.col; if (c) { E.cols = E.cols.filter(x => x !== c); E.boxes = E.boxes.filter(x => x !== c); walk.rebuild(); } }
+    if (en.wall) {
+      for (const leaf of E.leaves) if (leaf.cover === en) {
+        leaf.cover = null;
+        leaf.obj.visible = true;
+      }
+      E.tall = E.tall.filter(o => o !== en.obj);
+      E.tick = E.tick.filter(o => o !== en.obj);
+    }
     E.ents = E.ents.filter(x => x !== en);
   }
-  function setMarker(x, z) { if (x == null) { E.marker.visible = false; E.mark = null; return; } E.marker.visible = true; E.marker.position.set(x, 3.6, z); E.mark = [x, z]; }
+  function setMarker(x, z) {
+    if (x == null) { E.marker.visible = false; E.mark = null; return; }
+    if (E.area.group === 'glwol') {
+      const gate = E.ents.find(en => en.wall && en.x === x && en.z === z);
+      E.marker.userData.wall = gate?.wall;
+      if (gate) z = interactionPoint(gate).z;
+    }
+    E.marker.visible = true; E.marker.position.set(x, 3.6, z); E.mark = [x, z];
+  }
 
   // ---------- 미니맵 ----------
   const mini = document.getElementById('mini');
@@ -1360,7 +1486,7 @@
   requestAnimationFrame(loop);
 
   window.ENGINE = {
-    E, BT, TT, cam, R, tapGround, removeEnt, placeParty, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, reqOk, val, blocked:walk.blocked, walk,
+    E, BT, TT, cam, R, tapGround, removeEnt, placeParty, loadArea, camShake, camPush, puff, setRide, RIDE_NAME, icon, freeSpot, setDaylight, bigMap, clearPortrait, envFor, loadBattle, loadTitle, portrait, toScreen, worldToScreen, tween, act, setMarker, nearest, interactionPoint, reqOk, val, blocked:walk.blocked, walk,
     drawActors, get mode() { return mode; }, lowGfx, setMode(m) { mode = m; }, onOverlay(f) { overlayCb = f; }, lowEnd, iPad,
     clear() { scene = null; mode = 'none'; },
     resumeExplore() { if (E.scene) { scene = E.scene; mode = 'explore'; E.keys = {}; } },

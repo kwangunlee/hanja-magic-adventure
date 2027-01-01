@@ -52,6 +52,7 @@
     const [dark,mid,light,accent]=colors,r=WORLD.rng(seed+id.length),sky=id==='sky',fire=id==='fire',forest=id==='forest',mount=id==='mountain';
     // 미세한 굴곡과 이음매가 있는 돌길. 가운데에는 글자와 인물 그림자를 남겨 둔다.
     if(id==='castle')PALACE.corridor(s);
+    const gap=area.obstacles?.find(o=>o.kind==='gap');
     const group=new T.Group();s.add(group);
     batch(group,'wayside-'+id,p=>{
       for(let x=-45;x<46;x+=1.64){
@@ -68,7 +69,8 @@
         for(let j=0;j<6;j++){
           const z=(fire?0:path)+(j%2?1:-1)*((fire?2.2:1.52)+r()*1.69);
           const k=.043+r()*.135;
-          piece(p,rock,j%3?mid:dark,x+r()*1.35,.014,z,k*1.7,k*.42,k,0,r()*3);
+          const px=x+r()*1.35,a=r()*3;
+          if(!gap||Math.abs(px-gap.x)>1.7+k*1.7)piece(p,rock,j%3?mid:dark,px,.014,z,k*1.7,k*.42,k,0,a);
         }
       }
       // 길을 따라 한쪽씩 다르게 배치한 흑요석·버섯·돌탑·수정·성벽.
@@ -77,6 +79,7 @@
         if(Math.abs(x+42)<3.35||Math.abs(x)<2.4||Math.abs(x-37)<5.8)continue;
         const special=[...(area.steles||[]),...(area.npcs||[]),...(area.obstacles||[])];
         if(special.some(pt=>Math.hypot(x-pt.x,z-pt.z)<2.3))continue;
+        const start=p.children.length;
         for(let j=0;j<5;j++){
           const w=(.26+r()*.62)*sc;
           piece(p,rock,j%2?mid:dark,x+(r()-.5)*2.35,.06,z+r()-.5,w,w*.53,w*.86,0,r()*2);
@@ -110,6 +113,8 @@
           piece(p,shaft,mid,x,1.86*sc,z,.65,.3,.65);
           piece(p,shard,accent,x,2.37*sc,z,.38,.76*sc,.39);
         }
+        // 다른 무리의 위치가 바뀌지 않도록 난수는 소비하고, 절벽에 걸친 무리만 뺀다.
+        if(gap&&Math.abs(x-gap.x)<3.75)p.remove(...p.children.slice(start));
       }
     });
   }

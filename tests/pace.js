@@ -26,6 +26,7 @@ const {chromium}=require('playwright'), fs=require('fs'),assert=require('node:as
   });
   const result=await p.evaluate(()=>{
     const {E}=ENGINE;
+    E.S.travelPace='classic'; // 기존 속도도 선택할 수 있어야 한다.
     E.ticks=[];E.onTick=null; // 시작 시점에 다시 등록되는 동물·생활 콜백까지 시험 직전에 분리
     const record={},round=x=>Number(x.toFixed(3));
     function sample(type,fps=60){
@@ -53,6 +54,11 @@ const {chromium}=require('playwright'), fs=require('fs'),assert=require('node:as
     for(const mode of ['key','stick','tap','gentle','shift','sneak','diag','kick','skate','bike'])record[mode]=sample(mode);
     record.slow=sample('stick',30);
     record.high=sample('stick',120);
+    E.S.travelPace='quick';
+    record.quick=sample('stick');
+    record.quiet=sample('sneak');
+    record.light=sample('gentle');
+    record.quickBike=sample('bike');
     sample('bike');
     E.frozen=true;
     stepGame(1/60);
@@ -107,6 +113,11 @@ const {chromium}=require('playwright'), fs=require('fs'),assert=require('node:as
     assert.ok(stopped&&restart<3.51&&drift<.31,k);
   }
   assert.ok(result.shift.speeds[0]>5);
+  assert.ok(result.quick.speeds[0] > result.key.speeds[0] && result.quick.speeds[1] > 6.3);
+  assert.ok(result.quick.run && result.quick.speeds.at(-1)===6.4 && result.quick.drift<.31);
+  assert.deepEqual(result.quiet,result.sneak);
+  assert.deepEqual(result.light.speeds,result.gentle.speeds);
+  assert.deepEqual(result.quickBike,result.bike);
   assert.ok(!result.gentle.run&&result.gentle.speeds.at(-1)<2);
   assert.ok(!result.sneak.run&&result.sneak.speeds.at(-1)===3.5);
   const {kick,skate,bike}=result;

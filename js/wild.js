@@ -282,7 +282,10 @@
       en.hidden = !pres || !!w.under; o.visible = !en.hidden || (w.st === 'dive' && !w.under);
       if (!pres) continue;
       const d = Math.hypot(h.x - en.x, h.z - en.z);
-      if (d < 16 && !en.hidden) nearWild = true;
+      // 강변을 지나갈 때 먼 새 때문에 달리기가 풀리지 않게 한다.
+      // 경계 거리(수달 9, 다른 동물 7)보다 2.5칸 먼저 감속하고 나갈 때는 1칸의 여유를 둔다.
+      const quietRange = S.travelPace === 'classic' ? 16 : (en.id === 'otter' ? 11.5 : 9.5) + (E.sneak ? 1 : 0);
+      if (d < quietRange && !en.hidden) nearWild = true;
       if (!busy && !AUTO && !en.hidden) {
         if (en.id === 'otter') {
           // 가만히 있거나 천천히 걷거나 물러나면 안심한다. 소음과 거리의 경고는 겹치지 않는다.

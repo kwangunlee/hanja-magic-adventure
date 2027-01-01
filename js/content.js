@@ -28,7 +28,7 @@
   const GPM = window.GP_MAP;   // 실제 관평동 지도 (tools/gen_gpmap.py)
   const gp = {
     id: 'gp', name: '관평동', group: 'home', w: GPM.w, d: GPM.d, theme: TH.town, music: 'village', north: [-0.454, -0.891],
-    spawns: { start: [41, -3.2, Math.PI], fire: [13.5, -11.2], river: [91.5, 8], forest: [56, -44], mountain: [-94, -23], sky: [15, -45], castle: [61, -35], ending: [61, -36] },
+    spawns: { start: [41, -3.2, Math.PI], fire: [13.5, -11.2], river: [91.5, 5.7], forest: [52.5, -40.8], mountain: [-94, -23], sky: [15, -45], castle: [61, -35], ending: [61, -36] },
     // 원본 지도 좌표는 유지한다. 동네의 보도와 다리는 두 캐릭터가 나란히 갈 수 있게 넓힌다.
     roads: GPM.roads.map(r=>({...r,w:r.w+.62})),
     bridges: GPM.bridges.map(b=>({...b,w:b.w+1.2,oldWidth:b.w})), ponds: GPM.ponds, blocks: GPM.blocks,
@@ -100,8 +100,9 @@
     ],
     portals: [
       { id: 'pt_fire', x: 13.5, z: -14.1, to: 'fire', label: '불꽃골', col: '#ff7a3a', req: 'portal_fire' },
-      { id: 'pt_river', x: 95, z: 8, to: 'river', label: '맑은내', col: '#3fa8ff', req: 'c1done' },
-      { id: 'pt_forest', x: 52, z: -47, to: 'forest', label: '도깨비숲', col: '#3fd07a', req: 'c2done' },
+      // 다리 난간과 연구소 벽에서 원반과 양쪽 기둥이 모두 떨어진 자리.
+      { id: 'pt_river', x: 95, z: 5.7, to: 'river', label: '맑은내', col: '#3fa8ff', req: 'c1done' },
+      { id: 'pt_forest', x: 52.5, z: -44.35, to: 'forest', label: '도깨비숲', col: '#3fd07a', req: 'c2done' },
       { id: 'pt_mountain', x: -97, z: -26, to: 'mountain', label: '바위산', col: '#c9a46a', req: 'c3done' },
       { id: 'pt_sky', x: 15, z: -47.5, to: 'sky', label: '구름봉', col: '#bfe6ff', req: 'elev' },
       { id: 'pt_castle', x: 61, z: -39, to: 'castle', label: '묵왕성', col: '#ff3b5a', req: 'c5done' }
@@ -145,7 +146,7 @@
       { id: 'bulssiCold', x: -24, z: 1.8, rot: -0.5, hide: 'join_bulssi', talk: [{ s: 'bulssi_cold', q: 1 }] }
     ],
     steles: [{ ch: '小', x: 20, z: 7.5, lore: '작은 화로 옆 비석. “작은 불씨가 큰 불을 일으킨다.”' }],
-    obstacles: [{ id: 'f_boulder', kind: 'boulder', need: '力', x: 0, z: 0, rot: Math.PI / 2, opts: { span: 22 }, hint: '큰 바위가 길을 막았어요. 힘(力)으로 밀어 볼까요?' }],
+    obstacles: [{ id: 'f_boulder', kind: 'boulder', need: '力', x: 0, z: 0, rot: Math.PI / 2, opts: { span: 22 }, hint: '큰 바위가 길을 막았어요. 힘(力)으로 깨 볼까요?' }],
     portals: [back('#ff7a3a')],
     foes: [{ id: 'f1', set: ['ashbat', 'inkblob'], x: 12, z: -4, roam: 5 }, { id: 'f2', set: ['ashbat', 'inkblob', 'ashbat'], x: 28, z: 3, roam: 4 }],
     triggers: [{ id: 'fire_in', x: -38, z: 0, r: 4, once: 1, s: 'fire_intro' }, { id: 'fire_boss', x: 37, z: 0, r: 4, once: 1, req: '!c1done', s: 'fire_boss' }]
@@ -187,10 +188,10 @@
     props: S => [['peaks', 0, -36, 0, {}], ['stack', -34, 7], ['ruin', 24, -8, 0, {}], ['crystal', 30, 8.5, 0, { lit: !S.flags.kum_done }]],
     scatter: [{ type: 'pine', rect: [-46, -20, 46, -12], n: 26, seed: 7, solid: false }, { type: 'rock', rect: [-46, 12, 46, 20], n: 34, seed: 8, solid: false, s: 1.3 }],
     npcs: [{ id: 'bauSad', model: 'bauSad', x: -28, z: 3, rot: -0.4, hide: 'join_bau', talk: [{ s: 'bau_sad', q: 1 }] }],
-    steles: [{ ch: '長', x: -6, z: 8.5, lore: '긴 계단 옆 비석. “산길은 길어도 한 걸음씩.”' }, { ch: '軍', x: 22, z: -8, lore: '옛 성터 비석. 오래전 군사들이 이 산을 지켰대요.' }],
+    steles: [{ ch: '長', x: -6, z: 8.5, lore: '긴 계단 옆 비석. “산길은 길어도 한 걸음씩.”' }, { ch: '軍', x: 22, z: -6.1, lore: '옛 성터 비석. 오래전 군사들이 이 산을 지켰대요.' }],
     obstacles: [
       { id: 'm_gap', kind: 'gap', need: '土', x: -12, z: 0, rot: Math.PI / 2, opts: { span: 22 }, teach: 'mt_gap', hint: '길이 뚝 끊겼어요. 흙(土)으로 메울 수 있을 텐데…' },
-      { id: 'm_boulder', kind: 'boulder', need: '力', x: 10, z: 0, rot: Math.PI / 2, opts: { span: 22 }, hint: '바위가 굴러떨어져 길을 막았어요. 힘(力)으로 밀어요!' }
+      { id: 'm_boulder', kind: 'boulder', need: '力', x: 10, z: 0, rot: Math.PI / 2, opts: { span: 22 }, hint: '바위가 굴러떨어져 길을 막았어요. 힘(力)으로 깨뜨려요!' }
     ],
     portals: [back('#c9a46a')],
     foes: [{ id: 'm1', set: ['rollrock', 'ironpede'], x: -24, z: -4, roam: 4, req: 'join_bau' }, { id: 'm2', set: ['ironpede', 'inkblob', 'rollrock'], x: 20, z: 2, roam: 4 }],
@@ -402,9 +403,9 @@
       ['say', 'smith', '먹두꺼비 장군이 火 잎을 꿀꺽했어. 불여우 불씨의 꼬리까지 꺼졌지!', 'angry'],
       ['say', 'bulssiCold', '추워… 내 꼬리 불꽃을 되찾으러 갈래. 너도 같이 갈래?', 'sad'],
       ['say', 'hero', '응! 우리 동네 빵집 화덕에도 불을 돌려줘야 해.', 'happy'],
-      ['say', 'smith', '동굴 앞 바위를 밀려면 팔에 힘이 불끈! 힘 력(力)!', 'happy'],
+      ['say', 'smith', '동굴 앞 바위를 깨려면 팔에 힘을 불끈 줘 봐! 힘 력(力)!', 'happy'],
       ['learn', '力'],
-      ['say', 'butdol', '力은 탐험 중에 큰 바위를 밀 때도 써! 바위 앞에서 말을 걸듯이 눌러 봐.'],
+      ['say', 'butdol', '力은 큰 바위를 깨뜨릴 때도 써! 바위에 다가가서 말을 걸듯이 눌러 봐.'],
       ['flag', 'fire_go']
     ],
     smith_wait: [['say', 'smith', '동굴은 골짜기 동쪽 끝이다. 조심하거라!']],
@@ -643,29 +644,34 @@
   };
 
   // ---------- 퀘스트 ----------
+  // 지도와 길 안내도 실제 웅덩이의 중심을 가리킨다.
+  const portalAt = to => {
+    const { x, z } = gp.portals.find(p => p.to === to);
+    return [x, z];
+  };
   const QUESTS = [
     { id: 'main', main: 1, title: '사라진 글자 잎', steps: [
       { t: '서예 학원 앞에서 이야기를 듣자', done: 'p_done', at: { gp: [41, -3.2] } },
       { t: '공원 한가운데 커다란 새싹을 찾아가자', done: 'sprout1', at: { gp: [61, -42] } },
       { t: '상가 거리 빵집 사장님께 가 보자', done: 'portal_fire', at: { gp: [10, -4.7] } },
-      { t: '빵집 뒤 웅덩이로 불꽃골에 가서 火 잎을 되찾자', done: 'c1done', at: { gp: [13.5, -14.1], fire: [38, 0] } },
-      { t: '마른 관평천 가 웅덩이로 맑은내에 가자', done: 'river_in_done', at: { gp: [95, 8] } },
-      { t: '불길 너머 연꽃 항아리를 찾자', done: 'join_iseul', at: { gp: [95, 8], river: [12, 6] } },
-      { t: '마른 폭포의 가뭄 귀신 한발을 물리치자', done: 'c2done', at: { gp: [95, 8], river: [38, 6] } },
-      { t: '공원 숲 웅덩이로 도깨비숲에 가자', done: 'forest_in_done', at: { gp: [52, -47] } },
-      { t: '숲속 서낭나무를 찾아가자', done: 'sin_done', at: { gp: [52, -47], forest: [8, -8] } },
-      { t: '숲 끝에서 기다리는 깨비를 만나자', done: 'c3done', at: { gp: [52, -47], forest: [38, 0] } },
-      { t: '뒷산 웅덩이로 바위산에 가자', done: 'mtn_in_done', at: { gp: [-97, -26] } },
-      { t: '산꼭대기 바위 틈의 금빛을 살펴보자', done: 'kum_done', at: { gp: [-97, -26], mountain: [29, 6] } },
-      { t: '산꼭대기의 먹나무를 물리치자', done: 'c4done', at: { gp: [-97, -26], mountain: [38, 0] } },
+      { t: '빵집 뒤 웅덩이로 불꽃골에 가서 火 잎을 되찾자', done: 'c1done', at: { gp: portalAt('fire'), fire: [38, 0] } },
+      { t: '마른 관평천 가 웅덩이로 맑은내에 가자', done: 'river_in_done', at: { gp: portalAt('river') } },
+      { t: '불길 너머 연꽃 항아리를 찾자', done: 'join_iseul', at: { gp: portalAt('river'), river: [12, 6] } },
+      { t: '마른 폭포의 가뭄 귀신 한발을 물리치자', done: 'c2done', at: { gp: portalAt('river'), river: [38, 6] } },
+      { t: '공원 숲 웅덩이로 도깨비숲에 가자', done: 'forest_in_done', at: { gp: portalAt('forest') } },
+      { t: '숲속 서낭나무를 찾아가자', done: 'sin_done', at: { gp: portalAt('forest'), forest: [8, -8] } },
+      { t: '숲 끝에서 기다리는 깨비를 만나자', done: 'c3done', at: { gp: portalAt('forest'), forest: [38, 0] } },
+      { t: '뒷산 웅덩이로 바위산에 가자', done: 'mtn_in_done', at: { gp: portalAt('mountain') } },
+      { t: '산꼭대기 바위 틈의 금빛을 살펴보자', done: 'kum_done', at: { gp: portalAt('mountain'), mountain: [29, 6] } },
+      { t: '산꼭대기의 먹나무를 물리치자', done: 'c4done', at: { gp: portalAt('mountain'), mountain: [38, 0] } },
       { t: '서예 학원 백운 선생님께 가 보자', done: 'dirs_q', at: { gp: [44.5, -4.3] } },
       { t: '동네 네 귀퉁이의 방위석(東西南北)을 깨우자', done: 'dirs_done', at: { gp: 'dir' } },
       { t: '공원 새싹으로 가자', done: 'mid_done', at: { gp: [61, -42] } },
       { t: '상가 거리에 나타난 지우개 거인을 막자!', done: 'eraser_done', at: { gp: [26, -3.2] } },
       { t: '테크노밸리 연구원 누나를 만나자', done: 'q_sci', at: { gp: [9, -47] } },
       { t: '엘리베이터 앞에서 上을 써서 옥상으로!', done: 'elev', at: { gp: [15, -51.3] } },
-      { t: '구름봉의 흑운룡을 물리치자', done: 'c5done', at: { gp: [15, -47.5], sky: [38, 0] } },
-      { t: '새싹 위 붉은 웅덩이로 묵왕성에 가자', done: 'c6done', at: { gp: [61, -39], castle: [38, 0] } },
+      { t: '구름봉의 흑운룡을 물리치자', done: 'c5done', at: { gp: portalAt('sky'), sky: [38, 0] } },
+      { t: '새싹 위 붉은 웅덩이로 묵왕성에 가자', done: 'c6done', at: { gp: portalAt('castle'), castle: [38, 0] } },
       { t: '관평동 곳곳의 글자 비석을 모두 찾아보자', done: 'never', at: {} }
     ] },
     { id: 'kong', title: '놀이터 숫자 놀이', giver: '콩이', req: 'p_done', steps: [{ t: '놀이터의 콩이에게 말을 걸자', done: 'kong_t', at: { gp: [-49.3, 37.6] } }, { t: '그네를 차지한 먹방울 셋을 물리치자', done: 'q_kong', at: { gp: [-49.3, 41.6] } }] },
